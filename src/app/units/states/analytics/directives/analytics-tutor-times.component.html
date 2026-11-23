@@ -5,7 +5,7 @@
     </mat-card-title>
 
     <div class="flex gap-2">
-      @if (role === 'Convenor') {
+      @if (role === 'Convenor' || isAdmin) {
         <button
           mat-button
           (click)="getTutorTimesSummary()"
