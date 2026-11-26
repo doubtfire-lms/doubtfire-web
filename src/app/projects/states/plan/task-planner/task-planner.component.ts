@@ -400,6 +400,14 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     );
   }
 
+  confirmAutoRePlanTimeline() {
+    this.confirmationModalService.show(
+      'Auto Re-Plan Timeline?',
+      'Are you sure you want to automatically adjust your timeline to blah blah blah?',
+      () => {},
+    );
+  }
+
   async saveImage() {
     const ganttEl = this.ganttComponent.element;
     const mainContainer = ganttEl.querySelector<HTMLElement>('.gantt-main-container');
