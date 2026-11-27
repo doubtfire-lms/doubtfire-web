@@ -9,6 +9,7 @@ export interface ConfirmationModalData {
   cancelAction?: () => void;
   confirmText?: string;
   cancelText?: string;
+  hideCancel?: boolean;
 }
 
 @Component({
@@ -25,11 +26,11 @@ export class ConfirmationModalComponent implements OnInit {
   @Input() cancelActionFn: () => void;
   @Input() confirmText: string;
   @Input() cancelText: string;
+  @Input() hideCancel: boolean = false;
 
   constructor(
     @Inject(AlertService) private alertService: AlertService,
     @Inject(MAT_DIALOG_DATA) public data: ConfirmationModalData,
-
     public dialogRef: MatDialogRef<ConfirmationModalComponent>,
   ) {}
 
@@ -40,6 +41,7 @@ export class ConfirmationModalComponent implements OnInit {
     this.cancelActionFn = this.data.cancelAction;
     this.confirmText = this.data.confirmText ?? 'Confirm';
     this.cancelText = this.data.cancelText ?? 'Cancel';
+    this.hideCancel = this.data.hideCancel ?? false;
   }
 
   public confirmAction() {
