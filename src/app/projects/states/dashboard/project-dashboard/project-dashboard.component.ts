@@ -10,12 +10,13 @@ import {
   OnInit,
   Output,
 } from '@angular/core';
-import {ActivatedRoute} from '@angular/router';
+import {ActivatedRoute, Router} from '@angular/router';
 import {BehaviorSubject, Observable, Subject, first, of, takeUntil} from 'rxjs';
 import {Project, TaskDefinition} from 'src/app/api/models/doubtfire-model';
 import {ProjectService} from 'src/app/api/services/project.service';
 import {UnitService} from 'src/app/api/services/unit.service';
 import {UserService} from 'src/app/api/services/user.service';
+import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {GlobalStateService, ViewType} from '../../index/global-state.service';
 
 @Component({
@@ -61,7 +62,9 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     private unitService: UnitService,
     private globalStateService: GlobalStateService,
     private route: ActivatedRoute,
+    private router: Router,
     private breakpointObserver: BreakpointObserver,
+    private confirmationModalService: ConfirmationModalService,
   ) {}
 
   public readonly taskListCollapsedWidth = 75;
@@ -217,5 +220,21 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     this.projectReady = true;
     this.globalStateService.setView(ViewType.PROJECT, project);
     this.projectSubject.next(project);
+
+    const overdueTasks = project
+      .activeTasks()
+      .filter((t) => !t.inFinalState() && t.daysPastDueDate() > 0);
+
+    project.forceTaskPlannerCheck = overdueTasks.length >= 3;
+
+    if (project.forceTaskPlannerCheck) {
+      this.confirmationModalService.show(
+        'Go look at your task planner',
+        'Seriously, go there right now!',
+        () => {
+          this.router.navigate(['/projects', project.id, 'plan']);
+        },
+      );
+    }
   }
 }

@@ -37,6 +37,7 @@ export class Project extends Entity {
   public compilePortfolio: boolean;
   public portfolioAvailable: boolean;
   public usesDraftLearningSummary: boolean;
+  public forceTaskPlannerCheck: boolean = false;
 
   public specConDays: number = 0;
 
