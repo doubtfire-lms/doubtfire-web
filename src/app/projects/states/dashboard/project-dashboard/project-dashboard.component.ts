@@ -234,6 +234,11 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
         () => {
           this.router.navigate(['/projects', project.id, 'plan']);
         },
+        undefined,
+        'Go to Task Planner',
+        undefined,
+        true, // hideCancel
+        true, // disableClose
       );
     }
   }
