@@ -93,6 +93,7 @@ export class ProjectService extends CachedEntityService<Project> {
       },
       'portfolioAvailable',
       'usesDraftLearningSummary',
+      'forceTaskPlannerCheck',
       {
         keys: ['taskStats', 'stats'],
         toEntityOp: (data: object, key: string, entity: Project) => {

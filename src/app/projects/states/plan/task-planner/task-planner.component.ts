@@ -379,13 +379,22 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, OnDestroy {
     );
   }
 
+  /** Function no longer wanted
   confirmAutoRePlanTimeline() {
     this.confirmationModalService.show(
       'Auto Re-Plan Timeline?',
       'Are you sure you want to automatically adjust your timeline to blah blah blah?',
-      () => {},
+      () => {
+        this.project.tasks.forEach((task) => {
+          console.log(`Task: ${task.definition.abbreviation}`);
+          task.definition.taskPrerequisitesCache.currentValues.forEach((prereq) => {
+            console.log(`    Prerequisite: ${prereq.taskDefinition.abbreviation}`);
+          });
+        });
+      },
     );
   }
+   */
 
   async saveImage() {
     const ganttEl = this.ganttComponent.element;
