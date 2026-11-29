@@ -52,6 +52,9 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
   private readonly projectSubject: BehaviorSubject<Project> = new BehaviorSubject(null);
 
   private readonly destroy$: Subject<void> = new Subject();
+
+  private plannerPromptCooldownMins = 10; //Should this be exposed as a setting for admins? Maybe unit specific?
+  private readonly plannerPromptCooldownMs = this.plannerPromptCooldownMins * 60 * 1000;
   private projectReady = false;
 
   projectTasks = [];
@@ -228,18 +231,28 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     project.forceTaskPlannerCheck = overdueTasks.length >= 3;
 
     if (project.forceTaskPlannerCheck) {
-      this.confirmationModalService.show(
-        'Go look at your task planner',
-        'Seriously, go there right now!',
-        () => {
-          this.router.navigate(['/projects', project.id, 'plan']);
-        },
-        undefined,
-        'Go to Task Planner',
-        undefined,
-        true, // hideCancel
-        true, // disableClose
-      );
+      const storageKey = `planner_prompt_dismissed_${project.id}`;
+      const lastDismissed = Number(localStorage.getItem(storageKey) || 0);
+      const isCooldownActive = Date.now() - lastDismissed < this.plannerPromptCooldownMs;
+
+      if (!isCooldownActive) {
+        const recordDismissal = () => {
+          localStorage.setItem(storageKey, Date.now().toString());
+        };
+
+        this.confirmationModalService.show(
+          'Go look at your task planner',
+          'Seriously, go there right now!',
+          () => {
+            this.router.navigate(['/projects', project.id, 'plan']);
+          },
+          recordDismissal,
+          'Go to Task Planner',
+          undefined,
+          false, // hideCancel
+          false, // disableClose
+        );
+      }
     }
   }
 }
