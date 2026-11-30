@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-31](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-30...v11.1.0-31) (2026-11-30)
+
+
+### Bug Fixes
+
+* bypass token refresh for static assets ([1c55349](https://github.com/b0ink/doubtfire-deploy/commit/1c553498deb88b23d181b8350380b93577b5bea1))
+
 ## [11.1.0-30](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-29...v11.1.0-30) (2026-11-30)
 
 
