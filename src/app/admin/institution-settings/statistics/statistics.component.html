@@ -128,7 +128,7 @@
             last checked {{ usage.calculatedAt | date: 'medium' }}
           </p>
         } @else if (statistics.studentWorkStorage; as storage) {
-          <p class="m-0 text-2xl font-semibold">Calculating…</p>
+          <p class="m-0 text-2xl font-semibold">Usage unavailable</p>
           <p class="mt-1 mb-0 text-sm text-gray-500">
             of {{ formatSize(storage.totalGb) }} total storage
           </p>
