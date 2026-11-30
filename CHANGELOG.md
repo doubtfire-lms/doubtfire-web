@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-32](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-31...v11.1.0-32) (2026-11-30)
+
+
+### Features
+
+* make turnitin eula scrolling and acceptance clearer ([f1d1b6f](https://github.com/b0ink/doubtfire-deploy/commit/f1d1b6f403624eff63e1520f8d7afe2e3e01e906))
+
+
+### Bug Fixes
+
+* restore redirect to turnitin eula for users who have not accepted ([#1806](https://github.com/b0ink/doubtfire-deploy/issues/1806)) ([6206405](https://github.com/b0ink/doubtfire-deploy/commit/6206405130cb1ae043910f49775d9cbb78e84375))
+
 ## [11.1.0-31](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-30...v11.1.0-31) (2026-11-30)
 
 
