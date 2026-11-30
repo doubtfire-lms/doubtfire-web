@@ -1,5 +1,5 @@
 import {CommonModule} from '@angular/common';
-import {Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
+import {ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
 import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
@@ -50,6 +50,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
     private snackBar: MatSnackBar,
     private unitService: UnitService,
     private projectService: ProjectService,
+    private changeDetectorRef: ChangeDetectorRef,
   ) {}
 
   // Load students for the unit
@@ -61,11 +62,13 @@ export class StaffGrantExtensionFormComponent implements OnInit {
     this.projectService.loadStudents(this.unit).subscribe({
       next: (projects) => {
         this.students = projects ?? [];
-        this.filteredStudents = this.students;
+        this.filterStudents();
+        this.changeDetectorRef.markForCheck();
       },
       error: () => {
         this.students = [];
-        this.filteredStudents = [];
+        this.filterStudents();
+        this.changeDetectorRef.markForCheck();
       },
     });
   }
