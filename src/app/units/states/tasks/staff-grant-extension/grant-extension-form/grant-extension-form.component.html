@@ -23,7 +23,8 @@
           [disabled]="!filteredStudents.length"
           (change)="toggleSelectAll()"
         >
-          Select all
+          Select all {{ filteredStudents.length }} {{ searchQuery.trim() ? 'matching ' : ''
+          }}{{ filteredStudents.length === 1 ? 'student' : 'students' }}
         </mat-checkbox>
       </div>
       <div aria-label="Students" class="max-h-56 overflow-y-auto px-3 py-1" role="group">
