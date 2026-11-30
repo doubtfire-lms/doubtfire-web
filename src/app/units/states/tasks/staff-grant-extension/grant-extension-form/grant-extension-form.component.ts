@@ -11,10 +11,12 @@ import {MatSliderModule} from '@angular/material/slider';
 import {MatSnackBar} from '@angular/material/snack-bar';
 import {finalize} from 'rxjs/operators';
 import {Project, ProjectService, Unit, UnitService} from 'src/app/api/models/doubtfire-model';
+import {SidekiqJob} from 'src/app/api/models/sidekiq-job';
 import {
   CsvResult,
   CsvResultModalService,
 } from 'src/app/common/modals/csv-result-modal/csv-result-modal.service';
+import {SidekiqProgressModalService} from 'src/app/common/modals/sidekiq-progress-modal/sidekiq-progress-modal.service';
 
 @Component({
   selector: 'f-staff-grant-extension-form',
@@ -49,6 +51,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
     private unitService: UnitService,
     private projectService: ProjectService,
     private csvResultModal: CsvResultModalService,
+    private sidekiqProgressModal: SidekiqProgressModalService,
     private changeDetectorRef: ChangeDetectorRef,
   ) {}
 
@@ -166,8 +169,8 @@ export class StaffGrantExtensionFormComponent implements OnInit {
           }), // added this: always unset submitting flag
         )
         .subscribe({
-          next: (result: CsvResult) => {
-            this.csvResultModal.show('Task Extension Results', result, 'Extensions processed');
+          next: (job: SidekiqJob) => {
+            this.showGrantJob(job);
             this.resetForm();
           },
           error: (message: string) => {
@@ -188,6 +191,16 @@ export class StaffGrantExtensionFormComponent implements OnInit {
         panelClass: ['error-snackbar'],
       });
     }
+  }
+
+  private showGrantJob(job: SidekiqJob): void {
+    this.sidekiqProgressModal.show(`Granting Extensions: ${this.unit.code}`, job.id).subscribe({
+      next: (completedJob) => {
+        const result = JSON.parse(completedJob.result) as CsvResult;
+        this.csvResultModal.show('Task Extension Results', result, 'Extensions processed');
+      },
+      error: (error) => console.error(error),
+    });
   }
 
   // Mark all form controls as touched to trigger validation display

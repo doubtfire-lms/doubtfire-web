@@ -3,6 +3,7 @@ import {MatSnackBar} from '@angular/material/snack-bar';
 import {of} from 'rxjs';
 import {ProjectService, Unit, UnitService} from 'src/app/api/models/doubtfire-model';
 import {CsvResultModalService} from 'src/app/common/modals/csv-result-modal/csv-result-modal.service';
+import {SidekiqProgressModalService} from 'src/app/common/modals/sidekiq-progress-modal/sidekiq-progress-modal.service';
 import {StaffGrantExtensionFormComponent} from './grant-extension-form.component';
 
 describe('StaffGrantExtensionFormComponent', () => {
@@ -17,6 +18,7 @@ describe('StaffGrantExtensionFormComponent', () => {
         {provide: ProjectService, useValue: {loadStudents: () => of([])}},
         {provide: MatSnackBar, useValue: {}},
         {provide: CsvResultModalService, useValue: {}},
+        {provide: SidekiqProgressModalService, useValue: {}},
       ],
     }).compileComponents();
 

@@ -15,7 +15,6 @@ import {
 } from 'src/app/api/models/doubtfire-model';
 import {SidekiqJob} from 'src/app/api/models/sidekiq-job';
 import {AppInjector} from 'src/app/app-injector';
-import {CsvResult} from 'src/app/common/modals/csv-result-modal/csv-result-modal.service';
 import API_URL from 'src/app/config/constants/apiUrl';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {GrantExtensionPayload} from 'src/app/units/states/tasks/staff-grant-extension/models/extension-results.model';
@@ -361,13 +360,13 @@ export class UnitService extends CachedEntityService<Unit> {
     );
   }
 
-  public grantExtension(unit: Unit, payload: GrantExtensionPayload): Observable<CsvResult> {
+  public grantExtension(unit: Unit, payload: GrantExtensionPayload): Observable<SidekiqJob> {
     const options: RequestOptions<Unit> = {
       endpointFormat: this.staffGrantExtensionEndpointFormat,
       body: payload,
     };
 
-    return this.post<CsvResult>({unitId: unit.id}, options);
+    return this.post<SidekiqJob>({unitId: unit.id}, options);
   }
 
   /**
