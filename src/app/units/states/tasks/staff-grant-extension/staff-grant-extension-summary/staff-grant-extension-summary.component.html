@@ -41,8 +41,8 @@
   @if (skippedCount) {
     <h5 class="mb-1 text-sm font-medium">Skipped</h5>
     <ul class="list-inside list-disc text-sm">
-      @for (result of summary.results.skipped; track result.student_id) {
-        <li>Student {{ result.student_id }}: {{ result.reason }}</li>
+      @for (result of summary.results.skipped; track result.project_id) {
+        <li>Project {{ result.project_id }}: {{ result.reason }}</li>
       }
     </ul>
   }

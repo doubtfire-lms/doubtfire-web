@@ -38,7 +38,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
   grantExtensionForm!: FormGroup;
   isSubmitting = false;
   searchQuery = '';
-  selectedStudents: number[] = [];
+  selectedProjectIds: number[] = [];
 
   @Input({required: true}) unit!: Unit;
   @Input() taskDefinitionId!: number;
@@ -99,19 +99,19 @@ export class StaffGrantExtensionFormComponent implements OnInit {
   }
 
   // Toggle student selection
-  toggleStudent(studentId: number): void {
-    const index = this.selectedStudents.indexOf(studentId);
+  toggleStudent(projectId: number): void {
+    const index = this.selectedProjectIds.indexOf(projectId);
     if (index > -1) {
-      this.selectedStudents.splice(index, 1);
+      this.selectedProjectIds.splice(index, 1);
     } else {
-      this.selectedStudents.push(studentId);
+      this.selectedProjectIds.push(projectId);
     }
     this.updateFormStudents();
   }
 
   // Check if student is selected
-  isStudentSelected(studentId: number): boolean {
-    return this.selectedStudents.includes(studentId);
+  isStudentSelected(projectId: number): boolean {
+    return this.selectedProjectIds.includes(projectId);
   }
 
   get allFilteredSelected(): boolean {
@@ -125,9 +125,9 @@ export class StaffGrantExtensionFormComponent implements OnInit {
   toggleSelectAll(): void {
     const filteredIds = this.filteredStudents.map((student) => student.id);
     if (this.allFilteredSelected) {
-      this.selectedStudents = this.selectedStudents.filter((id) => !filteredIds.includes(id));
+      this.selectedProjectIds = this.selectedProjectIds.filter((id) => !filteredIds.includes(id));
     } else {
-      this.selectedStudents = [...new Set([...this.selectedStudents, ...filteredIds])];
+      this.selectedProjectIds = [...new Set([...this.selectedProjectIds, ...filteredIds])];
     }
     this.updateFormStudents();
   }
@@ -135,7 +135,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
   // Update form control with selected students
   updateFormStudents(): void {
     this.grantExtensionForm.patchValue({
-      students: this.selectedStudents,
+      students: this.selectedProjectIds,
     });
   }
 
@@ -151,7 +151,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
 
       // Create the payload for the extension service
       const payload = {
-        student_ids: this.selectedStudents,
+        project_ids: this.selectedProjectIds,
         task_definition_id: this.taskDefinitionId,
         weeks_requested: formData.extension,
         comment: formData.reason,
@@ -254,7 +254,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
       extension: 1,
       reason: '',
     });
-    this.selectedStudents = [];
+    this.selectedProjectIds = [];
     this.searchQuery = '';
     this.filteredStudents = this.students;
   }

@@ -22,7 +22,7 @@ describe('UnitService', () => {
     );
     const unit = Object.assign(new Unit(), {id: 42});
     const payload = {
-      student_ids: [7],
+      project_ids: [7],
       task_definition_id: 3,
       weeks_requested: 1,
       comment: 'Approved',

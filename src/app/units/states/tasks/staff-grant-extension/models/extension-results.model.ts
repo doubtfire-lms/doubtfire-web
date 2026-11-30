@@ -1,5 +1,5 @@
 export interface GrantExtensionPayload {
-  student_ids: number[];
+  project_ids: number[];
   task_definition_id: number;
   weeks_requested: number;
   comment: string;
@@ -20,7 +20,7 @@ export interface FailedResult {
 }
 
 export interface SkippedResult {
-  student_id: number;
+  project_id: number;
   reason: string;
 }
 
