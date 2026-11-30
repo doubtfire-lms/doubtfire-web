@@ -38,6 +38,11 @@ export class HttpErrorInterceptor implements HttpInterceptor {
   }
 
   intercept(request: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+    // Static assets do not need an access token. Let their HTTP errors reach consumers unchanged.
+    if (request.url.startsWith('assets/') || request.url.startsWith('/assets/')) {
+      return next.handle(request);
+    }
+
     if (this.isAccessTokenExpired(request)) {
       return this.refreshAccessTokenAndRetry(request, next);
     }

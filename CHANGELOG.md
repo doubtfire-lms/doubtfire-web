@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-31](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-30...v11.1.0-31) (2026-11-30)
+
+
+### Bug Fixes
+
+* bypass token refresh for static assets ([1c55349](https://github.com/b0ink/doubtfire-deploy/commit/1c553498deb88b23d181b8350380b93577b5bea1))
+
+## [11.1.0-30](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-29...v11.1.0-30) (2026-11-30)
+
+
+### Features
+
+* show student work storage usage on statistics page ([#1792](https://github.com/b0ink/doubtfire-deploy/issues/1792)) ([6e6769e](https://github.com/b0ink/doubtfire-deploy/commit/6e6769e7b89c43ae2e0d01f931c1ff0f455d2ddd))
+
+
+### Bug Fixes
+
+* use prerequisite id when filtering available tasks ([72e4c5a](https://github.com/b0ink/doubtfire-deploy/commit/72e4c5ae6dc7029acdbfcdd3d5c3a6e75b4e4827))
+* wait for unit details before loading analytics charts ([#1800](https://github.com/b0ink/doubtfire-deploy/issues/1800)) ([a79924a](https://github.com/b0ink/doubtfire-deploy/commit/a79924abe585a5b80a358ccfec770a857ac5eadd))
+
 ## [11.1.0-29](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-28...v11.1.0-29) (2026-11-26)
 
 ## [11.1.0-28](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-27...v11.1.0-28) (2026-11-26)
