@@ -1,5 +1,13 @@
-import {CommonModule} from '@angular/common';
-import {ChangeDetectorRef, Component, Input, OnDestroy, OnInit} from '@angular/core';
+import {CommonModule, DatePipe} from '@angular/common';
+import {
+  ChangeDetectorRef,
+  Component,
+  Input,
+  OnChanges,
+  OnDestroy,
+  OnInit,
+  SimpleChanges,
+} from '@angular/core';
 import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
@@ -19,6 +27,7 @@ import {
   CsvResultModalService,
 } from 'src/app/common/modals/csv-result-modal/csv-result-modal.service';
 import {SidekiqProgressModalService} from 'src/app/common/modals/sidekiq-progress-modal/sidekiq-progress-modal.service';
+import {StaffExtensionSummary} from 'src/app/units/states/tasks/staff-grant-extension/models/extension-results.model';
 
 const FINISHED_JOB_STATUSES = ['complete', 'failed', 'stopped', 'interrupted'];
 
@@ -35,10 +44,11 @@ const FINISHED_JOB_STATUSES = ['complete', 'failed', 'stopped', 'interrupted'];
     MatButtonModule,
     FormsModule,
     MatCheckboxModule,
+    DatePipe,
   ],
   templateUrl: './grant-extension-form.component.html',
 })
-export class StaffGrantExtensionFormComponent implements OnInit, OnDestroy {
+export class StaffGrantExtensionFormComponent implements OnInit, OnChanges, OnDestroy {
   grantExtensionForm!: FormGroup;
   isSubmitting = false;
   searchQuery = '';
@@ -48,6 +58,10 @@ export class StaffGrantExtensionFormComponent implements OnInit, OnDestroy {
   @Input() taskDefinitionId!: number;
   @Input() students: Project[] = [];
   filteredStudents: Project[] = [];
+
+  // Existing extensions for the selected task, by project id
+  extensionsByProject: Map<number, StaffExtensionSummary> = new Map();
+  private extensionsSubscription?: Subscription;
 
   // Grant jobs still running, by task definition id
   private runningJobs: Map<number, Subscription> = new Map();
@@ -99,8 +113,33 @@ export class StaffGrantExtensionFormComponent implements OnInit, OnDestroy {
     }
   }
 
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes.taskDefinitionId || changes.unit) {
+      this.loadExtensions();
+    }
+  }
+
   ngOnDestroy(): void {
     this.runningJobs.forEach((subscription) => subscription.unsubscribe());
+    this.extensionsSubscription?.unsubscribe();
+  }
+
+  private loadExtensions(): void {
+    this.extensionsSubscription?.unsubscribe();
+    this.extensionsByProject = new Map();
+    if (!this.unit || !this.taskDefinitionId) {
+      return;
+    }
+
+    this.extensionsSubscription = this.unitService
+      .loadStaffExtensions(this.unit, this.taskDefinitionId)
+      .subscribe({
+        next: (summaries) => {
+          this.extensionsByProject = new Map(summaries.map((s) => [s.project_id, s]));
+          this.changeDetectorRef.markForCheck();
+        },
+        error: (error) => console.error(error),
+      });
   }
 
   get isGrantRunning(): boolean {
@@ -223,6 +262,9 @@ export class StaffGrantExtensionFormComponent implements OnInit, OnDestroy {
         finalize(() => {
           if (this.runningJobs.get(taskDefinitionId) === subscription) {
             this.runningJobs.delete(taskDefinitionId);
+          }
+          if (taskDefinitionId === this.taskDefinitionId) {
+            this.loadExtensions();
           }
           this.changeDetectorRef.markForCheck();
         }),

@@ -4,3 +4,10 @@ export interface GrantExtensionPayload {
   weeks_requested: number;
   comment: string;
 }
+
+export interface StaffExtensionSummary {
+  project_id: number;
+  extension_weeks: number;
+  extension_date: string;
+  pending_requests: number;
+}

@@ -35,6 +35,22 @@
             (change)="toggleStudent(student.id)"
           >
             {{ student.student.name }}
+            @if (extensionsByProject.get(student.id); as extension) {
+              <span class="ml-1 text-xs text-gray-600">
+                @if (extension.extension_weeks) {
+                  +{{ extension.extension_weeks }}
+                  {{ extension.extension_weeks === 1 ? 'week' : 'weeks' }} · due
+                  {{ extension.extension_date | date: 'EEE d MMM' }}
+                }
+                @if (extension.extension_weeks && extension.pending_requests) {
+                  ·
+                }
+                @if (extension.pending_requests) {
+                  {{ extension.pending_requests }}
+                  {{ extension.pending_requests === 1 ? 'request' : 'requests' }} pending
+                }
+              </span>
+            }
           </mat-checkbox>
         } @empty {
           <p class="my-3 text-sm text-gray-600">No students match your search.</p>

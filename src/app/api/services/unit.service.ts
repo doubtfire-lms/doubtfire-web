@@ -17,7 +17,10 @@ import {SidekiqJob} from 'src/app/api/models/sidekiq-job';
 import {AppInjector} from 'src/app/app-injector';
 import API_URL from 'src/app/config/constants/apiUrl';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
-import {GrantExtensionPayload} from 'src/app/units/states/tasks/staff-grant-extension/models/extension-results.model';
+import {
+  GrantExtensionPayload,
+  StaffExtensionSummary,
+} from 'src/app/units/states/tasks/staff-grant-extension/models/extension-results.model';
 import {GroupService} from './group.service';
 import {MappingFunctions} from './mapping-fn';
 import {TaskDefinitionService} from './task-definition.service';
@@ -367,6 +370,16 @@ export class UnitService extends CachedEntityService<Unit> {
     };
 
     return this.post<SidekiqJob>({unitId: unit.id}, options);
+  }
+
+  public loadStaffExtensions(
+    unit: Unit,
+    taskDefinitionId: number,
+  ): Observable<StaffExtensionSummary[]> {
+    const url = `${AppInjector.get(DoubtfireConstants).API_URL}/units/${unit.id}/staff-grant-extension/${taskDefinitionId}`;
+    const httpClient = AppInjector.get(HttpClient);
+
+    return httpClient.get<StaffExtensionSummary[]>(url);
   }
 
   /**
