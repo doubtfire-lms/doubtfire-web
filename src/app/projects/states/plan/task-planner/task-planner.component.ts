@@ -264,7 +264,9 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     if (item.highlighted) {
       classes.push('[--bar-bg:#03c6fc]');
-    } else if (this.isCompleteOrInPortfolio(item) || this.isAboveTargetGrade(item)) {
+    } else if (this.isCompleteOrInPortfolio(item)) {
+      classes.push('[--bar-bg:#16a34a]', 'text-white');
+    } else if (this.isAboveTargetGrade(item)) {
       classes.push('[--bar-bg:#9ca3af]', 'text-white');
     } else if (this.isOverdueAndUnsubmitted(item)) {
       classes.push('[--bar-bg:#b91c1c]', 'text-white');
