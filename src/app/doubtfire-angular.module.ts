@@ -676,7 +676,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     PortfolioReviewStepComponent,
     OverseerScriptEditorModalComponent,
     StaffGrantExtensionComponent,
-    StaffTaskListComponent,
     UploadGradesComponent,
     DiscussionPromptsComponent,
     TaskDefinitionDiscussionPromptsComponent,
