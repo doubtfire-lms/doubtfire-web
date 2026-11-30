@@ -1,5 +1,5 @@
 import {CommonModule} from '@angular/common';
-import {ChangeDetectorRef, Component, Input, OnInit} from '@angular/core';
+import {ChangeDetectorRef, Component, Input, OnDestroy, OnInit} from '@angular/core';
 import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
@@ -9,14 +9,18 @@ import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
 import {MatSliderModule} from '@angular/material/slider';
 import {MatSnackBar} from '@angular/material/snack-bar';
-import {finalize} from 'rxjs/operators';
+import {Subscription, timer} from 'rxjs';
+import {finalize, switchMap, takeWhile} from 'rxjs/operators';
 import {Project, ProjectService, Unit, UnitService} from 'src/app/api/models/doubtfire-model';
 import {SidekiqJob} from 'src/app/api/models/sidekiq-job';
+import {SidekiqJobService} from 'src/app/api/services/sidekiq-job.service';
 import {
   CsvResult,
   CsvResultModalService,
 } from 'src/app/common/modals/csv-result-modal/csv-result-modal.service';
 import {SidekiqProgressModalService} from 'src/app/common/modals/sidekiq-progress-modal/sidekiq-progress-modal.service';
+
+const FINISHED_JOB_STATUSES = ['complete', 'failed', 'stopped', 'interrupted'];
 
 @Component({
   selector: 'f-staff-grant-extension-form',
@@ -34,7 +38,7 @@ import {SidekiqProgressModalService} from 'src/app/common/modals/sidekiq-progres
   ],
   templateUrl: './grant-extension-form.component.html',
 })
-export class StaffGrantExtensionFormComponent implements OnInit {
+export class StaffGrantExtensionFormComponent implements OnInit, OnDestroy {
   grantExtensionForm!: FormGroup;
   isSubmitting = false;
   searchQuery = '';
@@ -45,6 +49,9 @@ export class StaffGrantExtensionFormComponent implements OnInit {
   @Input() students: Project[] = [];
   filteredStudents: Project[] = [];
 
+  // Grant jobs still running, by task definition id
+  private runningJobs: Map<number, Subscription> = new Map();
+
   constructor(
     private fb: FormBuilder,
     private snackBar: MatSnackBar,
@@ -52,6 +59,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
     private projectService: ProjectService,
     private csvResultModal: CsvResultModalService,
     private sidekiqProgressModal: SidekiqProgressModalService,
+    private sidekiqJobService: SidekiqJobService,
     private changeDetectorRef: ChangeDetectorRef,
   ) {}
 
@@ -89,6 +97,14 @@ export class StaffGrantExtensionFormComponent implements OnInit {
     if (!this.students.length) {
       this.loadUnitStudents();
     }
+  }
+
+  ngOnDestroy(): void {
+    this.runningJobs.forEach((subscription) => subscription.unsubscribe());
+  }
+
+  get isGrantRunning(): boolean {
+    return this.runningJobs.has(this.taskDefinitionId);
   }
 
   // Filters students based on search query
@@ -147,6 +163,10 @@ export class StaffGrantExtensionFormComponent implements OnInit {
     // Mark all form controls as touched to trigger validation display
     this.markFormGroupTouched();
 
+    if (this.isGrantRunning) {
+      return;
+    }
+
     if (this.grantExtensionForm.valid && !this.isSubmitting) {
       this.isSubmitting = true;
 
@@ -170,6 +190,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
         )
         .subscribe({
           next: (job: SidekiqJob) => {
+            this.watchGrantJob(payload.task_definition_id, job.id);
             this.showGrantJob(job);
             this.resetForm();
           },
@@ -191,6 +212,23 @@ export class StaffGrantExtensionFormComponent implements OnInit {
         panelClass: ['error-snackbar'],
       });
     }
+  }
+
+  // The progress modal stops polling once dismissed, so watch the job here too
+  private watchGrantJob(taskDefinitionId: number, jobId: string): void {
+    const subscription = timer(0, 2000)
+      .pipe(
+        switchMap(() => this.sidekiqJobService.getSidekiqJob(jobId)),
+        takeWhile((job) => !FINISHED_JOB_STATUSES.includes(job.status), true),
+        finalize(() => {
+          if (this.runningJobs.get(taskDefinitionId) === subscription) {
+            this.runningJobs.delete(taskDefinitionId);
+          }
+          this.changeDetectorRef.markForCheck();
+        }),
+      )
+      .subscribe({error: (error) => console.error(error)});
+    this.runningJobs.set(taskDefinitionId, subscription);
   }
 
   private showGrantJob(job: SidekiqJob): void {

@@ -2,6 +2,7 @@ import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {MatSnackBar} from '@angular/material/snack-bar';
 import {of} from 'rxjs';
 import {ProjectService, Unit, UnitService} from 'src/app/api/models/doubtfire-model';
+import {SidekiqJobService} from 'src/app/api/services/sidekiq-job.service';
 import {CsvResultModalService} from 'src/app/common/modals/csv-result-modal/csv-result-modal.service';
 import {SidekiqProgressModalService} from 'src/app/common/modals/sidekiq-progress-modal/sidekiq-progress-modal.service';
 import {StaffGrantExtensionFormComponent} from './grant-extension-form.component';
@@ -19,6 +20,7 @@ describe('StaffGrantExtensionFormComponent', () => {
         {provide: MatSnackBar, useValue: {}},
         {provide: CsvResultModalService, useValue: {}},
         {provide: SidekiqProgressModalService, useValue: {}},
+        {provide: SidekiqJobService, useValue: {}},
       ],
     }).compileComponents();
 
