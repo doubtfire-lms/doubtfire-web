@@ -1,10 +1,16 @@
 <section aria-label="Extension results" class="border-y border-gray-200 py-4">
   <div class="mb-3">
     <h4 class="mb-1 text-base font-medium">Extension results</h4>
-    <p class="m-0 text-sm text-gray-600">
-      Granted {{ summary.weeksRequested }} {{ summary.weeksRequested === 1 ? 'week' : 'weeks' }} to
-      {{ successCount }} student{{ successCount === 1 ? '' : 's' }}.
-    </p>
+    @if (successCount) {
+      <p class="m-0 text-sm text-gray-600">
+        Granted {{ summary.weeksRequested }}
+        {{ summary.weeksRequested === 1 ? 'week' : 'weeks' }} to {{ successCount }} student{{
+          successCount === 1 ? '' : 's'
+        }}.
+      </p>
+    } @else {
+      <p class="m-0 text-sm text-gray-600">No extensions were granted.</p>
+    }
   </div>
 
   <div class="mb-4 grid grid-cols-3 gap-2 text-center">
