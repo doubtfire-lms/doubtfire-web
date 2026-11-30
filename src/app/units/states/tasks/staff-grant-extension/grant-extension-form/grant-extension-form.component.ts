@@ -90,7 +90,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
 
   // Filters students based on search query
   filterStudents(): void {
-    const searchQuery = this.searchQuery.trim();
+    const searchQuery = this.searchQuery.trim().toLowerCase();
     if (!searchQuery) {
       this.filteredStudents = this.students;
     } else {
