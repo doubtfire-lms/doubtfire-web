@@ -23,6 +23,13 @@ export class StaffGrantExtensionSummaryComponent {
     return this.summary.results?.skipped?.length ?? 0;
   }
 
+  // The API caps each grant at the task deadline, so some may be shorter than requested
+  get allGrantedAsRequested(): boolean {
+    return (this.summary.results?.successful ?? []).every(
+      (result) => result.weeks_requested === this.summary.weeksRequested,
+    );
+  }
+
   dismiss(): void {
     this.dismissed.emit();
   }
