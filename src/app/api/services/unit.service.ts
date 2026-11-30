@@ -68,7 +68,7 @@ export interface TaskCompletionStats {
 export class UnitService extends CachedEntityService<Unit> {
   protected readonly endpointFormat = 'units/:id:';
   public readonly rolloverEndpoint = 'units/:id:/rollover';
-  private readonly staffGrantExtensionEndpointFormat = 'units/:unitId:/staff-grant-extension';
+  private readonly taskExtensionsEndpointFormat = 'units/:unitId:/task-extensions';
   private readonly detailRequests: Map<number, Observable<Unit>> = new Map();
   private readonly unitsWithDetails: WeakSet<Unit> = new WeakSet();
 
@@ -365,7 +365,7 @@ export class UnitService extends CachedEntityService<Unit> {
 
   public grantExtension(unit: Unit, payload: GrantExtensionPayload): Observable<SidekiqJob> {
     const options: RequestOptions<Unit> = {
-      endpointFormat: this.staffGrantExtensionEndpointFormat,
+      endpointFormat: this.taskExtensionsEndpointFormat,
       body: payload,
     };
 
@@ -376,7 +376,7 @@ export class UnitService extends CachedEntityService<Unit> {
     unit: Unit,
     taskDefinitionId: number,
   ): Observable<StaffExtensionSummary[]> {
-    const url = `${AppInjector.get(DoubtfireConstants).API_URL}/units/${unit.id}/staff-grant-extension/${taskDefinitionId}`;
+    const url = `${AppInjector.get(DoubtfireConstants).API_URL}/units/${unit.id}/task-extensions/${taskDefinitionId}`;
     const httpClient = AppInjector.get(HttpClient);
 
     return httpClient.get<StaffExtensionSummary[]>(url);
