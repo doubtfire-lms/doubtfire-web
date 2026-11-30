@@ -12,9 +12,6 @@
       {{ loading() ? 'Opening image…' : 'Upload floor plan' }}
     </button>
     @if (editing()) {
-      <button mat-button type="button" [disabled]="!tables().length" (click)="undo()">
-        Undo last table
-      </button>
       <button
         mat-flat-button
         type="button"
@@ -32,56 +29,92 @@
   }
   @if (plan(); as floorPlan) {
     @if (editing()) {
-      <p>Click the centre of each table in numbering order.</p>
+      <p>
+        Click empty space to add a table. Select a circle to rename or delete it, or drag it to move
+        it.
+      </p>
     }
-    <div
-      class="mt-3 w-full max-w-2xl"
-      [style.max-width]="'min(42rem, ' + (60 * floorPlan.width) / floorPlan.height + 'vh)'"
-    >
-      @if (editing()) {
-        @let radius = floorPlan.width * 0.015;
-        <svg
-          aria-label="Floor plan with numbered tables"
-          class="block w-full cursor-crosshair"
-          role="img"
-          [attr.viewBox]="'0 0 ' + floorPlan.width + ' ' + floorPlan.height"
-          (click)="addTable($event)"
-        >
-          <image
-            [attr.height]="floorPlan.height"
-            [attr.href]="floorPlan.url"
-            [attr.width]="floorPlan.width"
-          />
-          @for (table of tables(); track $index) {
-            <g
-              [attr.transform]="
-                'translate(' + table.x * floorPlan.width + ' ' + table.y * floorPlan.height + ')'
-              "
-            >
-              <circle
-                fill="#153c5c"
-                stroke="white"
-                [attr.r]="radius"
-                [attr.stroke-width]="radius * 0.12"
-              />
-              <text
-                dominant-baseline="central"
-                fill="white"
-                font-weight="bold"
-                text-anchor="middle"
-                [attr.font-size]="radius"
+    <div class="mt-3 flex flex-col items-start gap-4 md:flex-row">
+      <div
+        class="w-full max-w-2xl min-w-0"
+        [style.max-width]="'min(42rem, ' + (60 * floorPlan.width) / floorPlan.height + 'vh)'"
+      >
+        @if (editing()) {
+          @let radius = floorPlan.width * tableRadiusFraction;
+          <svg
+            #map
+            aria-label="Floor plan with editable table markers"
+            class="block w-full cursor-crosshair"
+            role="group"
+            [attr.viewBox]="'0 0 ' + floorPlan.width + ' ' + floorPlan.height"
+            (lostpointercapture)="endDrag($event)"
+            (pointermove)="moveTable($event, map)"
+          >
+            <image
+              [attr.height]="floorPlan.height"
+              [attr.href]="floorPlan.url"
+              [attr.width]="floorPlan.width"
+              (click)="addTable($event, map)"
+            />
+            @for (table of tables(); track table.id) {
+              <g
+                class="cursor-grab touch-none active:cursor-grabbing"
+                role="button"
+                tabindex="0"
+                [attr.aria-label]="'Select table ' + table.label"
+                [attr.aria-pressed]="table.id === selectedId()"
+                [attr.transform]="
+                  'translate(' + table.x * floorPlan.width + ' ' + table.y * floorPlan.height + ')'
+                "
+                (keydown.enter)="selectTable(table.id)"
+                (keydown.space)="$event.preventDefault(); selectTable(table.id)"
+                (pointerdown)="startDrag($event, map, table)"
               >
-                {{ $index + 1 }}
-              </text>
-            </g>
+                <circle
+                  fill="#153c5c"
+                  [attr.r]="radius"
+                  [attr.stroke]="table.id === selectedId() ? '#fbbf24' : 'white'"
+                  [attr.stroke-width]="radius * (table.id === selectedId() ? 0.14 : 0.015)"
+                />
+                <text
+                  dominant-baseline="central"
+                  fill="white"
+                  font-weight="bold"
+                  text-anchor="middle"
+                  [attr.font-size]="labelSize(table.label, radius)"
+                >
+                  {{ table.label }}
+                </text>
+              </g>
+            }
+          </svg>
+        } @else {
+          <div
+            #preview
+            role="group"
+            [attr.aria-label]="'Room diagram with ' + tables().length + ' numbered tables'"
+          ></div>
+        }
+      </div>
+      @if (editing()) {
+        <div class="w-full md:w-48 md:shrink-0">
+          @if (selectedTable(); as table) {
+            <form
+              class="flex flex-col items-start gap-2"
+              (submit)="$event.preventDefault(); renameTable(labelInput.value)"
+            >
+              <label class="flex w-full flex-col gap-1">
+                Table label
+                <input #labelInput class="w-full rounded border px-2 py-1" [value]="table.label" />
+              </label>
+              <button mat-stroked-button type="submit">Save label</button>
+              <button mat-button type="button" (click)="deleteSelected()">Delete table</button>
+              @if (labelError()) {
+                <p role="alert">{{ labelError() }}</p>
+              }
+            </form>
           }
-        </svg>
-      } @else {
-        <div
-          #preview
-          role="img"
-          [attr.aria-label]="'Room diagram with ' + tables().length + ' numbered tables'"
-        ></div>
+        </div>
       }
     </div>
   }
