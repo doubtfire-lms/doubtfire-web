@@ -35,21 +35,13 @@
           <mat-card-title>Task extensions</mat-card-title>
           <mat-card-subtitle>
             The dates above are the original task dates. Individual students may already have a
-            different due date. Review each result after granting an extension.
+            different due date. Check the results after granting an extension.
           </mat-card-subtitle>
         </mat-card-header>
         <mat-card-content class="pt-4">
-          @if (showSummary && extensionSummary) {
-            <f-staff-grant-extension-summary
-              class="mb-4 block"
-              [summary]="extensionSummary"
-              (dismissed)="onSummaryDismissed()"
-            ></f-staff-grant-extension-summary>
-          }
           <f-staff-grant-extension-form
             [taskDefinitionId]="taskDefinitionId"
             [unit]="unit"
-            (extensionResult)="onExtensionResult($event)"
           ></f-staff-grant-extension-form>
         </mat-card-content>
       </mat-card>

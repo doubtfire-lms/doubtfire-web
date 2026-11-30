@@ -6,7 +6,7 @@ import {UnitService} from '../unit.service';
 
 describe('UnitService', () => {
   it('posts staff extensions to the unit endpoint with the supplied payload', () => {
-    const response = {successful: [], failed: [], skipped: []};
+    const response = {success: [], errors: [], ignored: []};
     const httpClient = {post: vi.fn(() => of(response))} as unknown as HttpClient;
     const service = new UnitService(
       httpClient,

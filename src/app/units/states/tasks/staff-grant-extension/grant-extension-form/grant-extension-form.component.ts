@@ -1,5 +1,5 @@
 import {CommonModule} from '@angular/common';
-import {ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
+import {ChangeDetectorRef, Component, Input, OnInit} from '@angular/core';
 import {FormBuilder, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
@@ -12,9 +12,9 @@ import {MatSnackBar} from '@angular/material/snack-bar';
 import {finalize} from 'rxjs/operators';
 import {Project, ProjectService, Unit, UnitService} from 'src/app/api/models/doubtfire-model';
 import {
-  ExtensionServiceResult,
-  ExtensionSummaryPayload,
-} from 'src/app/units/states/tasks/staff-grant-extension/models/extension-results.model';
+  CsvResult,
+  CsvResultModalService,
+} from 'src/app/common/modals/csv-result-modal/csv-result-modal.service';
 
 @Component({
   selector: 'f-staff-grant-extension-form',
@@ -33,8 +33,6 @@ import {
   templateUrl: './grant-extension-form.component.html',
 })
 export class StaffGrantExtensionFormComponent implements OnInit {
-  @Output() extensionResult: EventEmitter<ExtensionSummaryPayload> = new EventEmitter();
-
   grantExtensionForm!: FormGroup;
   isSubmitting = false;
   searchQuery = '';
@@ -50,6 +48,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
     private snackBar: MatSnackBar,
     private unitService: UnitService,
     private projectService: ProjectService,
+    private csvResultModal: CsvResultModalService,
     private changeDetectorRef: ChangeDetectorRef,
   ) {}
 
@@ -61,7 +60,7 @@ export class StaffGrantExtensionFormComponent implements OnInit {
 
     this.projectService.loadStudents(this.unit).subscribe({
       next: (projects) => {
-        this.students = projects ?? [];
+        this.students = (projects ?? []).filter((project) => project.enrolled);
         this.filterStudents();
         this.changeDetectorRef.markForCheck();
       },
@@ -81,9 +80,10 @@ export class StaffGrantExtensionFormComponent implements OnInit {
       reason: ['', [Validators.required, Validators.maxLength(300)]],
     });
 
+    this.students = (this.students ?? []).filter((project) => project.enrolled);
     this.filteredStudents = this.students;
 
-    if (!this.students?.length) {
+    if (!this.students.length) {
       this.loadUnitStudents();
     }
   }
@@ -166,61 +166,12 @@ export class StaffGrantExtensionFormComponent implements OnInit {
           }), // added this: always unset submitting flag
         )
         .subscribe({
-          next: (results: ExtensionServiceResult) => {
-            this.snackBar.open('Extensions granted successfully!', 'Close', {
-              duration: 3000,
-              horizontalPosition: 'center',
-              verticalPosition: 'top',
-            });
-
-            // Build summary payload including weeksRequested and createdAt timestamp
-            const summaryPayload: ExtensionSummaryPayload = {
-              results: results,
-              weeksRequested: payload.weeks_requested,
-              createdAt: new Date().toISOString(),
-              taskDefinitionId: this.taskDefinitionId!,
-            };
-
-            // Emit the detailed summary so parent can show it
-            this.extensionResult.emit(summaryPayload);
-
-            // Reset form
+          next: (result: CsvResult) => {
+            this.csvResultModal.show('Task Extension Results', result, 'Extensions processed');
             this.resetForm();
           },
-          error: (error) => {
-            console.error('Error granting extensions:', error);
-
-            // Extract specific error message from the API response
-            let errorMessage = 'Error granting extensions. Please try again.';
-
-            // Check if error is directly a string (most common case)
-            if (typeof error === 'string') {
-              errorMessage = error;
-            } else if (error?.error) {
-              // Check if error.error is a string
-              if (typeof error.error === 'string') {
-                errorMessage = error.error;
-              } else if (error.error.error) {
-                errorMessage = error.error.error;
-              } else if (error.error.message) {
-                errorMessage = error.error.message;
-              }
-            } else if (error?.message) {
-              errorMessage = error.message;
-            }
-
-            const errorResults = error?.error?.results;
-            if (errorResults) {
-              const summaryPayload: ExtensionSummaryPayload = {
-                results: errorResults,
-                weeksRequested: payload.weeks_requested,
-                createdAt: new Date().toISOString(),
-                taskDefinitionId: this.taskDefinitionId!,
-              };
-              this.extensionResult.emit(summaryPayload);
-            }
-
-            this.snackBar.open(errorMessage, 'Close', {
+          error: (message: string) => {
+            this.snackBar.open(message || 'Error granting extensions. Please try again.', 'Close', {
               duration: 7000,
               horizontalPosition: 'center',
               verticalPosition: 'top',

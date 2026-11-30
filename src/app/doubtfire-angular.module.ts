@@ -414,7 +414,6 @@ import {TaskClaimComponent} from './units/states/tasks/inbox/directives/task-cla
 import {InboxComponent} from './units/states/tasks/inbox/inbox.component';
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
 import {StaffGrantExtensionFormComponent} from './units/states/tasks/staff-grant-extension/grant-extension-form/grant-extension-form.component';
-import {StaffGrantExtensionSummaryComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension-summary/staff-grant-extension-summary.component';
 import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
 import {FTaskDetailsViewComponent} from './units/task-viewer/directives/task-details-view/task-details-view.component';
 import {FTaskSheetViewComponent} from './units/task-viewer/directives/task-sheet-view/task-sheet-view.component';
@@ -677,7 +676,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     PortfolioReviewStepComponent,
     OverseerScriptEditorModalComponent,
     StaffGrantExtensionComponent,
-    StaffGrantExtensionSummaryComponent,
     StaffTaskListComponent,
     UploadGradesComponent,
     DiscussionPromptsComponent,
