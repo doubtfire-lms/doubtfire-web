@@ -115,6 +115,13 @@
                 >warning</mat-icon
               >
             }
+            @if (isOverdueAndUnsubmitted(item)) {
+              <mat-icon
+                class="scale-90"
+                matTooltip="This task is overdue and has nothing submitted yet."
+                >error_outline</mat-icon
+              >
+            }
             @if (isPastFeedbackDeadline(item)) {
               <mat-icon
                 class="scale-90"
