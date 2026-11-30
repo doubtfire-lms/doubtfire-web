@@ -285,8 +285,10 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     }
     if (item.highlighted) {
       classes.push('[--bar-bg:#03c6fc]');
-    } else if (this.isAboveTargetGrade(item)) {
+    } else if (this.isCompleteOrInPortfolio(item) || this.isAboveTargetGrade(item)) {
       classes.push('[--bar-bg:#9ca3af]', 'text-white');
+    } else if (this.isOverdueAndUnsubmitted(item)) {
+      classes.push('[--bar-bg:#b91c1c]', 'text-white');
     } else if (this.isPastFeedbackDeadline(item)) {
       classes.push('[--bar-bg:#cd3704]', 'text-white');
     } else if (this.isBlockedByPrerequisite(item)) {
@@ -298,6 +300,34 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     }
 
     return classes;
+  }
+
+  isCompleteOrInPortfolio(item: TaskGanttItem): boolean {
+    const status = item.task?.status;
+    return status === 'complete' || status === 'assess_in_portfolio';
+  }
+
+  isOverdueAndUnsubmitted(item: TaskGanttItem): boolean {
+    const task = item.task;
+    if (!task) {
+      return false;
+    }
+
+    // 1. Check if the task is past its due date
+    const dueDate = task.localDueDate();
+    if (!dueDate) {
+      return false;
+    }
+    const today = this.normalizeDateUTC(Date.now() / 1000);
+    const normalizedDueDate = this.normalizeDateUTC(dueDate.getTime() / 1000);
+    const isOverdue = today > normalizedDueDate;
+
+    // 2. Check if nothing has been submitted yet
+    // (Based on the statuses used in your refreshItems link mapping)
+    const unsubmittedStatuses = ['not_started', 'working_on_it', 'need_help'];
+    const hasNothingSubmitted = !task.status || unsubmittedStatuses.includes(task.status);
+
+    return isOverdue && hasNothingSubmitted;
   }
 
   isAboveTargetGrade(item: TaskGanttItem) {
