@@ -64,6 +64,19 @@ describe('HttpErrorInterceptor', () => {
     expect(vi.mocked(next.handle).mock.calls[0][0].headers.get('Auth-Token')).toBe('new-token');
   });
 
+  it('loads static assets without refreshing an expired access token', () => {
+    userService.currentUser.authenticationTokenExpiry = new Date(Date.now() - 60_000).toISOString();
+    const request = new HttpRequest('GET', 'assets/images/logo.svg');
+    const next = {
+      handle: vi.fn().mockReturnValue(of(new HttpResponse({status: 200, body: '<svg></svg>'}))),
+    } as unknown as HttpHandler;
+
+    interceptor.intercept(request, next).subscribe();
+
+    expect(authenticationService.attemptLoginUsingRefreshToken).not.toHaveBeenCalled();
+    expect(next.handle).toHaveBeenCalledWith(request);
+  });
+
   it('uses a fixed message for a 500 response with no body', () => {
     const request = new HttpRequest('GET', '/api/units/1');
     const response = new HttpErrorResponse({
