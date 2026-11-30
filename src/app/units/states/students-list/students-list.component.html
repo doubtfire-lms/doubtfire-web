@@ -210,6 +210,12 @@
         <mat-icon>person_add</mat-icon>
         Enrol Student
       </button>
+      @if (unit.currentUserCanGrantExtensions) {
+        <a mat-stroked-button [routerLink]="['/units', unit.id, 'task-extensions']">
+          <mat-icon>schedule</mat-icon>
+          Extensions
+        </a>
+      }
     </div>
 
     <mat-paginator
