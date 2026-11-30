@@ -241,8 +241,8 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
         };
 
         this.confirmationModalService.show(
-          'Go look at your task planner',
-          'Seriously, go there right now!',
+          'Update your plan',
+          'It looks like your plan is out of date. Make sure you update it regularly so you can see how you are progressing towards your goals.',
           () => {
             this.router.navigate(['/projects', project.id, 'plan']);
           },
