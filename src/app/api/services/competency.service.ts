@@ -51,6 +51,18 @@ export type SkillLevelInput = Pick<SkillLevelDto, 'name' | 'rank' | 'description
   id?: number;
 };
 
+export interface CourseUnitGroupDto {
+  id: number;
+  name: string;
+  min_units: number;
+  position: number;
+}
+
+export interface CourseUnitDto {
+  unit_definition_id: number;
+  course_unit_group_id: number | null;
+}
+
 export interface CourseDto {
   id?: number;
   code: string;
@@ -59,7 +71,8 @@ export interface CourseDto {
   version: string;
   kind: 'degree' | 'major' | 'minor';
   framework_ids: number[];
-  unit_definition_ids: number[];
+  unit_groups: CourseUnitGroupDto[];
+  units: CourseUnitDto[];
   required_skills: SkillLevelDto[];
 }
 
@@ -142,10 +155,61 @@ export class CompetencyService {
   }
 
   saveCourse(course: CourseDto, levelIds: number[]): Observable<CourseDto> {
-    const body = {course: {...course, skill_level_ids: levelIds}};
+    const {code, name, description, version, kind, framework_ids} = course;
+    const body = {
+      course: {code, name, description, version, kind, framework_ids, skill_level_ids: levelIds},
+    };
     return course.id
       ? this.http.put<CourseDto>(`${API_URL}/courses/${course.id}`, body)
       : this.http.post<CourseDto>(`${API_URL}/courses`, body);
+  }
+
+  addUnitGroup(courseId: number, name: string, minUnits: number): Observable<CourseDto> {
+    return this.http.post<CourseDto>(`${API_URL}/courses/${courseId}/unit_groups`, {
+      unit_group: {name, min_units: minUnits},
+    });
+  }
+
+  updateUnitGroup(
+    courseId: number,
+    group: Pick<CourseUnitGroupDto, 'id' | 'name' | 'min_units'>,
+  ): Observable<CourseDto> {
+    return this.http.put<CourseDto>(`${API_URL}/courses/${courseId}/unit_groups/${group.id}`, {
+      unit_group: {name: group.name, min_units: group.min_units},
+    });
+  }
+
+  deleteUnitGroup(courseId: number, groupId: number): Observable<CourseDto> {
+    return this.http.delete<CourseDto>(`${API_URL}/courses/${courseId}/unit_groups/${groupId}`);
+  }
+
+  // Adds the unit to the course, or moves it into the group (null = core).
+  placeCourseUnit(
+    courseId: number,
+    unitDefinitionId: number,
+    groupId: number | null,
+  ): Observable<CourseDto> {
+    return this.http.put<CourseDto>(
+      `${API_URL}/courses/${courseId}/unit_definitions/${unitDefinitionId}`,
+      groupId ? {course_unit_group_id: groupId} : {},
+    );
+  }
+
+  removeCourseUnit(courseId: number, unitDefinitionId: number): Observable<CourseDto> {
+    return this.http.delete<CourseDto>(
+      `${API_URL}/courses/${courseId}/unit_definitions/${unitDefinitionId}`,
+    );
+  }
+
+  setUnitSkillLevel(
+    definitionId: number,
+    skillId: number,
+    levelId: number | null,
+  ): Observable<UnitDefinitionDto> {
+    const url = `${API_URL}/unit_definitions/${definitionId}/skills/${skillId}`;
+    return levelId
+      ? this.http.put<UnitDefinitionDto>(url, {skill_level_id: levelId})
+      : this.http.delete<UnitDefinitionDto>(url);
   }
 
   saveUnitDefinition(

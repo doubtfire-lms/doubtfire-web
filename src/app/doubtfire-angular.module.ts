@@ -108,6 +108,7 @@ import {OverseerImageListComponent} from './admin/institution-settings/overseer-
 import {StatisticsComponent} from './admin/institution-settings/statistics/statistics.component';
 import {CreateNewUnitModalContentComponent} from './admin/modals/create-new-unit-modal/create-new-unit-modal-content.component';
 import {CreateNewUnitModal} from './admin/modals/create-new-unit-modal/create-new-unit-modal.component';
+import {FrameworkEditorComponent} from './admin/states/competencies/framework-editor.component';
 import {
   NewTeachingPeriodDialogComponent,
   TeachingPeriodListComponent,
@@ -855,6 +856,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
   ],
   imports: [
     TaskDefinitionSkillsComponent,
+    FrameworkEditorComponent,
     FlexLayoutModule,
     BrowserModule,
     BrowserAnimationsModule,

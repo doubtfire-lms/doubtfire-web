@@ -41,6 +41,24 @@ import {UnitRootStateComponent} from './units/unit-root-state.component';
 import {resolveUnit} from './units/unit.resolver';
 import {WelcomeComponent} from './welcome/welcome.component';
 
+// One route for every tab and selection so the page is reused instead of recreated.
+function competencyAdminRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+  if (
+    segments.length < 2 ||
+    segments.length > 4 ||
+    segments[0].path !== 'admin' ||
+    segments[1].path !== 'curriculum'
+  ) {
+    return null;
+  }
+
+  const [tab, id] = segments.slice(2);
+  return {
+    consumed: segments,
+    posParams: {...(tab ? {tab} : {}), ...(id ? {id} : {})},
+  };
+}
+
 function unitContentRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
   if (segments[0]?.path !== 'content') {
     return null;
@@ -133,7 +151,7 @@ export const routes: Routes = [
     },
   },
   {
-    path: 'admin/competencies',
+    matcher: competencyAdminRouteMatcher,
     component: CompetencyAdminComponent,
     canActivate: [roleWhitelistGuard],
     data: {roleWhitelist: ['Admin']},

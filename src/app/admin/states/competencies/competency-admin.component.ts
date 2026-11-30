@@ -1,6 +1,7 @@
+import {NgxSkeletonLoaderModule} from 'ngx-skeleton-loader';
 import {CommonModule} from '@angular/common';
 import {HttpClient} from '@angular/common/http';
-import {ChangeDetectionStrategy, Component, OnInit} from '@angular/core';
+import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
 import {MatFormFieldModule} from '@angular/material/form-field';
@@ -8,7 +9,8 @@ import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
 import {MatTabsModule} from '@angular/material/tabs';
-import {forkJoin} from 'rxjs';
+import {ActivatedRoute, Router} from '@angular/router';
+import {Subscription, forkJoin} from 'rxjs';
 import {
   CompetencyService,
   CourseDto,
@@ -16,9 +18,17 @@ import {
   SkillDto,
   UnitDefinitionDto,
 } from 'src/app/api/services/competency.service';
+import {TabManagementBase} from 'src/app/common/tabs/tab-management';
 import API_URL from 'src/app/config/constants/apiUrl';
-import {FrameworkEditorComponent} from './framework-editor.component';
+import {CourseUnitsTableComponent} from './course-units-table.component';
 import {SkillLevelPickerComponent} from './skill-level-picker.component';
+
+type CompetencyAdminTabKey = 'courses' | 'unit-definitions';
+
+interface CompetencyAdminTab {
+  label: string;
+  routeSegment: CompetencyAdminTabKey;
+}
 
 interface UnitSummary {
   id: number;
@@ -42,13 +52,25 @@ interface UnitSummary {
     MatInputModule,
     MatSelectModule,
     MatTabsModule,
-    FrameworkEditorComponent,
+    NgxSkeletonLoaderModule,
+    CourseUnitsTableComponent,
     SkillLevelPickerComponent,
   ],
   templateUrl: './competency-admin.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
-export class CompetencyAdminComponent implements OnInit {
+export class CompetencyAdminComponent
+  extends TabManagementBase<CompetencyAdminTab>
+  implements OnInit, OnDestroy
+{
+  public readonly tabs: CompetencyAdminTab[] = [
+    {label: 'Courses and majors', routeSegment: 'courses'},
+    {label: 'Unit definitions', routeSegment: 'unit-definitions'},
+  ];
+
+  public currentTab: CompetencyAdminTab = this.tabs[0];
+  protected readonly routeSegment = 'curriculum';
+  loading = true;
   frameworks: FrameworkDto[] = [];
   courses: CourseDto[] = [];
   unitDefinitions: UnitDefinitionDto[] = [];
@@ -67,13 +89,45 @@ export class CompetencyAdminComponent implements OnInit {
   error = '';
   message = '';
 
+  private paramSubscription?: Subscription;
+  private routeId: number | null = null;
+
   constructor(
+    route: ActivatedRoute,
+    router: Router,
     private competencies: CompetencyService,
     private http: HttpClient,
-  ) {}
+  ) {
+    super(route, router);
+  }
 
   ngOnInit(): void {
+    this.paramSubscription = this.route.paramMap.subscribe((params) => {
+      this.updateCurrentTabFromState(params.get('tab'));
+      const id = Number(params.get('id'));
+      this.routeId = Number.isInteger(id) && id > 0 ? id : null;
+      if (!this.loading) {
+        this.applyRouteSelection();
+      }
+    });
     this.reload();
+  }
+
+  ngOnDestroy(): void {
+    this.paramSubscription?.unsubscribe();
+  }
+
+  // Returning to a tab keeps whatever was selected on it.
+  protected override tabRoute(tab: CompetencyAdminTab): unknown[] {
+    return this.selectionRoute(tab.routeSegment, this.selectedIdFor(tab.routeSegment));
+  }
+
+  openCourse(id: number): void {
+    this.router.navigate(this.selectionRoute('courses', id));
+  }
+
+  openUnitDefinition(id: number): void {
+    this.router.navigate(this.selectionRoute('unit-definitions', id));
   }
 
   get allSkills(): SkillDto[] {
@@ -144,8 +198,15 @@ export class CompetencyAdminComponent implements OnInit {
         this.courses = courses;
         this.unitDefinitions = definitions;
         this.units = units;
+        if (this.loading) {
+          this.loading = false;
+          this.applyRouteSelection();
+        }
       },
-      error: () => (this.error = 'Could not load competency curriculum.'),
+      error: () => {
+        this.error = 'Could not load competency curriculum.';
+        this.loading = false;
+      },
     });
   }
 
@@ -155,7 +216,6 @@ export class CompetencyAdminComponent implements OnInit {
       this.course = {
         ...selected,
         framework_ids: [...selected.framework_ids],
-        unit_definition_ids: [...selected.unit_definition_ids],
       };
       this.courseLevels = Object.fromEntries(
         selected.required_skills.map((level) => [level.skill_id, level.id]),
@@ -168,6 +228,7 @@ export class CompetencyAdminComponent implements OnInit {
     this.course = this.blankCourse();
     this.courseLevels = {};
     this.courseOpen = true;
+    this.router.navigate(this.selectionRoute('courses'));
   }
 
   saveCourse(): void {
@@ -180,7 +241,11 @@ export class CompetencyAdminComponent implements OnInit {
       .filter((id): id is number => id !== null);
     this.competencies.saveCourse(this.course, levelIds).subscribe({
       next: (saved) => {
+        const created = !this.course.id;
         this.course = saved;
+        if (created) {
+          this.router.navigate(this.selectionRoute('courses', saved.id), {replaceUrl: true});
+        }
         this.message = 'Course saved.';
         this.saving = false;
         this.reload();
@@ -190,6 +255,19 @@ export class CompetencyAdminComponent implements OnInit {
         this.saving = false;
       },
     });
+  }
+
+  // Keep unsaved form edits; only the unit placement came back from the server.
+  courseUnitsChanged(saved: CourseDto): void {
+    const units = {unit_groups: saved.unit_groups, units: saved.units};
+    this.course = {...this.course, ...units};
+    this.courses = this.courses.map((item) => (item.id === saved.id ? {...item, ...units} : item));
+  }
+
+  unitDefinitionChanged(saved: UnitDefinitionDto): void {
+    this.unitDefinitions = this.unitDefinitions.map((item) =>
+      item.id === saved.id ? saved : item,
+    );
   }
 
   selectUnitDefinition(id: number): void {
@@ -209,6 +287,7 @@ export class CompetencyAdminComponent implements OnInit {
     this.unitLevels = {};
     this.selectedUnitIds = [];
     this.unitDefinitionOpen = true;
+    this.router.navigate(this.selectionRoute('unit-definitions'));
   }
 
   saveUnitDefinition(): void {
@@ -217,7 +296,13 @@ export class CompetencyAdminComponent implements OnInit {
     const levelIds = Object.values(this.unitLevels).filter((id): id is number => id !== null);
     this.competencies.saveUnitDefinition(this.unitDefinition, levelIds).subscribe({
       next: (saved) => {
+        const created = !this.unitDefinition.id;
         this.unitDefinition = saved;
+        if (created) {
+          this.router.navigate(this.selectionRoute('unit-definitions', saved.id), {
+            replaceUrl: true,
+          });
+        }
         this.message = 'Unit definition saved.';
         this.saving = false;
         this.reload();
@@ -282,6 +367,40 @@ export class CompetencyAdminComponent implements OnInit {
     });
   }
 
+  private selectionRoute(tab: CompetencyAdminTabKey, id?: number): unknown[] {
+    return ['/admin', this.routeSegment, tab, ...(id ? [id] : [])];
+  }
+
+  private selectedIdFor(tab: CompetencyAdminTabKey): number | undefined {
+    if (tab === 'courses' && this.courseOpen) {
+      return this.course.id;
+    }
+    if (tab === 'unit-definitions' && this.unitDefinitionOpen) {
+      return this.unitDefinition.id;
+    }
+    return undefined;
+  }
+
+  // Unsaved new records stay open when the URL has no id; saved ones close.
+  private applyRouteSelection(): void {
+    const id = this.routeId;
+    if (this.currentTab.routeSegment === 'courses') {
+      if (id && id !== this.course.id) {
+        this.selectCourse(id);
+      } else if (!id && this.course.id) {
+        this.courseOpen = false;
+        this.course = this.blankCourse();
+      }
+    } else if (this.currentTab.routeSegment === 'unit-definitions') {
+      if (id && id !== this.unitDefinition.id) {
+        this.selectUnitDefinition(id);
+      } else if (!id && this.unitDefinition.id) {
+        this.unitDefinitionOpen = false;
+        this.unitDefinition = this.blankUnitDefinition();
+      }
+    }
+  }
+
   private matches(item: {code: string; name: string}, filter: string): boolean {
     const query = filter.trim().toLowerCase();
     return (
@@ -297,7 +416,8 @@ export class CompetencyAdminComponent implements OnInit {
       version: '',
       kind: 'degree',
       framework_ids: [],
-      unit_definition_ids: [],
+      unit_groups: [],
+      units: [],
       required_skills: [],
     };
   }
