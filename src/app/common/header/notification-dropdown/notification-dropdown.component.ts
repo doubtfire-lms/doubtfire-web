@@ -28,7 +28,7 @@ export class NotificationDropdownComponent implements OnInit, OnDestroy {
   ) {}
 
   public ngOnInit(): void {
-    this.notificationService.startCountPolling();
+    this.notificationService.startCountUpdates();
     this.subscriptions.push(
       this.notificationService.unreadCount$.subscribe((count) => {
         this.unreadCount = count;
@@ -92,6 +92,6 @@ export class NotificationDropdownComponent implements OnInit, OnDestroy {
 
   public ngOnDestroy(): void {
     this.subscriptions.forEach((subscription) => subscription.unsubscribe());
-    this.notificationService.stopCountPolling();
+    this.notificationService.stopCountUpdates();
   }
 }
