@@ -44,9 +44,13 @@ export class TaskPresenceBannerComponent implements OnChanges, OnDestroy {
       return '';
     }
     if (others.length === 0) {
-      return `${first.user.preferredName} is currently viewing this task`;
+      return `${this.label(first)} is currently viewing this task`;
     }
-    const rest = others.length === 1 ? others[0].user.preferredName : `${others.length} others`;
-    return `${first.user.preferredName} and ${rest} are currently viewing this task`;
+    const rest = others.length === 1 ? this.label(others[0]) : `${others.length} others`;
+    return `${this.label(first)} and ${rest} are currently viewing this task`;
+  }
+
+  private label(viewer: PresenceUser): string {
+    return viewer.staff ? viewer.user.preferredName : `${viewer.user.preferredName} (student)`;
   }
 }
