@@ -1,6 +1,5 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {TestBed} from '@angular/core/testing';
-import {UserService} from 'src/app/api/services/user.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {CABLE_CONSUMER_FACTORY, CableService} from '../cable.service';
 
@@ -32,10 +31,6 @@ describe('CableService', () => {
       providers: [
         {provide: CABLE_CONSUMER_FACTORY, useValue: createConsumer},
         {provide: DoubtfireConstants, useValue: {HOST_URL: 'http://localhost'}},
-        {
-          provide: UserService,
-          useValue: {currentUser: {username: 'student', authenticationToken: 'token'}},
-        },
       ],
     });
     service = TestBed.inject(CableService);
@@ -85,11 +80,10 @@ describe('CableService', () => {
     expect(received).toEqual([]);
   });
 
-  it('connects with the current user token', () => {
+  it('connects without putting credentials in the URL', () => {
     events().subscribe();
 
-    const url = createConsumer.mock.calls[0][0] as () => string;
-    expect(url()).toBe('http://localhost/cable?username=student&auth_token=token');
+    expect(createConsumer.mock.calls[0][0]).toBe('http://localhost/cable');
   });
 
   it('starts a fresh connection after disconnecting', () => {

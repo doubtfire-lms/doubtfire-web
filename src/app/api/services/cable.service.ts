@@ -1,7 +1,6 @@
 import {BaseMixin, Consumer, Subscription, createConsumer} from '@rails/actioncable';
 import {Inject, Injectable, InjectionToken, NgZone} from '@angular/core';
 import {Observable, share} from 'rxjs';
-import {UserService} from 'src/app/api/services/user.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 
 export type ChannelIdentifier = {channel: string} & Record<string, string | number>;
@@ -20,7 +19,6 @@ export class CableService {
 
   constructor(
     private constants: DoubtfireConstants,
-    private userService: UserService,
     private zone: NgZone,
     @Inject(CABLE_CONSUMER_FACTORY) private consumerFactory: typeof createConsumer,
   ) {}
@@ -78,18 +76,7 @@ export class CableService {
   }
 
   private getConsumer(): Consumer {
-    // The URL is rebuilt on each reconnect so it picks up a refreshed token
-    this.consumer ??= this.consumerFactory(() => this.cableUrl());
+    this.consumer ??= this.consumerFactory(`${this.constants.HOST_URL}/cable`);
     return this.consumer;
-  }
-
-  private cableUrl(): string {
-    const user = this.userService.currentUser;
-    const params = new URLSearchParams({
-      username: user?.username ?? '',
-      auth_token: user?.authenticationToken ?? '',
-    });
-
-    return `${this.constants.HOST_URL}/cable?${params.toString()}`;
   }
 }
