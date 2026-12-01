@@ -23,7 +23,6 @@ interface PresenceMessage {
     first_name: string;
     last_name: string;
     nickname: string | null;
-    email: string;
     staff: boolean;
   };
 }
@@ -57,7 +56,7 @@ class PresenceRoom {
     cable: TaskCableService,
     private zone: NgZone,
     private myId: number,
-    task: Task,
+    private task: Task,
   ) {
     this.subscription = cable.subscribeTo(
       {
@@ -160,14 +159,22 @@ class PresenceRoom {
     this.zone.run(() => this.state$.next(state));
   }
 
+  // Reuse the loaded staff or student so the avatar has their email; unloaded group members get initials
   private toPresenceUser(data: PresenceMessage['user']): PresenceUser {
+    const project = this.task.project;
+    const known = [project?.student, ...(project?.unit?.staffUsers ?? [])].find(
+      (candidate) => candidate?.id === data.id,
+    );
+    if (known) {
+      return {user: known, staff: data.staff};
+    }
+
     const user = new User();
     Object.assign(user, {
       id: data.id,
       firstName: data.first_name,
       lastName: data.last_name,
       nickname: data.nickname,
-      email: data.email,
     });
     return {user, staff: data.staff};
   }

@@ -13,7 +13,6 @@ describe('TaskPresenceService', () => {
     first_name: 'Tess',
     last_name: 'Tutor',
     nickname: null,
-    email: 'tess@example.com',
     staff: true,
   };
   let service: TaskPresenceService;
@@ -96,6 +95,32 @@ describe('TaskPresenceService', () => {
 
     mixin.received({type: 'left', user: tutor});
     expect(latest.viewers).toHaveLength(0);
+    subscription.unsubscribe();
+  });
+
+  it('reuses the loaded staff user so the avatar has their email', () => {
+    const loadedTutor = {id: 7, email: 'tess@example.com'};
+    const staffTask = {
+      project: {id: 1, unit: {staffUsers: [loadedTutor]}},
+      definition: {id: 2},
+    } as unknown as Task;
+    const subscription = service
+      .presenceFor(staffTask)
+      .subscribe((presence) => (latest = presence));
+
+    mixin.received({type: 'viewing', user: tutor});
+
+    expect(latest.viewers[0].user).toBe(loadedTutor);
+    subscription.unsubscribe();
+  });
+
+  it('builds a user from the message when they are not loaded', () => {
+    const subscription = watch();
+
+    mixin.received({type: 'viewing', user: tutor});
+
+    expect(latest.viewers[0].user.name).toBe('Tess Tutor');
+    expect(latest.viewers[0].user.email).toBeUndefined();
     subscription.unsubscribe();
   });
 
