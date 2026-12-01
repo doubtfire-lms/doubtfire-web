@@ -2,6 +2,8 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import {NO_ERRORS_SCHEMA} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {ActivatedRoute} from '@angular/router';
+import {EMPTY} from 'rxjs';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskService} from 'src/app/api/services/task.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
@@ -19,6 +21,7 @@ describe('TaskDashboardComponent', () => {
       declarations: [TaskDashboardComponent],
       providers: [
         {provide: TaskService, useValue: emptyProvider},
+        {provide: TaskEventsService, useValue: {eventsFor: () => EMPTY}},
         {provide: FileDownloaderService, useValue: emptyProvider},
         {provide: ActivatedRoute, useValue: emptyProvider},
         {provide: UserService, useValue: emptyProvider},
