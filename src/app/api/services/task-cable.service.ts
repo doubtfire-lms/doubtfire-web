@@ -15,7 +15,7 @@ export interface ProjectCableEvent {
   taskDefinitionId: number;
 }
 
-export type NotificationCableEvent = 'notification_created' | 'reconnected';
+export type NotificationCableEvent = 'unread_count_changed' | 'reconnected';
 
 interface CableMessage {
   event: TaskCableEvent | NotificationCableEvent;
@@ -68,7 +68,7 @@ export class TaskCableService {
     }));
   }
 
-  // The current user's stream; 'reconnected' means a notification may have been missed
+  // The current user's stream; 'reconnected' means a change may have been missed
   public notificationEvents(): Observable<NotificationCableEvent> {
     return this.channelEvents(
       {channel: 'NotificationChannel'},

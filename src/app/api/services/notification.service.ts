@@ -97,7 +97,7 @@ export class NotificationService implements OnDestroy {
     });
   }
 
-  // Fetch once, then only when the server pings that a notification was created
+  // Fetch once, then only when the server pings that this user's unread notifications changed
   private beginCountUpdates(): void {
     this.countSubscription = merge(
       this.fetchUnreadCount(),

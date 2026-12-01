@@ -176,8 +176,8 @@ describe('NotificationService', () => {
     httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
 
     // A burst of pings collapses into one request
-    notificationEvents.next('notification_created');
-    notificationEvents.next('notification_created');
+    notificationEvents.next('unread_count_changed');
+    notificationEvents.next('unread_count_changed');
     vi.advanceTimersByTime(1_000);
     const pingedRequest = httpMock.expectOne((candidate) =>
       candidate.url.endsWith('/notifications/unread_count'),
@@ -186,7 +186,7 @@ describe('NotificationService', () => {
     expect(latestCount).toBe(6);
 
     service.stopCountUpdates();
-    notificationEvents.next('notification_created');
+    notificationEvents.next('unread_count_changed');
     vi.advanceTimersByTime(1_000);
     httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
 
