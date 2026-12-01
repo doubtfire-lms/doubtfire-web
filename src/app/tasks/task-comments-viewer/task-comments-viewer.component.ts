@@ -27,6 +27,7 @@ import {TaskCableService} from 'src/app/api/services/task-cable.service';
 import {CommentsModalService} from 'src/app/common/modals/comments-modal/comments-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
+import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
 import {TaskCommentComposerData} from '../task-comment-composer/task-comment-composer.component';
 import {TaskAssessmentComment} from './task-assessment-comment/task-assessment-comment.component';
 
@@ -68,6 +69,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     private commentsModalRef: CommentsModalService,
     private alerts: AlertService,
     private taskCableService: TaskCableService,
+    private selectedTaskService: SelectedTaskService,
   ) {
     this.commentAddedSub = this.taskCommentService.commentAdded$.subscribe((_tc: TaskComment) => {
       this.scrollDown();
@@ -141,7 +143,8 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
       if (event === 'comment_created' || event === 'reconnected') {
         this.fetchComments(task, false);
       }
-      if (event !== 'comment_created') {
+      // SelectedTaskService already refreshes the selected task's submission details
+      if (event !== 'comment_created' && this.selectedTaskService.selectedTask !== task) {
         task.getSubmissionDetails().subscribe();
       }
     });

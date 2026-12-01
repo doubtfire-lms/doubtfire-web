@@ -14,6 +14,7 @@ import {TaskCableService} from 'src/app/api/services/task-cable.service';
 import {CommentsModalService} from 'src/app/common/modals/comments-modal/comments-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
+import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
 import {TaskCommentsViewerComponent} from './task-comments-viewer.component';
 
 const taskCommentServiceStub = {
@@ -46,6 +47,7 @@ describe('TaskCommentsViewerComponent', () => {
         {provide: CommentsModalService, useValue: emptyProvider},
         {provide: AlertService, useValue: emptyProvider},
         {provide: TaskCableService, useValue: taskCableServiceStub},
+        {provide: SelectedTaskService, useValue: emptyProvider},
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
