@@ -105,6 +105,7 @@ import {ActivityTypeListComponent} from './admin/institution-settings/activity-t
 import {CampusListComponent} from './admin/institution-settings/campuses/campus-list/campus-list.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
 import {OverseerImageListComponent} from './admin/institution-settings/overseer-images/overseer-image-list.component';
+import {RoomManagementComponent} from './admin/institution-settings/rooms/room-table-mapper/room-management.component';
 import {StatisticsComponent} from './admin/institution-settings/statistics/statistics.component';
 import {CreateNewUnitModalContentComponent} from './admin/modals/create-new-unit-modal/create-new-unit-modal-content.component';
 import {CreateNewUnitModal} from './admin/modals/create-new-unit-modal/create-new-unit-modal.component';
@@ -343,7 +344,6 @@ import {StackedAreaStatusChartComponent} from './units/states/analytics/directiv
 import {TargetGradeSankeyComponent} from './units/states/analytics/directives/charts/target-grade-sankey/target-grade-sankey.component';
 import {TaskStatusSummaryChartsComponent} from './units/states/analytics/directives/charts/task-status-summary-charts/task-status-summary-charts.component';
 import {UnitAnalyticsComponent} from './units/states/analytics/unit-analytics-route.component';
-import {RoomTableMapperComponent} from './admin/institution-settings/room-management/room-table-mapper/room-table-mapper.component';
 import {ChangeTargetGradeActionComponent} from './units/states/edit/directives/unit-communications-editor/actions/change-target-grade-action/change-target-grade-action.component';
 import {CommunicationActionsComponent} from './units/states/edit/directives/unit-communications-editor/actions/communication-actions.component';
 import {EmailStaffActionComponent} from './units/states/edit/directives/unit-communications-editor/actions/email-staff-action/email-staff-action.component';
@@ -834,7 +834,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     },
   ],
   imports: [
-    RoomTableMapperComponent,
+    RoomManagementComponent,
     FlexLayoutModule,
     BrowserModule,
     BrowserAnimationsModule,
