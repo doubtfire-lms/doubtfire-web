@@ -15,17 +15,19 @@ describe('CableService', () => {
   let create: ReturnType<typeof vi.fn>;
   let unsubscribe: ReturnType<typeof vi.fn>;
   let disconnect: ReturnType<typeof vi.fn>;
+  let connect: ReturnType<typeof vi.fn>;
   let createConsumer: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     mixins = [];
     unsubscribe = vi.fn();
     disconnect = vi.fn();
+    connect = vi.fn();
     create = vi.fn((_params: object, mixin: Mixin) => {
       mixins.push(mixin);
       return {unsubscribe};
     });
-    createConsumer = vi.fn(() => ({subscriptions: {create}, disconnect}));
+    createConsumer = vi.fn(() => ({subscriptions: {create}, connect, disconnect}));
 
     TestBed.configureTestingModule({
       providers: [
@@ -94,5 +96,52 @@ describe('CableService', () => {
     expect(disconnect).toHaveBeenCalledOnce();
     expect(createConsumer).toHaveBeenCalledTimes(2);
     expect(create).toHaveBeenCalledTimes(2);
+  });
+
+  it('reconnects existing subscriptions when the same user rotates tokens', () => {
+    service.setUser(7, false);
+    events().subscribe();
+
+    service.setUser(7, true);
+
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(connect).toHaveBeenCalledOnce();
+    expect(createConsumer).toHaveBeenCalledOnce();
+  });
+
+  it('replaces the connection when this tab switches users', () => {
+    service.setUser(7, false);
+    events().subscribe();
+
+    service.setUser(8, true);
+    events().subscribe();
+
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(createConsumer).toHaveBeenCalledTimes(2);
+  });
+
+  it('suspends a tab when another tab signs in as a different user', () => {
+    service.setUser(7, false);
+    events().subscribe();
+
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'ontrack_cable_identity',
+        newValue: JSON.stringify({userId: 8}),
+      }),
+    );
+    events().subscribe();
+
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledOnce();
+
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'ontrack_cable_identity',
+        newValue: JSON.stringify({userId: 7}),
+      }),
+    );
+
+    expect(connect).toHaveBeenCalledOnce();
   });
 });
