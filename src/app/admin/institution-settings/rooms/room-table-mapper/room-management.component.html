@@ -1,0 +1,77 @@
+<section aria-labelledby="rooms-heading" class="px-4 pb-4">
+  <h1 class="mt-6 mb-0.5" id="rooms-heading">Rooms</h1>
+  <p>Rooms added here are temporary and will be cleared when you leave the tab.</p>
+
+  @if (rooms().length) {
+    <div class="mb-4 overflow-x-auto">
+      <table aria-label="Rooms added in this tab" class="w-full table-fixed text-left">
+        <thead>
+          <tr class="border-b border-gray-300">
+            <th class="p-3 font-medium" scope="col">Campus</th>
+            <th class="p-3 font-medium" scope="col">Building</th>
+            <th class="p-3 font-medium" scope="col">Level</th>
+            <th class="p-3 font-medium" scope="col">Room name or code</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (room of rooms(); track room) {
+            <tr class="border-b border-gray-300">
+              <td class="p-3 wrap-anywhere">{{ room.campus.name }}</td>
+              <td class="p-3 wrap-anywhere">{{ room.building }}</td>
+              <td class="p-3 wrap-anywhere">{{ room.level }}</td>
+              <td class="p-3 wrap-anywhere">{{ room.roomCode }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (campusStatus()) {
+    <p role="status">{{ campusStatus() }}</p>
+  }
+
+  <form
+    #roomForm="ngForm"
+    aria-label="Add a room"
+    class="mt-4 flex flex-wrap items-center gap-4"
+    [formGroup]="form"
+    (ngSubmit)="addRoom(roomForm)"
+  >
+    <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">
+      <mat-label>Campus</mat-label>
+      <mat-select formControlName="campus" required>
+        @for (campus of campuses(); track campus.id) {
+          <mat-option [value]="campus">{{ campus.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">
+      <mat-label>Building name</mat-label>
+      <input formControlName="building" matInput maxlength="100" required />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">
+      <mat-label>Level</mat-label>
+      <input formControlName="level" matInput maxlength="50" placeholder="G, 1, 2, B1" required />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">
+      <mat-label>Room name or code</mat-label>
+      <input formControlName="roomCode" matInput maxlength="255" required />
+    </mat-form-field>
+
+    <button
+      aria-label="Add room"
+      mat-icon-button
+      title="Add room"
+      type="submit"
+      [disabled]="form.invalid"
+    >
+      <mat-icon>add</mat-icon>
+    </button>
+  </form>
+</section>
+
+<df-room-table-mapper></df-room-table-mapper>

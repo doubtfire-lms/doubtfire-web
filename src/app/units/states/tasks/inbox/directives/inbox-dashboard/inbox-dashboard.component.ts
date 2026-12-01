@@ -37,7 +37,6 @@ export class InboxDashboardComponent implements OnChanges {
   public readonly InboxDashboardTab = InboxDashboardTab;
   public currentTab: InboxDashboardTab = InboxDashboardTab.submission;
   public currentIndex = InboxDashboardTab.submission;
-  public showSubmissionPdf = true;
 
   constructor(
     private fileDownloader: FileDownloaderService,
@@ -70,25 +69,11 @@ export class InboxDashboardComponent implements OnChanges {
     this.fileDownloader.downloadFile(this.task.submittedFilesUrl(), 'submitted-files.zip');
   }
 
-  public toggleSubmissionView(): void {
-    this.showSubmissionPdf = !this.submissionPdfVisible;
-    this.setSelectedTab(InboxDashboardTab.submission);
-  }
-
-  public get submissionPdfVisible(): boolean {
-    return (
-      this.currentTab === InboxDashboardTab.submission &&
-      this.showSubmissionPdf &&
-      !!this.task?.hasPdf
-    );
-  }
-
   public get overseerEnabled(): boolean {
     return this.task?.overseerEnabled ?? false;
   }
 
   private selectDefaultTab(): void {
-    this.showSubmissionPdf = true;
     if (this.task) {
       this.setSelectedTab(InboxDashboardTab.submission);
     } else {
@@ -111,7 +96,7 @@ export class InboxDashboardComponent implements OnChanges {
 
     switch (tab) {
       case InboxDashboardTab.submission:
-        return this.showSubmissionPdf && this.task.hasPdf ? this.task.submissionUrl() : null;
+        return this.task.hasPdf ? this.task.submissionUrl() : null;
       case InboxDashboardTab.taskSheet:
         if (this.task.definition?.hasContentLink) {
           return null;
@@ -134,7 +119,7 @@ export class InboxDashboardComponent implements OnChanges {
       return false;
     }
 
-    if (!this.currentUnitRole && this.userService.currentUser?.systemRole !== 'Admin') {
+    if (!this.currentUnitRole) {
       return false;
     }
 
@@ -142,9 +127,9 @@ export class InboxDashboardComponent implements OnChanges {
     tutor.unit = this.task.unit;
 
     const canAccess =
-      this.userService.currentUser?.systemRole === 'Admin' ||
-      this.currentUnitRole?.role === 'Convenor' ||
-      (tutor.mentor && tutor.mentor.id === this.currentUnitRole?.id);
+      this.currentUnitRole.role === 'Convenor' ||
+      this.currentUnitRole.role === 'Admin' ||
+      (tutor.mentor && tutor.mentor.id === this.currentUnitRole.id);
 
     return canAccess;
   }

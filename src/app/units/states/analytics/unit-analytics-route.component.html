@@ -11,40 +11,41 @@
     }
   </mat-tab-group>
   <div class="flex flex-col gap-2.5 pb-16">
-    @if (unit) {
-      @switch (currentTab.routeSegment) {
-        @case ('progress') {
-          <f-task-status-summary-charts [unit]="unit" />
-        }
-        @case ('download-data') {
-          <mat-card appearance="outlined" class="mt-2.5 p-4">
-            <mat-card-content class="flex gap-1">
-              <button mat-button (click)="getTaskCompletionCsv()">
-                <mat-icon>download</mat-icon> Task Completion Stats
+    @switch (currentTab.routeSegment) {
+      @case ('task-completion') {
+        <f-task-status-summary-charts [unit]="unit" />
+      }
+      @case ('target-grades') {
+        <f-target-grade-sankey [unit]="unit" />
+      }
+      @case ('download-data') {
+        <mat-card appearance="outlined" class="mt-2.5 p-4">
+          <mat-card-content class="flex gap-1">
+            <button mat-button (click)="getTaskCompletionCsv()">
+              <mat-icon>download</mat-icon> Task Completion Stats
+            </button>
+            <button mat-button (click)="getTutorAssessmentCsv()">
+              <mat-icon>download</mat-icon> Tutor Assessment Stats
+            </button>
+            <button mat-button (click)="getTasksAwaitingFeedbackCsv()">
+              <mat-icon>download</mat-icon> Tasks Awaiting Feedback
+            </button>
+            <button mat-button (click)="getTaskAssessmentCountCsv()">
+              <mat-icon>download</mat-icon> Task Assessment Counts
+            </button>
+            @if (role === 'Convenor' || isAdmin) {
+              <button mat-button (click)="getOverflowTaskClaimsCsv()">
+                <mat-icon>download</mat-icon> Overflow Task Claims
               </button>
-              <button mat-button (click)="getTutorAssessmentCsv()">
-                <mat-icon>download</mat-icon> Tutor Assessment Stats
-              </button>
-              <button mat-button (click)="getTasksAwaitingFeedbackCsv()">
-                <mat-icon>download</mat-icon> Tasks Awaiting Feedback
-              </button>
-              <button mat-button (click)="getTaskAssessmentCountCsv()">
-                <mat-icon>download</mat-icon> Task Assessment Counts
-              </button>
-              @if (role === 'Convenor' || isAdmin) {
-                <button mat-button (click)="getOverflowTaskClaimsCsv()">
-                  <mat-icon>download</mat-icon> Overflow Task Claims
-                </button>
-              }
-            </mat-card-content>
-          </mat-card>
-        }
-        @case ('tutor-times') {
-          <f-analytics-tutor-times
-            [downloadCsvFn]="downloadCsv"
-            [unit]="unit"
-          ></f-analytics-tutor-times>
-        }
+            }
+          </mat-card-content>
+        </mat-card>
+      }
+      @case ('tutor-times') {
+        <f-analytics-tutor-times
+          [downloadCsvFn]="downloadCsv"
+          [unit]="unit"
+        ></f-analytics-tutor-times>
       }
     }
   </div>

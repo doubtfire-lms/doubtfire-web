@@ -2,11 +2,13 @@ import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/co
 import {MatTabChangeEvent} from '@angular/material/tabs';
 import {ActivatedRoute, Router} from '@angular/router';
 import {Subscription} from 'rxjs';
+import {UserService} from 'src/app/api/models/doubtfire-model';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 
 type InstitutionSettingsTabKey =
   | 'statistics'
   | 'campuses'
+  | 'rooms'
   | 'activities'
   | 'teaching-periods'
   | 'learning-outcomes'
@@ -39,6 +41,7 @@ export class InstitutionSettingsComponent implements OnInit, OnDestroy {
     private constants: DoubtfireConstants,
     private route: ActivatedRoute,
     private router: Router,
+    private userService: UserService,
   ) {}
 
   public ngOnInit(): void {
@@ -56,6 +59,7 @@ export class InstitutionSettingsComponent implements OnInit, OnDestroy {
   public get tabs(): InstitutionSettingsTab[] {
     const tabs: InstitutionSettingsTab[] = [
       {label: 'Campuses', routeSegment: 'campuses', enabled: true},
+      {label: 'Rooms', routeSegment: 'rooms', enabled: this.userService.currentUser?.role === 'Admin'},
       {label: 'Activities', routeSegment: 'activities', enabled: true},
       {label: 'Teaching Periods', routeSegment: 'teaching-periods', enabled: true},
       {label: 'Learning Outcomes', routeSegment: 'learning-outcomes', enabled: true},

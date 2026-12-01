@@ -101,7 +101,10 @@ export class PortfoliosComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.userService.currentUser.systemRole === 'Admin' || unit.myRole === 'Convenor') {
+    if (
+      this.userService.currentUser.systemRole === 'Admin' ||
+      this.userService.currentUser.systemRole === 'Convenor'
+    ) {
       unit.loadD2lMapping().subscribe();
     }
 

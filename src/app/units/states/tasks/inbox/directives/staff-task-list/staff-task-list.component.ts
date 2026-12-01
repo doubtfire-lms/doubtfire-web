@@ -314,7 +314,7 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
       (a.user?.name ?? '').localeCompare(b.user?.name ?? '');
 
     const mentored = staff
-      .filter((ur) => !this.isAdmin && ur.mentorId === this.unitRole.id)
+      .filter((ur) => ur.mentorId === this.unitRole.id)
       .slice()
       .sort(byName);
 
@@ -411,11 +411,7 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   public get canViewInboxAs(): boolean {
-    return this.viewType === 'inbox' && (this.unitRole?.role === 'Convenor' || this.isAdmin);
-  }
-
-  public get isAdmin(): boolean {
-    return this.userService.currentUser?.systemRole === 'Admin';
+    return this.viewType === 'inbox' && this.unitRole?.role === 'Convenor';
   }
 
   public get isViewingAsOther(): boolean {
@@ -588,11 +584,7 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
       );
     }
 
-    if (
-      this.viewType === 'moderation' &&
-      (this.unitRole?.role === 'Convenor' || this.isAdmin) &&
-      filteredTasks
-    ) {
+    if (this.viewType === 'moderation' && this.unitRole?.role === 'Convenor' && filteredTasks) {
       // Escalations are shared across convenors, regardless of tutor or tutorial scope.
       const scopedTasks = new Set(filteredTasks);
       filteredTasks = tasksForDefinition.filter(
@@ -808,27 +800,19 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private scrollToTaskInList(task: Task) {
-    // Defer so the viewport has rendered after loading flips to false.
-    setTimeout(() => {
-      const taskEl = document.getElementById(task.taskKeyToIdString()) as
-        | (HTMLElement & {
-            scrollIntoViewIfNeeded?: (options?: ScrollIntoViewOptions) => void;
-          })
-        | null;
-      if (taskEl) {
-        if (taskEl.scrollIntoViewIfNeeded) {
-          taskEl.scrollIntoViewIfNeeded({behavior: 'smooth'});
-        } else {
-          taskEl.scrollIntoView({behavior: 'smooth'});
-        }
-        return;
-      }
-      // Virtual scroll doesn't render off-screen rows, so scroll by index instead.
-      const index = this.filteredTasks?.findIndex((t) => t?.hasTaskKey(task.taskKey())) ?? -1;
-      if (index >= 0) {
-        this.viewport?.scrollToIndex(index);
-      }
-    });
+    const taskEl = document.querySelector(`#${task.taskKeyToIdString()}`) as
+      | (HTMLElement & {
+          scrollIntoViewIfNeeded?: (options?: ScrollIntoViewOptions) => void;
+        })
+      | null;
+    if (!taskEl) {
+      return;
+    }
+    if (taskEl.scrollIntoViewIfNeeded) {
+      taskEl.scrollIntoViewIfNeeded({behavior: 'smooth'});
+    } else {
+      taskEl.scrollIntoView({behavior: 'smooth'});
+    }
   }
 
   isSelectedTask(task: Task) {

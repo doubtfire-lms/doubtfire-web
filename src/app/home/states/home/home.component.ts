@@ -69,11 +69,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.subscriptions.push(
       this.globalState.projectsSubject.subscribe({
         next: (projects) => {
-          if (!projects) {
-            return;
-          }
-
-          this.projectsLoaded(projects.filter((project) => project?.unit?.myRole === 'Student'));
+          projects = projects.filter((project) => project.unit.myRole === 'Student');
+          this.projectsLoaded(projects);
         },
       }),
     );
