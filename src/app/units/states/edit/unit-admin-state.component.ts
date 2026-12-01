@@ -12,7 +12,6 @@ type UnitAdminTabKey =
   | 'learning-outcomes'
   | 'staff'
   | 'tutorials'
-  | 'rooms'
   | 'students'
   | 'tasks'
   | 'content'
@@ -43,7 +42,6 @@ export class UnitAdminStateComponent
     {label: 'Learning Outcomes', routeSegment: 'learning-outcomes'},
     {label: 'Staff', routeSegment: 'staff'},
     {label: 'Tutorials', routeSegment: 'tutorials'},
-    {label: 'Rooms', routeSegment: 'rooms'},
     {label: 'Students', routeSegment: 'students'},
     {label: 'Tasks', routeSegment: 'tasks'},
     {label: 'Groups', routeSegment: 'groups'},
