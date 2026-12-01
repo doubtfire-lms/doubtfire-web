@@ -3,13 +3,12 @@
   "index": "/index.html",
   "dataGroups": [
     {
-      "name": "gravatar-avatars",
-      "urls": ["https://www.gravatar.com/avatar/**"],
+      "name": "api",
+      "urls": ["/api"],
       "cacheConfig": {
-        "strategy": "performance",
-        "maxSize": 1000,
-        "maxAge": "7d",
-        "cacheOpaqueResponses": true
+        "maxSize": 0,
+        "maxAge": "0u",
+        "strategy": "freshness"
       }
     },
     {
@@ -43,7 +42,16 @@
       "installMode": "lazy",
       "updateMode": "prefetch",
       "resources": {
-        "files": ["/assets/**", "/*.(eot|svg|cur|jpg|png|webp|gif|otf|ttf|woff|woff2|ani)"]
+        "files": [
+          "/assets/**",
+          "/*.(eot|svg|cur|jpg|png|png?default=blank&size=25webp|gif|otf|ttf|woff|woff2|ani)"
+        ]
+      }
+    },
+    {
+      "name": "external_assets",
+      "resources": {
+        "urls": ["https://www.gravatar.com/avatar/**"]
       }
     }
   ],
@@ -52,11 +60,6 @@
     "!/**/*.*",
     "!/**/*__*",
     "!/**/*__*/**",
-    "!/api/**",
-    "!/api",
-    "!/lti/api/**",
-    "!/lti/api",
-    "!/health",
     "!/JPlag/**",
     "!/JPlag",
     "!/sidekiq/**",

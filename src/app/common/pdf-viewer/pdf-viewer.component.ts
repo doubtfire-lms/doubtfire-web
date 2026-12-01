@@ -1,13 +1,13 @@
 import {PDFDocumentProxy, PdfViewerComponent} from 'ng2-pdf-viewer';
 import {HttpResponse} from '@angular/common/http';
 import {
+  AfterViewInit,
   ChangeDetectionStrategy,
   Component,
   Inject,
   Input,
   OnChanges,
   OnDestroy,
-  OnInit,
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
@@ -21,7 +21,7 @@ import {AlertService} from '../services/alert.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class fPdfViewerComponent implements OnDestroy, OnChanges, OnInit {
+export class fPdfViewerComponent implements OnDestroy, OnChanges, AfterViewInit {
   private readonly ZOOM_MIN = 0.5;
   private readonly ZOOM_MAX = 2.5;
 
@@ -47,18 +47,13 @@ export class fPdfViewerComponent implements OnDestroy, OnChanges, OnInit {
   ) {}
 
   ngOnDestroy(): void {
-    this.releaseOwnBlob();
-  }
-
-  // Blob URLs passed in belong to the caller, so only release ones this viewer downloaded
-  private releaseOwnBlob(): void {
-    if (this.pdfBlobUrl && this.pdfBlobUrl !== this._pdfUrl) {
+    if (this.pdfBlobUrl) {
       this.fileDownloader.releaseBlob(this.pdfBlobUrl);
+      this.pdfBlobUrl = null;
     }
-    this.pdfBlobUrl = null;
   }
 
-  ngOnInit(): void {
+  ngAfterViewInit(): void {
     this.useNativePdfViewer = localStorage.getItem('useNativePdfViewer') === 'true';
     const storedZoomValue = parseFloat(localStorage.getItem('pdfViewerZoom')) || 1;
     // Clamp zoom value between ZOOM_MIN and ZOOM_MAX
@@ -72,7 +67,10 @@ export class fPdfViewerComponent implements OnDestroy, OnChanges, OnInit {
   pdfUrlChanges(value: string): void {
     if (this._pdfUrl !== value) {
       // Free the memory used by the old PDF blob
-      this.releaseOwnBlob();
+      if (this.pdfBlobUrl) {
+        this.fileDownloader.releaseBlob(this.pdfBlobUrl);
+        this.pdfBlobUrl = null;
+      }
 
       // Get the new blob
       this._pdfUrl = value;

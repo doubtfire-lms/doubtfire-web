@@ -1,7 +1,7 @@
 import {ChangeDetectionStrategy, Component, Inject, OnDestroy, OnInit} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {MatSnackBar} from '@angular/material/snack-bar';
-import {Subject, Subscription} from 'rxjs';
+import {Subject} from 'rxjs';
 import {SidekiqJob} from 'src/app/api/models/sidekiq-job';
 import {SidekiqJobService} from 'src/app/api/services/sidekiq-job.service';
 import {AlertService} from '../../services/alert.service';
@@ -24,9 +24,7 @@ export interface SidekiqProgressModalData {
 export class SidekiqProgressModalComponent implements OnInit, OnDestroy {
   private readonly pollingInterval: number = 1250;
 
-  private jobPollingTimeout?: ReturnType<typeof setTimeout>;
-  private jobPollingSubscription?: Subscription;
-  private pollingStopped = false;
+  private jobPollingInterval; // NodeJS.timeout
 
   pollFailureCount: number = 0;
   pollFailureLimit: number = 5;
@@ -47,28 +45,30 @@ export class SidekiqProgressModalComponent implements OnInit, OnDestroy {
     this.pollFailureLimit = this.data.pollFailureLimit ?? 5;
     this.pollFailureCount = 0;
 
-    this.dialogRef.afterClosed().subscribe(() => {
-      this.stopPolling();
-    });
-
     this.getSidekiqJob();
+    this.jobPollingInterval = setInterval(() => {
+      this.getSidekiqJob();
+    }, this.pollingInterval);
+
+    this.dialogRef.afterClosed().subscribe(() => {
+      clearInterval(this.jobPollingInterval);
+    });
   }
 
   private getSidekiqJob() {
     if (!this.data.jobId) {
-      this.stopPolling();
+      clearInterval(this.jobPollingInterval);
       this.dialogRef.close();
-      return;
     }
 
-    this.jobPollingSubscription = this.sidekiqJobService.getSidekiqJob(this.data.jobId).subscribe({
+    this.sidekiqJobService.getSidekiqJob(this.data.jobId).subscribe({
       next: (job) => {
         this.sidekiqJobService.setJob(job.id, this.data.title, this.data.subject, job);
         this.job = job;
         this.pollFailureCount = 0;
 
         if (job.status === 'complete' || job.status === 'failed') {
-          this.stopPolling();
+          clearInterval(this.jobPollingInterval);
         }
       },
       error: (error) => {
@@ -77,29 +77,14 @@ export class SidekiqProgressModalComponent implements OnInit, OnDestroy {
 
         if (this.pollFailureCount >= this.pollFailureLimit) {
           this.alertService.error(error, 6000);
-          this.stopPolling();
-        } else {
-          this.scheduleNextPoll();
+          clearInterval(this.jobPollingInterval);
         }
       },
-      complete: () => this.scheduleNextPoll(),
     });
   }
 
-  private scheduleNextPoll(): void {
-    if (!this.pollingStopped) {
-      this.jobPollingTimeout = setTimeout(() => this.getSidekiqJob(), this.pollingInterval);
-    }
-  }
-
-  private stopPolling(): void {
-    this.pollingStopped = true;
-    clearTimeout(this.jobPollingTimeout);
-    this.jobPollingSubscription?.unsubscribe();
-  }
-
   ngOnDestroy(): void {
-    this.stopPolling();
+    clearInterval(this.jobPollingInterval);
   }
 
   public viewResult() {

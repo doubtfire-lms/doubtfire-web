@@ -156,7 +156,7 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
       .filter(
         (td) =>
           !this.taskDefinition.taskPrerequisitesCache.currentValues.some(
-            (p: TaskPrerequisite) => p.prerequisiteId === td.id,
+            (p: TaskPrerequisite) => p.prerequisite.id === td.id,
           ),
       )
       // Higher target grades can not be a prerequisite

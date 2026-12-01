@@ -36,8 +36,7 @@ export class PortfolioAddExtraFilesStepComponent implements OnInit {
     document: 'article_outlined',
     code: 'integration_instructions_outlined',
     image: 'image_outlined',
-    zip: 'folder_zip',
-    archive: 'folder_zip',
+    zip: 'zip_outlined',
   };
 
   ngOnInit(): void {
