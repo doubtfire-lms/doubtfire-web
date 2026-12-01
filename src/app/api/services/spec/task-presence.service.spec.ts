@@ -86,6 +86,16 @@ describe('TaskPresenceService', () => {
     subscription.unsubscribe();
   });
 
+  it('shows typing students without listing them as viewers', () => {
+    const subscription = watch();
+
+    mixin.received({type: 'typing', user: {...tutor, id: 8, staff: false}});
+
+    expect(latest.typers).toHaveLength(1);
+    expect(latest.viewers).toHaveLength(0);
+    subscription.unsubscribe();
+  });
+
   it('clears users who stop typing or leave', () => {
     const subscription = watch();
 

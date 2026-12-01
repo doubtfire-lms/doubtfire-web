@@ -113,7 +113,10 @@ class PresenceRoom {
     }
 
     const id = message.user.id;
-    const entry = this.viewers.get(id)?.entry ?? this.toPresenceUser(message.user);
+    const entry =
+      this.viewers.get(id)?.entry ??
+      this.typers.get(id)?.entry ??
+      this.toPresenceUser(message.user);
     const now = Date.now();
 
     switch (message.type) {
@@ -121,7 +124,10 @@ class PresenceRoom {
         this.viewers.set(id, {entry, expiresAt: now + VIEWER_TTL_MS});
         break;
       case 'typing':
-        this.viewers.set(id, {entry, expiresAt: now + VIEWER_TTL_MS});
+        // Students only ever appear as typing, never as viewers
+        if (entry.staff) {
+          this.viewers.set(id, {entry, expiresAt: now + VIEWER_TTL_MS});
+        }
         this.typers.set(id, {entry, expiresAt: now + TYPING_TTL_MS});
         break;
       case 'stopped_typing':
