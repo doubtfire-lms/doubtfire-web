@@ -1,7 +1,7 @@
 import {Injectable} from '@angular/core';
 import {BehaviorSubject, Subject, Subscription} from 'rxjs';
 import {Task} from 'src/app/api/models/task';
-import {TaskCableService} from 'src/app/api/services/task-cable.service';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskService} from 'src/app/api/services/task.service';
 import {GlobalStateService} from '../index/global-state.service';
 
@@ -23,7 +23,7 @@ export class SelectedTaskService {
   constructor(
     private taskService: TaskService,
     private globalState: GlobalStateService,
-    private taskCableService: TaskCableService,
+    private taskEventsService: TaskEventsService,
   ) {}
 
   private task$: BehaviorSubject<Task> = new BehaviorSubject(null);
@@ -75,7 +75,7 @@ export class SelectedTaskService {
 
   private watchTaskEvents(task: Task): void {
     this.taskEventsSub?.unsubscribe();
-    this.taskEventsSub = this.taskCableService.eventsFor(task).subscribe((event) => {
+    this.taskEventsSub = this.taskEventsService.eventsFor(task).subscribe((event) => {
       if (event === 'comment_created') {
         return;
       }

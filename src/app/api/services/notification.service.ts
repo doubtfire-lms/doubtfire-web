@@ -24,7 +24,7 @@ import {
   WeeklySummaryTutorialStream,
 } from '../models/notification';
 import {AuthenticationService} from './authentication.service';
-import {TaskCableService} from './task-cable.service';
+import {CableService} from './cable.service';
 
 interface NotificationPageResponse {
   groups: Record<string, unknown>[];
@@ -34,6 +34,8 @@ interface NotificationPageResponse {
   unread_count: number;
   unread_counts_by_unit: Record<string, number>;
 }
+
+export type NotificationCableEvent = 'unread_count_changed' | 'reconnected';
 
 interface NotificationCountResponse {
   count: number;
@@ -60,7 +62,7 @@ export class NotificationService implements OnDestroy {
   constructor(
     private httpClient: HttpClient,
     private authenticationService: AuthenticationService,
-    private taskCableService: TaskCableService,
+    private cable: CableService,
   ) {
     this.refreshSubscription = this.refreshRequests
       .pipe(
@@ -101,8 +103,17 @@ export class NotificationService implements OnDestroy {
   private beginCountUpdates(): void {
     this.countSubscription = merge(
       this.fetchUnreadCount(),
-      this.taskCableService.notificationEvents().pipe(tap(() => this.refreshUnreadCount())),
+      this.unreadCountChanges().pipe(tap(() => this.refreshUnreadCount())),
     ).subscribe();
+  }
+
+  // The current user's stream; 'reconnected' means a change may have been missed
+  private unreadCountChanges(): Observable<NotificationCableEvent> {
+    return this.cable.channelEvents(
+      {channel: 'NotificationChannel'},
+      (data: {event: NotificationCableEvent}) => data.event,
+      'reconnected' as NotificationCableEvent,
+    );
   }
 
   private fetchUnreadCount(): Observable<NotificationCountResponse> {

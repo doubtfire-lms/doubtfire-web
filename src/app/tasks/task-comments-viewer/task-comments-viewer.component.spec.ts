@@ -10,7 +10,7 @@ import {
   UserService,
 } from 'src/app/api/models/doubtfire-model';
 import {FeedbackTemplateService} from 'src/app/api/services/feedback-template.service';
-import {TaskCableService} from 'src/app/api/services/task-cable.service';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskPresenceService} from 'src/app/api/services/task-presence.service';
 import {CommentsModalService} from 'src/app/common/modals/comments-modal/comments-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
@@ -27,7 +27,7 @@ const taskServiceStub = {taskStatusUpdated$};
 const feedbackTemplateServiceStub = {
   query: vi.fn(() => of([])),
 };
-const taskCableServiceStub = {
+const taskEventsServiceStub = {
   eventsFor: vi.fn(() => EMPTY),
 };
 const emptyProvider = {};
@@ -47,7 +47,7 @@ describe('TaskCommentsViewerComponent', () => {
         {provide: DoubtfireConstants, useValue: emptyProvider},
         {provide: CommentsModalService, useValue: emptyProvider},
         {provide: AlertService, useValue: emptyProvider},
-        {provide: TaskCableService, useValue: taskCableServiceStub},
+        {provide: TaskEventsService, useValue: taskEventsServiceStub},
         {provide: SelectedTaskService, useValue: emptyProvider},
         {provide: TaskPresenceService, useValue: {presenceFor: vi.fn(() => EMPTY)}},
       ],

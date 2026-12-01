@@ -3,7 +3,7 @@ import {Injectable, NgZone} from '@angular/core';
 import {BehaviorSubject, EMPTY, Observable} from 'rxjs';
 import {Task} from 'src/app/api/models/task';
 import {User} from 'src/app/api/models/user/user';
-import {TaskCableService} from './task-cable.service';
+import {CableService} from './cable.service';
 import {UserService} from './user.service';
 
 export interface PresenceUser {
@@ -53,7 +53,7 @@ class PresenceRoom {
   private lastTypingSentAt = 0;
 
   constructor(
-    cable: TaskCableService,
+    cable: CableService,
     private zone: NgZone,
     private myId: number,
     private task: Task,
@@ -191,7 +191,7 @@ export class TaskPresenceService {
   private readonly rooms: Map<string, PresenceRoom> = new Map();
 
   constructor(
-    private cable: TaskCableService,
+    private cable: CableService,
     private userService: UserService,
     private zone: NgZone,
   ) {}

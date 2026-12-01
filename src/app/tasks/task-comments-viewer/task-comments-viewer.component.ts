@@ -23,7 +23,7 @@ import {
 import {ExtensionComment} from 'src/app/api/models/task-comment/extension-comment';
 import {SubmissionComment} from 'src/app/api/models/task-comment/submission-comment';
 import {FeedbackTemplateService} from 'src/app/api/services/feedback-template.service';
-import {TaskCableService} from 'src/app/api/services/task-cable.service';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {PresenceUser, TaskPresenceService} from 'src/app/api/services/task-presence.service';
 import {CommentsModalService} from 'src/app/common/modals/comments-modal/comments-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
@@ -59,7 +59,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
 
   private taskStatusSub: Subscription;
   private commentAddedSub: Subscription;
-  private taskCableSub: Subscription;
+  private taskEventsSub: Subscription;
   private presenceSub: Subscription;
 
   public typers: PresenceUser[] = [];
@@ -72,7 +72,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     private constants: DoubtfireConstants,
     private commentsModalRef: CommentsModalService,
     private alerts: AlertService,
-    private taskCableService: TaskCableService,
+    private taskEventsService: TaskEventsService,
     private selectedTaskService: SelectedTaskService,
     private taskPresenceService: TaskPresenceService,
   ) {
@@ -96,7 +96,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   ngOnDestroy(): void {
     this.taskStatusSub?.unsubscribe();
     this.commentAddedSub?.unsubscribe();
-    this.taskCableSub?.unsubscribe();
+    this.taskEventsSub?.unsubscribe();
     this.presenceSub?.unsubscribe();
   }
 
@@ -145,8 +145,8 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   }
 
   private watchTaskEvents(task: Task): void {
-    this.taskCableSub?.unsubscribe();
-    this.taskCableSub = this.taskCableService.eventsFor(task).subscribe((event) => {
+    this.taskEventsSub?.unsubscribe();
+    this.taskEventsSub = this.taskEventsService.eventsFor(task).subscribe((event) => {
       if (event === 'comment_created' || event === 'reconnected') {
         this.fetchComments(task, false);
       }

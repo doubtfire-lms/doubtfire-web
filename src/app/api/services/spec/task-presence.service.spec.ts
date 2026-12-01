@@ -2,7 +2,7 @@ import {BaseMixin} from '@rails/actioncable';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {TestBed} from '@angular/core/testing';
 import {Task} from 'src/app/api/models/task';
-import {TaskCableService} from '../task-cable.service';
+import {CableService} from '../cable.service';
 import {TaskPresence, TaskPresenceService} from '../task-presence.service';
 import {UserService} from '../user.service';
 
@@ -33,7 +33,7 @@ describe('TaskPresenceService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        {provide: TaskCableService, useValue: {subscribeTo}},
+        {provide: CableService, useValue: {subscribeTo}},
         {provide: UserService, useValue: {currentUser: {id: 1}}},
       ],
     });

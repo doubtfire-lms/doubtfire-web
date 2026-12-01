@@ -4,8 +4,8 @@ import {HttpTestingController, provideHttpClientTesting} from '@angular/common/h
 import {TestBed} from '@angular/core/testing';
 import {Subject} from 'rxjs';
 import {AuthenticationService} from '../authentication.service';
-import {NotificationService} from '../notification.service';
-import {NotificationCableEvent, TaskCableService} from '../task-cable.service';
+import {CableService} from '../cable.service';
+import {NotificationCableEvent, NotificationService} from '../notification.service';
 
 describe('NotificationService', () => {
   let service: NotificationService;
@@ -31,8 +31,8 @@ describe('NotificationService', () => {
           },
         },
         {
-          provide: TaskCableService,
-          useValue: {notificationEvents: vi.fn(() => notificationEvents)},
+          provide: CableService,
+          useValue: {channelEvents: vi.fn(() => notificationEvents)},
         },
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),

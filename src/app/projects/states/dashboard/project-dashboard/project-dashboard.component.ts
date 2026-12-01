@@ -14,7 +14,7 @@ import {ActivatedRoute} from '@angular/router';
 import {BehaviorSubject, Observable, Subject, Subscription, first, of, takeUntil} from 'rxjs';
 import {Project, TaskDefinition} from 'src/app/api/models/doubtfire-model';
 import {ProjectService} from 'src/app/api/services/project.service';
-import {TaskCableService} from 'src/app/api/services/task-cable.service';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskService} from 'src/app/api/services/task.service';
 import {UnitService} from 'src/app/api/services/unit.service';
 import {UserService} from 'src/app/api/services/user.service';
@@ -66,7 +66,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     private globalStateService: GlobalStateService,
     private route: ActivatedRoute,
     private breakpointObserver: BreakpointObserver,
-    private taskCableService: TaskCableService,
+    private taskEventsService: TaskEventsService,
     private taskService: TaskService,
     private selectedTaskService: SelectedTaskService,
   ) {}
@@ -231,7 +231,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
   // Keeps each task's status and unread count in the list current
   private watchProjectEvents(project: Project): void {
     this.projectEventsSub?.unsubscribe();
-    this.projectEventsSub = this.taskCableService
+    this.projectEventsSub = this.taskEventsService
       .projectEventsFor(project)
       .subscribe(({event, taskDefinitionId}) => {
         const task = project.findTaskForDefinition(taskDefinitionId);
