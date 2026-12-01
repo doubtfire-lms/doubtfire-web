@@ -289,7 +289,7 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
       classes.push('[--bar-bg:#16a34a]', 'text-white');
     } else if (this.isAboveTargetGrade(item)) {
       classes.push('[--bar-bg:#9ca3af]', 'text-white');
-    } else if (this.isOverdueAndUnsubmitted(item)) {
+    } else if (this.isOverdue(item)) {
       classes.push('[--bar-bg:#b91c1c]', 'text-white');
     } else if (this.isPastFeedbackDeadline(item)) {
       classes.push('[--bar-bg:#cd3704]', 'text-white');
@@ -309,27 +309,21 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     return status === 'complete' || status === 'assess_in_portfolio';
   }
 
-  isOverdueAndUnsubmitted(item: TaskGanttItem): boolean {
+  isOverdue(item: TaskGanttItem): boolean {
     const task = item.task;
     if (!task) {
       return false;
     }
 
-    // 1. Check if the task is past its due date
-    const dueDate = task.localDueDate();
+    const dueDate = this.normalizeDateUTC(item.end);
     if (!dueDate) {
       return false;
     }
     const today = this.normalizeDateUTC(Date.now() / 1000);
-    const normalizedDueDate = this.normalizeDateUTC(dueDate.getTime() / 1000);
+    const normalizedDueDate = this.normalizeDateUTC(dueDate / 1000);
     const isOverdue = today > normalizedDueDate;
 
-    // 2. Check if nothing has been submitted yet
-    // (Based on the statuses used in your refreshItems link mapping)
-    const unsubmittedStatuses = ['not_started', 'working_on_it', 'need_help'];
-    const hasNothingSubmitted = !task.status || unsubmittedStatuses.includes(task.status);
-
-    return isOverdue && hasNothingSubmitted;
+    return isOverdue;
   }
 
   isAboveTargetGrade(item: TaskGanttItem) {
@@ -431,23 +425,6 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
       },
     );
   }
-
-  /** Function no longer wanted
-  confirmAutoRePlanTimeline() {
-    this.confirmationModalService.show(
-      'Auto Re-Plan Timeline?',
-      'Are you sure you want to automatically adjust your timeline to blah blah blah?',
-      () => {
-        this.project.tasks.forEach((task) => {
-          console.log(`Task: ${task.definition.abbreviation}`);
-          task.definition.taskPrerequisitesCache.currentValues.forEach((prereq) => {
-            console.log(`    Prerequisite: ${prereq.taskDefinition.abbreviation}`);
-          });
-        });
-      },
-    );
-  }
-   */
 
   async saveImage() {
     const ganttEl = this.ganttComponent.element;

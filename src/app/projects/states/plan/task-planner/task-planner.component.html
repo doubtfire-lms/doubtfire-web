@@ -22,9 +22,6 @@
         Save Dates
       </button>
       <button mat-raised-button (click)="confirmResetTargetDates()">Reset To Unit Default</button>
-      <!-- function no longer wanted
-      <button mat-raised-button (click)="confirmAutoRePlanTimeline()">Auto Re-Plan Timeline</button>
-      -->
     </div>
   }
 </div>
@@ -139,11 +136,9 @@
                     >warning</mat-icon
                   >
                 }
-                @if (isOverdueAndUnsubmitted(item)) {
-                  <mat-icon
-                    class="scale-90"
-                    matTooltip="This task is overdue and has nothing submitted yet."
-                    >error_outline</mat-icon
+                @if (isOverdue(item)) {
+                  <mat-icon class="scale-90" matTooltip="This task is overdue."
+                    >hourglass_empty</mat-icon
                   >
                 }
                 @if (isPastFeedbackDeadline(item)) {

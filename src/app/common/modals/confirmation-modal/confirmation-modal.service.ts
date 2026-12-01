@@ -21,7 +21,6 @@ export class ConfirmationModalService {
     return this.dialog.open<ConfirmationModalComponent, ConfirmationModalData>(
       ConfirmationModalComponent,
       {
-        disableClose,
         data: {
           title,
           message,
@@ -30,6 +29,7 @@ export class ConfirmationModalService {
           confirmText,
           cancelText,
           hideCancel,
+          disableClose,
         },
         position: {top: '2.5%'},
         width: '100%',

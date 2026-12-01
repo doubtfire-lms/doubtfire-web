@@ -53,8 +53,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
 
   private readonly destroy$: Subject<void> = new Subject();
 
-  private plannerPromptCooldownMins = 10; //Should this be exposed as a setting for admins? Maybe unit specific?
-  private readonly plannerPromptCooldownMs = this.plannerPromptCooldownMins * 60 * 1000;
+  private readonly plannerPromptCooldownMs = 10 * 60 * 1000; //10 minutes
   private projectReady = false;
 
   projectTasks = [];
@@ -82,6 +81,8 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
   public commentsCollapsed = false;
 
   private readonly commentsBreakpoint = '(max-width: 999.98px)';
+
+  private forceTaskPlannerCheck = false;
 
   public get commentsPanelCollapsed(): boolean {
     return this.commentsCollapsed;
@@ -228,9 +229,13 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
       .activeTasks()
       .filter((t) => !t.inFinalState() && t.daysPastDueDate() > 0);
 
-    project.forceTaskPlannerCheck = overdueTasks.length >= 3;
+    this.forceTaskPlannerCheck = overdueTasks.length >= 3;
 
-    if (project.forceTaskPlannerCheck) {
+    if (
+      this.forceTaskPlannerCheck &&
+      project.unit?.allowFlexibleDates &&
+      this.currentUser.currentUser?.role === 'Student'
+    ) {
       const storageKey = `planner_prompt_dismissed_${project.id}`;
       const lastDismissed = Number(localStorage.getItem(storageKey) || 0);
       const isCooldownActive = Date.now() - lastDismissed < this.plannerPromptCooldownMs;
@@ -241,16 +246,16 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
         };
 
         this.confirmationModalService.show(
-          'Update your plan',
+          'Update your Task Planner',
           'It looks like your plan is out of date. Make sure you update it regularly so you can see how you are progressing towards your goals.',
           () => {
             this.router.navigate(['/projects', project.id, 'plan']);
           },
           recordDismissal,
           'Go to Task Planner',
-          undefined,
+          'Dismiss',
           false, // hideCancel
-          false, // disableClose
+          true, // disableClose
         );
       }
     }

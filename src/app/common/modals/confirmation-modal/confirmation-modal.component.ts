@@ -10,6 +10,7 @@ export interface ConfirmationModalData {
   confirmText?: string;
   cancelText?: string;
   hideCancel?: boolean;
+  disableClose?: boolean;
 }
 
 @Component({
@@ -31,6 +32,7 @@ export class ConfirmationModalComponent implements OnInit {
   constructor(
     @Inject(AlertService) private alertService: AlertService,
     @Inject(MAT_DIALOG_DATA) public data: ConfirmationModalData,
+
     public dialogRef: MatDialogRef<ConfirmationModalComponent>,
   ) {}
 
