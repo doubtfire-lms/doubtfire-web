@@ -146,6 +146,11 @@
             <button mat-button target="_blank" (click)="enrolStudent()">
               <mat-icon inline>person</mat-icon> Enrol
             </button>
+            @if (unit.currentUserCanGrantExtensions) {
+              <a mat-button [routerLink]="['/units', unit.id, 'task-extensions']">
+                <mat-icon inline>schedule</mat-icon> Extensions
+              </a>
+            }
             <span class="spacer"></span>
             <button mat-button target="_blank" (click)="downloadEnrolments()">
               <mat-icon inline>download</mat-icon> Download
