@@ -332,6 +332,25 @@
     }
   </div>
   <!--/comment-list-->
+  @if (typers.length) {
+    <div aria-live="polite" class="flex flex-col gap-1 px-3 pb-1" role="status">
+      @for (typer of typers; track typer.user.id) {
+        <div class="flex items-end gap-1" [attr.aria-label]="typer.user.name + ' is typing'">
+          <user-icon
+            matTooltipPosition="left"
+            [matTooltip]="typer.user.name + ' is typing'"
+            [size]="28"
+            [user]="typer.user"
+          ></user-icon>
+          <img
+            alt=""
+            class="h-7 w-12 rounded-2xl bg-gray-100 px-1"
+            src="/assets/images/typing.svg"
+          />
+        </div>
+      }
+    </div>
+  }
   <div class="comments-footer" id="commentComposerFoter">
     <task-comment-composer
       [sharedData]="sharedCommentComposerData"

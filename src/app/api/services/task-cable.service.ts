@@ -1,4 +1,4 @@
-import {Consumer, createConsumer} from '@rails/actioncable';
+import {BaseMixin, Consumer, Subscription, createConsumer} from '@rails/actioncable';
 import {Inject, Injectable, InjectionToken, NgZone} from '@angular/core';
 import {EMPTY, Observable, share} from 'rxjs';
 import {Project} from 'src/app/api/models/project';
@@ -22,7 +22,7 @@ interface CableMessage {
   task_definition_id?: number;
 }
 
-type ChannelIdentifier = {channel: string} & Record<string, string | number>;
+export type ChannelIdentifier = {channel: string} & Record<string, string | number>;
 
 // Injected so specs can swap it; vi.mock misses packages the Angular test builder bundles
 export const CABLE_CONSUMER_FACTORY: InjectionToken<typeof createConsumer> = new InjectionToken(
@@ -74,6 +74,13 @@ export class TaskCableService {
       {channel: 'NotificationChannel'},
       (data) => data.event as NotificationCableEvent,
       'reconnected',
+    );
+  }
+
+  // For channels that also send; the callbacks run outside Angular's zone
+  public subscribeTo(identifier: ChannelIdentifier, mixin: BaseMixin): Subscription {
+    return this.zone.runOutsideAngular(() =>
+      this.getConsumer().subscriptions.create(identifier, mixin),
     );
   }
 
