@@ -1,0 +1,443 @@
+<div class="flex min-h-[calc(100vh-64px)] flex-col bg-slate-100 text-slate-900">
+  <header
+    class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3"
+  >
+    <div>
+      <h1 class="text-xl font-semibold">Floor crop manager</h1>
+      <p class="text-sm text-slate-500">
+        {{ floor.building }} · Level {{ floor.level }} · {{ floor.layers.length }} layers ·
+        {{ floor.rooms.length }} rooms
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button
+        class="rounded border border-slate-300 px-3 py-2 text-sm"
+        type="button"
+        (click)="showFloor()"
+      >
+        Whole floor
+      </button>
+      <button
+        class="rounded border border-slate-300 px-3 py-2 text-sm"
+        type="button"
+        (click)="fitFloor()"
+      >
+        Fit floor
+      </button>
+      <button
+        class="rounded border border-slate-300 px-3 py-2 text-sm"
+        type="button"
+        (click)="downloadJson()"
+      >
+        Download JSON
+      </button>
+      <button
+        class="rounded bg-blue-700 px-3 py-2 text-sm text-white"
+        type="button"
+        (click)="save()"
+      >
+        Save locally
+      </button>
+    </div>
+  </header>
+
+  <div class="flex flex-1 flex-col lg:flex-row">
+    <aside
+      class="w-full shrink-0 space-y-5 overflow-y-auto border-r border-slate-200 bg-white p-4 lg:max-h-[calc(100vh-125px)] lg:w-80"
+    >
+      <section class="space-y-2">
+        <h2 class="text-sm font-semibold tracking-wide text-slate-500 uppercase">Floor</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="text-xs">
+            Building
+            <input
+              class="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
+              [(ngModel)]="floor.building"
+              (ngModelChange)="scheduleSave()"
+            />
+          </label>
+          <label class="text-xs">
+            Level
+            <input
+              class="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
+              [(ngModel)]="floor.level"
+              (ngModelChange)="scheduleSave()"
+            />
+          </label>
+        </div>
+        <p class="text-xs text-slate-500">
+          Starter layers are served from this app. Uploaded files and edits are stored in this
+          browser.
+        </p>
+      </section>
+
+      <section class="space-y-2 border-t border-slate-200 pt-4">
+        <h2 class="text-sm font-semibold tracking-wide text-slate-500 uppercase">Layers</h2>
+        <input
+          accept="image/*,.svg"
+          aria-label="Upload SVG or image layers"
+          class="block w-full text-xs"
+          multiple
+          type="file"
+          (change)="uploadLayers($event)"
+        />
+        <div class="space-y-1">
+          @for (layer of floor.layers; track layer.id; let index = $index) {
+            <div
+              class="flex items-center gap-2 rounded border px-2 py-1.5 text-sm"
+              [class.bg-blue-50]="selectedLayerId === layer.id"
+              [class.border-blue-600]="selectedLayerId === layer.id"
+            >
+              <input
+                aria-label="Show {{ layer.name }}"
+                type="checkbox"
+                [(ngModel)]="layer.visible"
+                (ngModelChange)="scheduleSave()"
+              />
+              <button
+                class="min-w-0 flex-1 truncate text-left"
+                type="button"
+                (click)="selectedLayerId = layer.id"
+              >
+                {{ layer.name }}
+              </button>
+              <button
+                aria-label="Move {{ layer.name }} down"
+                class="px-1 text-slate-500"
+                type="button"
+                [disabled]="index === 0"
+                (click)="moveLayer(layer, -1)"
+              >
+                ↓
+              </button>
+              <button
+                aria-label="Move {{ layer.name }} up"
+                class="px-1 text-slate-500"
+                type="button"
+                [disabled]="index === floor.layers.length - 1"
+                (click)="moveLayer(layer, 1)"
+              >
+                ↑
+              </button>
+            </div>
+          }
+        </div>
+        @if (selectedLayer; as layer) {
+          <div class="space-y-2 rounded border border-slate-200 bg-slate-50 p-3 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <strong class="truncate">{{ layer.name }}</strong>
+              <button class="text-red-700" type="button" (click)="removeLayer(layer)">
+                Remove
+              </button>
+            </div>
+            <div class="flex gap-2">
+              <button
+                class="flex-1 rounded border border-slate-300 bg-white px-2 py-1"
+                type="button"
+                (click)="rotateLayer(layer, -90)"
+              >
+                ↶ 90°
+              </button>
+              <button
+                class="flex-1 rounded border border-slate-300 bg-white px-2 py-1"
+                type="button"
+                (click)="rotateLayer(layer, 90)"
+              >
+                ↷ 90°
+              </button>
+            </div>
+            <label class="block"
+              >Rotation: {{ layer.rotation }}°
+              <input
+                class="w-full"
+                max="359"
+                min="0"
+                step="1"
+                type="range"
+                [(ngModel)]="layer.rotation"
+                (ngModelChange)="scheduleSave()"
+              />
+            </label>
+            <label class="block"
+              >Size: {{ layer.scale | number: '1.2-2' }}×
+              <input
+                class="w-full"
+                max="3"
+                min="0.2"
+                step="0.01"
+                type="range"
+                [(ngModel)]="layer.scale"
+                (ngModelChange)="scheduleSave()"
+              />
+            </label>
+            <label class="block"
+              >Opacity: {{ layer.opacity | percent }}
+              <input
+                class="w-full"
+                max="1"
+                min="0"
+                step="0.05"
+                type="range"
+                [(ngModel)]="layer.opacity"
+                (ngModelChange)="scheduleSave()"
+              />
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <label
+                >Offset X
+                <input
+                  class="mt-1 w-full rounded border border-slate-300 p-1"
+                  step="1"
+                  type="number"
+                  [(ngModel)]="layer.offsetX"
+                  (ngModelChange)="scheduleSave()"
+                />
+              </label>
+              <label
+                >Offset Y
+                <input
+                  class="mt-1 w-full rounded border border-slate-300 p-1"
+                  step="1"
+                  type="number"
+                  [(ngModel)]="layer.offsetY"
+                  (ngModelChange)="scheduleSave()"
+                />
+              </label>
+            </div>
+          </div>
+        }
+      </section>
+
+      <section class="space-y-2 border-t border-slate-200 pt-4">
+        <h2 class="text-sm font-semibold tracking-wide text-slate-500 uppercase">Rooms</h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button
+            class="rounded border border-slate-300 p-2 text-sm"
+            type="button"
+            (click)="startPolygon()"
+          >
+            Draw outline
+          </button>
+          <button
+            class="rounded border border-slate-300 p-2 text-sm"
+            type="button"
+            (click)="startRectangle()"
+          >
+            Crop rectangle
+          </button>
+        </div>
+        @if (mode === 'polygon' || mode === 'rectangle') {
+          <div class="space-y-2 rounded border border-blue-200 bg-blue-50 p-2">
+            <label class="block text-xs"
+              >Room name
+              <input
+                class="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
+                [(ngModel)]="draftName"
+              />
+            </label>
+            <p class="text-xs text-slate-600">
+              @if (mode === 'polygon') {
+                {{ draftPoints.length }} points · click around the room, then close the outline.
+              } @else {
+                Drag on the map to set the crop rectangle.
+              }
+            </p>
+            <div class="flex flex-wrap gap-2">
+              @if (mode === 'polygon') {
+                <button
+                  class="rounded bg-blue-700 px-2 py-1 text-xs text-white"
+                  type="button"
+                  (click)="finishPolygon()"
+                >
+                  Finish room
+                </button>
+                <button
+                  class="rounded border border-slate-300 px-2 py-1 text-xs"
+                  type="button"
+                  [disabled]="!draftPoints.length"
+                  (click)="undoDraftPoint()"
+                >
+                  Undo point
+                </button>
+              }
+              <button
+                class="rounded border border-slate-300 px-2 py-1 text-xs"
+                type="button"
+                (click)="cancelDraft()"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        }
+        @for (room of floor.rooms; track room.id) {
+          <div
+            class="space-y-1 rounded border border-slate-200 p-2"
+            [class.border-blue-500]="selectedRoomId === room.id"
+          >
+            <input
+              aria-label="Room name"
+              class="w-full rounded border border-slate-200 px-2 py-1 text-sm font-medium"
+              [(ngModel)]="room.name"
+              (ngModelChange)="scheduleSave()"
+            />
+            <div class="flex gap-2 text-xs">
+              <button
+                class="rounded border border-slate-300 px-2 py-1"
+                type="button"
+                (click)="editRoom(room)"
+              >
+                Edit mask
+              </button>
+              <button
+                class="rounded bg-blue-700 px-2 py-1 text-white"
+                type="button"
+                (click)="viewRoom(room)"
+              >
+                View room
+              </button>
+              <button class="ml-auto text-red-700" type="button" (click)="deleteRoom(room)">
+                Delete
+              </button>
+            </div>
+          </div>
+        }
+        @if (mode === 'edit' && selectedRoom) {
+          <p class="text-xs text-slate-500">
+            Drag a point to refine the mask. Click an edge to insert a point. Alt-click a point to
+            remove it.
+          </p>
+        }
+      </section>
+    </aside>
+
+    <main class="min-w-0 flex-1 p-4">
+      <p class="mb-3 rounded border border-blue-100 bg-blue-50 px-3 py-2 text-sm" role="status">
+        {{ message }}
+      </p>
+      <div
+        #viewport
+        class="relative h-[74vh] min-h-120 touch-none overflow-hidden rounded border border-slate-300 bg-slate-200 shadow-sm"
+        [class.cursor-crosshair]="mode === 'polygon' || mode === 'rectangle'"
+        [class.cursor-grab]="mode === 'pan' || mode === 'view' || mode === 'edit'"
+        (contextmenu)="$event.preventDefault()"
+        (pointercancel)="onPointerCancel()"
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="onPointerUp($event)"
+        (wheel)="onWheel($event)"
+      >
+        <svg
+          aria-label="Floor plan and room boundaries"
+          class="pointer-events-none absolute top-0 left-0 origin-top-left bg-white shadow-lg"
+          [attr.viewBox]="'0 0 ' + floorWidth + ' ' + floorHeight"
+          [style.height.px]="floorHeight"
+          [style.transform]="'translate(' + panX + 'px, ' + panY + 'px) scale(' + zoom + ')'"
+          [style.width.px]="floorWidth"
+        >
+          <defs>
+            <clipPath clipPathUnits="userSpaceOnUse" id="floor-plan2-room-clip">
+              <polygon [attr.points]="pointsString(viewingRoom?.points ?? [])" />
+            </clipPath>
+          </defs>
+          <g [attr.clip-path]="viewingRoom ? 'url(#floor-plan2-room-clip)' : null">
+            @for (layer of floor.layers; track layer.id) {
+              @if (layer.visible) {
+                <g [attr.opacity]="layer.opacity" [attr.transform]="layerTransform(layer)">
+                  <image
+                    pointer-events="none"
+                    [attr.height]="layer.height"
+                    [attr.href]="layer.source"
+                    [attr.width]="layer.width"
+                    [attr.x]="-layer.width / 2"
+                    [attr.y]="-layer.height / 2"
+                  />
+                </g>
+              }
+            }
+          </g>
+          @if (mode === 'edit' && selectedRoom; as room) {
+            <polygon
+              fill="none"
+              stroke="#2563eb"
+              [attr.points]="pointsString(room.points)"
+              [attr.stroke-width]="2 / zoom"
+            />
+            @for (point of room.points; track $index; let index = $index) {
+              <line
+                class="cursor-copy"
+                pointer-events="stroke"
+                stroke="transparent"
+                [attr.stroke-width]="14 / zoom"
+                [attr.x1]="point.x"
+                [attr.x2]="room.points[(index + 1) % room.points.length].x"
+                [attr.y1]="point.y"
+                [attr.y2]="room.points[(index + 1) % room.points.length].y"
+                (pointerdown)="insertVertex(index, $event)"
+              />
+            }
+            @for (point of room.points; track $index; let index = $index) {
+              <circle
+                class="cursor-move"
+                fill="#fff"
+                pointer-events="all"
+                stroke="#2563eb"
+                [attr.cx]="point.x"
+                [attr.cy]="point.y"
+                [attr.r]="7 / zoom"
+                [attr.stroke-width]="2 / zoom"
+                (pointerdown)="startVertexDrag(index, $event)"
+              />
+            }
+          }
+          @if (mode === 'polygon' && draftPoints.length) {
+            <polyline
+              fill="none"
+              stroke="#2563eb"
+              [attr.points]="pointsString(draftPoints)"
+              [attr.stroke-width]="2 / zoom"
+            />
+            @for (point of draftPoints; track $index) {
+              <circle fill="#2563eb" [attr.cx]="point.x" [attr.cy]="point.y" [attr.r]="4 / zoom" />
+            }
+          }
+          @if (draftRectangle) {
+            <polygon
+              fill="#2563eb22"
+              stroke="#2563eb"
+              [attr.points]="pointsString(rectanglePoints())"
+              [attr.stroke-width]="2 / zoom"
+            />
+          }
+        </svg>
+        <div
+          class="absolute right-3 bottom-3 flex items-center gap-2 rounded bg-white/95 px-2 py-1 text-xs text-slate-700 shadow"
+          (pointerdown)="$event.stopPropagation()"
+        >
+          <button
+            aria-label="Zoom out by half"
+            class="rounded border border-slate-300 px-2 py-1 text-sm"
+            type="button"
+            (click)="zoomBy(0.5)"
+          >
+            −
+          </button>
+          <span>{{ zoom | number: '1.2-2' }}× · {{ mode }}</span>
+          <button
+            aria-label="Zoom in twice"
+            class="rounded border border-slate-300 px-2 py-1 text-sm"
+            type="button"
+            (click)="zoomBy(2)"
+          >
+            +
+          </button>
+        </div>
+      </div>
+      <p class="mt-2 text-xs text-slate-500">
+        Drag to pan in whole-floor or room view. Scroll to zoom at the pointer. In draw mode,
+        Alt-drag or middle-drag pans. A room view clips every image and SVG layer to the saved
+        boundary.
+      </p>
+    </main>
+  </div>
+</div>
