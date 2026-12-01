@@ -2,6 +2,236 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-32](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-31...v11.1.0-32) (2026-11-30)
+
+
+### Features
+
+* make turnitin eula scrolling and acceptance clearer ([f1d1b6f](https://github.com/b0ink/doubtfire-deploy/commit/f1d1b6f403624eff63e1520f8d7afe2e3e01e906))
+
+
+### Bug Fixes
+
+* restore redirect to turnitin eula for users who have not accepted ([#1806](https://github.com/b0ink/doubtfire-deploy/issues/1806)) ([6206405](https://github.com/b0ink/doubtfire-deploy/commit/6206405130cb1ae043910f49775d9cbb78e84375))
+
+## [11.1.0-31](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-30...v11.1.0-31) (2026-11-30)
+
+
+### Bug Fixes
+
+* bypass token refresh for static assets ([1c55349](https://github.com/b0ink/doubtfire-deploy/commit/1c553498deb88b23d181b8350380b93577b5bea1))
+
+## [11.1.0-30](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-29...v11.1.0-30) (2026-11-30)
+
+
+### Features
+
+* show student work storage usage on statistics page ([#1792](https://github.com/b0ink/doubtfire-deploy/issues/1792)) ([6e6769e](https://github.com/b0ink/doubtfire-deploy/commit/6e6769e7b89c43ae2e0d01f931c1ff0f455d2ddd))
+
+
+### Bug Fixes
+
+* use prerequisite id when filtering available tasks ([72e4c5a](https://github.com/b0ink/doubtfire-deploy/commit/72e4c5ae6dc7029acdbfcdd3d5c3a6e75b4e4827))
+* wait for unit details before loading analytics charts ([#1800](https://github.com/b0ink/doubtfire-deploy/issues/1800)) ([a79924a](https://github.com/b0ink/doubtfire-deploy/commit/a79924abe585a5b80a358ccfec770a857ac5eadd))
+
+## [11.1.0-29](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-28...v11.1.0-29) (2026-11-26)
+
+## [11.1.0-28](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-27...v11.1.0-28) (2026-11-26)
+
+
+### Features
+
+* add python-based jupyter notebook language option ([#1786](https://github.com/b0ink/doubtfire-deploy/issues/1786)) ([47a696c](https://github.com/b0ink/doubtfire-deploy/commit/47a696c2880edb0e85f82394379f6cb100343aa2))
+
+## [11.1.0-27](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-26...v11.1.0-27) (2026-11-26)
+
+
+### Features
+
+* cache gravatar avatars ([480342a](https://github.com/b0ink/doubtfire-deploy/commit/480342adf25393b4a3133fb26856a2d5325d42eb))
+* combine snapshot analytics into a single progress tab ([#1782](https://github.com/b0ink/doubtfire-deploy/issues/1782)) ([ad0a5dc](https://github.com/b0ink/doubtfire-deploy/commit/ad0a5dc508e55e68ffd09bb5bcd11db3dfd19b41))
+* jupyter notebook viewer ([#1772](https://github.com/b0ink/doubtfire-deploy/issues/1772)) ([c537e90](https://github.com/b0ink/doubtfire-deploy/commit/c537e90a83863f45399c0f177a75b9711a53df08))
+* show submitted files as a stack of file cards ([#1775](https://github.com/b0ink/doubtfire-deploy/issues/1775)) ([eccd90c](https://github.com/b0ink/doubtfire-deploy/commit/eccd90c3bfe99fb7014e6b3fe3746ac5ee58db31))
+* stacked area submission count graph ([#1781](https://github.com/b0ink/doubtfire-deploy/issues/1781)) ([ac80e24](https://github.com/b0ink/doubtfire-deploy/commit/ac80e2439eb2859ae0dd2e14b81d381bb63ca2f6))
+
+
+### Bug Fixes
+
+* guard against projects without a unit on home page ([88986de](https://github.com/b0ink/doubtfire-deploy/commit/88986decf6a30402ec20768882bc0a45b6216be7))
+* open legacy submission pdf viewer on page 2 ([062450d](https://github.com/b0ink/doubtfire-deploy/commit/062450daaf1367ce7c7fa93650b99c9dd44b07f9))
+* skip submission chart ticks when there is no submission data ([da4dbdc](https://github.com/b0ink/doubtfire-deploy/commit/da4dbdcc6b582b2d8f4cd555702af53e38a8c56f))
+
+## [11.1.0-26](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-25...v11.1.0-26) (2026-11-25)
+
+
+### Features
+
+* show teaching period breaks in task planner gantt chart ([#1774](https://github.com/b0ink/doubtfire-deploy/issues/1774)) ([2a0d2bc](https://github.com/b0ink/doubtfire-deploy/commit/2a0d2bca44690892d2dae8ff8de0c455e6d3c1be))
+* whitelist lti and health routes in ngsw config ([899504b](https://github.com/b0ink/doubtfire-deploy/commit/899504b026d0c7f4ae30cb8206c09267641bfde1))
+
+## [11.1.0-25](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-24...v11.1.0-25) (2026-11-24)
+
+
+### Features
+
+* tutorial stream and tutorial CSV buttons ([#1762](https://github.com/b0ink/doubtfire-deploy/issues/1762)) ([8894caa](https://github.com/b0ink/doubtfire-deploy/commit/8894caa5bef7088a87dfb86b1ccd57efb2fc33b1))
+
+
+### Bug Fixes
+
+* extend admin permission access ([#1770](https://github.com/b0ink/doubtfire-deploy/issues/1770)) ([67bcf32](https://github.com/b0ink/doubtfire-deploy/commit/67bcf321c860302bd0a520e97b75114c5d98c56f))
+* reveal session download to admins ([be82daa](https://github.com/b0ink/doubtfire-deploy/commit/be82daacccfb54c47842cd0bee100db722dced43))
+
+## [11.1.0-24](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-23...v11.1.0-24) (2026-11-20)
+
+## [11.1.0-23](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-22...v11.1.0-23) (2026-11-20)
+
+## [11.1.0-22](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-21...v11.1.0-22) (2026-11-19)
+
+
+### Features
+
+* add task file viewer component ([#1741](https://github.com/b0ink/doubtfire-deploy/issues/1741)) ([592c117](https://github.com/b0ink/doubtfire-deploy/commit/592c11750b5540b6fdbf958a4a49165b7bc3b58e))
+* export student preview for communication set as csv ([7c66714](https://github.com/b0ink/doubtfire-deploy/commit/7c667144161e37ce28252358a7103c7d7c4c609a))
+* prevent submissions until specified date ([#1730](https://github.com/b0ink/doubtfire-deploy/issues/1730)) ([34814e7](https://github.com/b0ink/doubtfire-deploy/commit/34814e713f9afeba877ec6572b9125508956a030))
+
+
+### Bug Fixes
+
+* allow main convenors to manage lms ([4bd7859](https://github.com/b0ink/doubtfire-deploy/commit/4bd7859142319bc79f1b41b67cc44be0bcd4e175))
+* high priority sonarqube issues ([#1743](https://github.com/b0ink/doubtfire-deploy/issues/1743)) ([f7e1b76](https://github.com/b0ink/doubtfire-deploy/commit/f7e1b7648477a6ff74fcee6f76534ad88679e346))
+* make SonarQube reliability controls keyboard accessible ([f440b8c](https://github.com/b0ink/doubtfire-deploy/commit/f440b8ca377c5865ae6ac95c41888b73e84901f5))
+* show base dates under each tasks minimum grade ([#1742](https://github.com/b0ink/doubtfire-deploy/issues/1742)) ([84a40cc](https://github.com/b0ink/doubtfire-deploy/commit/84a40cc12a0feb1b235dbce3099eabfd19ffdc12))
+
+## [11.1.0-21](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-20...v11.1.0-21) (2026-11-12)
+
+
+### Bug Fixes
+
+* show tutorial deletion errors in alert ([5fe25a9](https://github.com/b0ink/doubtfire-deploy/commit/5fe25a9cfca22c0b596dbe7a0953aa2abc1ccfbf))
+
+## [11.1.0-20](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-19...v11.1.0-20) (2026-11-12)
+
+
+### Bug Fixes
+
+* prevent overlapping Sidekiq progress polls ([d73f011](https://github.com/b0ink/doubtfire-deploy/commit/d73f0116638c8288043b9d9db9051cde3f917c59))
+* prevent tutors from calling d2l requests ([f0803d7](https://github.com/b0ink/doubtfire-deploy/commit/f0803d71efaacde45c3c4c8e712135c92b6c6099))
+
+## [11.1.0-19](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-18...v11.1.0-19) (2026-11-12)
+
+## [11.1.0-18](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-17...v11.1.0-18) (2026-11-12)
+
+
+### Features
+
+* hide login ui when redirecting via auth token ([e16d3e7](https://github.com/b0ink/doubtfire-deploy/commit/e16d3e7fcaba5317db6bd4a955041993fe2c4983))
+
+
+### Bug Fixes
+
+* keep confirmation button checkmark vertically aligned ([4957902](https://github.com/b0ink/doubtfire-deploy/commit/495790265f56b1bf479a64aacb56e99a59db8cc8))
+
+## [11.1.0-17](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-16...v11.1.0-17) (2026-11-11)
+
+
+### Bug Fixes
+
+* remove one-time auth tokens from browser history ([4a61ca8](https://github.com/b0ink/doubtfire-deploy/commit/4a61ca836dc460fc4c96617f6ebad07d94ce0152))
+
+## [11.1.0-16](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-15...v11.1.0-16) (2026-11-11)
+
+## [11.1.0-15](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-14...v11.1.0-15) (2026-11-09)
+
+
+### Bug Fixes
+
+* allow special characters in task inbox scroll lookup ([d06bbe0](https://github.com/b0ink/doubtfire-deploy/commit/d06bbe0aeebb9bef4fb2933f6d6ebc1231c3785f))
+* handle jplag comparison open failures ([1f2574f](https://github.com/b0ink/doubtfire-deploy/commit/1f2574fddb9f11472c57755336d1ca837f681895))
+* scroll to selected task in inbox after route load ([458d1b4](https://github.com/b0ink/doubtfire-deploy/commit/458d1b4159a52c3d352781fc79f4ba867b2fb866))
+
+## [11.1.0-14](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-13...v11.1.0-14) (2026-11-09)
+
+
+### Bug Fixes
+
+* wait for student before rendering assessment ([54e7841](https://github.com/b0ink/doubtfire-deploy/commit/54e7841dd4fc6af1a9c4a677e05a0d8c7905a3ab))
+
+## [11.1.0-13](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-12...v11.1.0-13) (2026-11-09)
+
+
+### Bug Fixes
+
+* reduce unread notification count polling ([078c19f](https://github.com/b0ink/doubtfire-deploy/commit/078c19f887a0744f27f6cf7b97821f3b98184b0d))
+* resolve task definition via task unit when mapping tasks ([9f7119d](https://github.com/b0ink/doubtfire-deploy/commit/9f7119db649d281060df61d12c8a41f323ac3bb0))
+* show task snapshots before tutorial enrolment ([d9aee75](https://github.com/b0ink/doubtfire-deploy/commit/d9aee75b7d3399997d626a8b99e755ca419d9c67))
+
+## [11.1.0-12](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-11...v11.1.0-12) (2026-11-06)
+
+
+### Features
+
+* show unit memberships in admin user modal ([#1724](https://github.com/b0ink/doubtfire-deploy/issues/1724)) ([fcd3653](https://github.com/b0ink/doubtfire-deploy/commit/fcd36534974c94a7c334b70d20a9a1163e20f692))
+
+## [11.1.0-11](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-10...v11.1.0-11) (2026-11-05)
+
+
+### Bug Fixes
+
+* sort units by teaching period ([7175f6d](https://github.com/b0ink/doubtfire-deploy/commit/7175f6d3e9978631b951374c39e7b259b8538b90))
+
+## [11.1.0-10](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-9...v11.1.0-10) (2026-11-05)
+
+
+### Features
+
+* add missing skeleton ui and improve existing ([85fd51d](https://github.com/b0ink/doubtfire-deploy/commit/85fd51dda78c0691cd5526fb7a8fa1b114748a37))
+
+
+### Bug Fixes
+
+* portfolio list item task status alignment ([4092cbe](https://github.com/b0ink/doubtfire-deploy/commit/4092cbefa31eb82518e58c1c13fe83ae6cd4d8d2))
+
+## [11.1.0-9](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-8...v11.1.0-9) (2026-11-04)
+
+
+### Bug Fixes
+
+* restore missing task list item ([dba12ec](https://github.com/b0ink/doubtfire-deploy/commit/dba12ec3b5faa65ddad9bbaa68c7603a83409e60))
+
+## [11.1.0-8](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-7...v11.1.0-8) (2026-11-03)
+
+
+### Bug Fixes
+
+* clarify digest and discuss timeout settings ([2a2886f](https://github.com/b0ink/doubtfire-deploy/commit/2a2886f917fb1e1bef5c371f54db4b0df433e457))
+* clarify notification settings ([#1706](https://github.com/b0ink/doubtfire-deploy/issues/1706)) ([11eafcd](https://github.com/b0ink/doubtfire-deploy/commit/11eafcd5f9cebb632e37c914d3a96d4087f2559f))
+* explain weekly summary notification timing ([8a74ff6](https://github.com/b0ink/doubtfire-deploy/commit/8a74ff6a4ccd5871d2f7546da325de13305088fd))
+* handle firewall rejections in shared filed uploader ([2ce3d81](https://github.com/b0ink/doubtfire-deploy/commit/2ce3d81ec308b5f09f08bf26965241fccf45c62f))
+* sort teaching periods by newest start date by default ([3b8d412](https://github.com/b0ink/doubtfire-deploy/commit/3b8d41267c7a29dbab94e77616e0af84e1ef47fb))
+
+## [11.1.0-7](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-6...v11.1.0-7) (2026-11-02)
+
+
+### Features
+
+* add refresh button ([63fe3e0](https://github.com/b0ink/doubtfire-deploy/commit/63fe3e067644c4234baf577d4a3ea6190afd796a))
+* notifications ([#1402](https://github.com/b0ink/doubtfire-deploy/issues/1402)) ([686338a](https://github.com/b0ink/doubtfire-deploy/commit/686338a0bf1f4cb638a34a663cc1a29869466341))
+* show background job statistics in institution settings ([c0a7166](https://github.com/b0ink/doubtfire-deploy/commit/c0a716659e6c5b71ae776754cedf85e0d6c5b7cc))
+
+## [11.1.0-6](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-5...v11.1.0-6) (2026-10-30)
+
+
+### Features
+
+* allow dismissing the app update snack bar ([93c529a](https://github.com/b0ink/doubtfire-deploy/commit/93c529a811329741c07a58fa5bff1d24d0e0dedb))
+* check for app updates every 4 hours ([e118e1f](https://github.com/b0ink/doubtfire-deploy/commit/e118e1fb055226e2a4dbc15ad67629f9c245adc0))
+
+
+### Bug Fixes
+
+* address sonarqube errors ([#1699](https://github.com/b0ink/doubtfire-deploy/issues/1699)) ([cfdfe57](https://github.com/b0ink/doubtfire-deploy/commit/cfdfe572c1f0dd0bc4ea205be78d6e045252b254))
+
 ## [11.1.0-5](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-4...v11.1.0-5) (2026-10-28)
 
 

@@ -314,7 +314,7 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
       (a.user?.name ?? '').localeCompare(b.user?.name ?? '');
 
     const mentored = staff
-      .filter((ur) => ur.mentorId === this.unitRole.id)
+      .filter((ur) => !this.isAdmin && ur.mentorId === this.unitRole.id)
       .slice()
       .sort(byName);
 
@@ -411,7 +411,11 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   public get canViewInboxAs(): boolean {
-    return this.viewType === 'inbox' && this.unitRole?.role === 'Convenor';
+    return this.viewType === 'inbox' && (this.unitRole?.role === 'Convenor' || this.isAdmin);
+  }
+
+  public get isAdmin(): boolean {
+    return this.userService.currentUser?.systemRole === 'Admin';
   }
 
   public get isViewingAsOther(): boolean {
@@ -584,7 +588,11 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
       );
     }
 
-    if (this.viewType === 'moderation' && this.unitRole?.role === 'Convenor' && filteredTasks) {
+    if (
+      this.viewType === 'moderation' &&
+      (this.unitRole?.role === 'Convenor' || this.isAdmin) &&
+      filteredTasks
+    ) {
       // Escalations are shared across convenors, regardless of tutor or tutorial scope.
       const scopedTasks = new Set(filteredTasks);
       filteredTasks = tasksForDefinition.filter(
@@ -800,19 +808,27 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private scrollToTaskInList(task: Task) {
-    const taskEl = document.querySelector(`#${task.taskKeyToIdString()}`) as
-      | (HTMLElement & {
-          scrollIntoViewIfNeeded?: (options?: ScrollIntoViewOptions) => void;
-        })
-      | null;
-    if (!taskEl) {
-      return;
-    }
-    if (taskEl.scrollIntoViewIfNeeded) {
-      taskEl.scrollIntoViewIfNeeded({behavior: 'smooth'});
-    } else {
-      taskEl.scrollIntoView({behavior: 'smooth'});
-    }
+    // Defer so the viewport has rendered after loading flips to false.
+    setTimeout(() => {
+      const taskEl = document.getElementById(task.taskKeyToIdString()) as
+        | (HTMLElement & {
+            scrollIntoViewIfNeeded?: (options?: ScrollIntoViewOptions) => void;
+          })
+        | null;
+      if (taskEl) {
+        if (taskEl.scrollIntoViewIfNeeded) {
+          taskEl.scrollIntoViewIfNeeded({behavior: 'smooth'});
+        } else {
+          taskEl.scrollIntoView({behavior: 'smooth'});
+        }
+        return;
+      }
+      // Virtual scroll doesn't render off-screen rows, so scroll by index instead.
+      const index = this.filteredTasks?.findIndex((t) => t?.hasTaskKey(task.taskKey())) ?? -1;
+      if (index >= 0) {
+        this.viewport?.scrollToIndex(index);
+      }
+    });
   }
 
   isSelectedTask(task: Task) {
@@ -1098,7 +1114,7 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private dateTime(date: Date): number {
-    const time = date ? new Date(date).getTime() : NaN;
+    const time = date ? new Date(date).getTime() : Number.NaN;
     return Number.isFinite(time) ? time : Number.MAX_SAFE_INTEGER;
   }
 

@@ -13,6 +13,8 @@ import {AcceptEulaComponent} from './eula/accept-eula/accept-eula.component';
 import {HomeComponent} from './home/states/home/home.component';
 import {LtiDashboardComponent} from './home/states/lti-dashboard/lti-dashboard.component';
 import {LtiUnitLinkComponent} from './home/states/lti-unit-link/lti-unit-link.component';
+import {NotificationSettingsComponent} from './notifications/notification-settings/notification-settings.component';
+import {NotificationsComponent} from './notifications/notifications.component';
 import {resolveProject} from './projects/project.resolver';
 import {UnitContentViewerComponent} from './projects/states/content/unit-content-viewer.component';
 import {ProjectDashboardComponent} from './projects/states/dashboard/project-dashboard/project-dashboard.component';
@@ -31,6 +33,7 @@ import {PortfoliosComponent} from './units/states/portfolios/portfolios.componen
 import {RolloverComponent} from './units/states/rollover/rollover.component';
 import {StudentsListComponent} from './units/states/students-list/students-list.component';
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
+import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
 import {TaskViewerStateComponent} from './units/task-viewer/task-viewer-state.component';
 import {resolveUnitCodeContent} from './units/unit-code-content.guard';
 import {UnitRootStateComponent} from './units/unit-root-state.component';
@@ -75,6 +78,8 @@ export const routes: Routes = [
   {path: 'timeout', component: TimeoutComponent},
   {path: 'success-close', component: SuccessCloseComponent},
   {path: 'edit_profile', component: EditProfileComponent},
+  {path: 'notifications', component: NotificationsComponent},
+  {path: 'notifications/settings', component: NotificationSettingsComponent},
   {path: 'eula', component: AcceptEulaComponent},
   {path: 'lti', component: LtiDashboardComponent},
   {path: 'lti/link', component: LtiUnitLinkComponent},
@@ -103,13 +108,28 @@ export const routes: Routes = [
     path: 'projects/:projectId/task_def_id/:taskDefId/submission_files/download',
     component: SubmissionFilesDownloadComponent,
   },
+  {
+    path: 'projects/:projectId/portfolio/additional_files/download',
+    component: SubmissionFilesDownloadComponent,
+    data: {portfolioAdditionalFiles: true},
+  },
   {path: 'view-all-units', component: FUnitsComponent, data: {mode: 'tutor'}},
+  {
+    path: 'observe/units',
+    component: FUnitsComponent,
+    canActivate: [roleWhitelistGuard],
+    data: {mode: 'observer', requiredCapability: 'observeAllUnits'},
+  },
   {path: 'view-all-projects', component: FUnitsComponent, data: {mode: 'student'}},
   {
     path: 'admin/units',
     component: FUnitsComponent,
     canActivate: [roleWhitelistGuard],
-    data: {mode: 'admin', roleWhitelist: ['Admin', 'Auditor', 'Convenor']},
+    data: {
+      mode: 'admin',
+      roleWhitelist: ['Admin', 'Auditor', 'Convenor'],
+      requiredCapability: 'observeAllUnits',
+    },
   },
   {
     path: 'admin/users',
@@ -269,6 +289,18 @@ export const routes: Routes = [
               task: 'Check-in',
               roleWhitelist: ['Admin', 'Auditor', 'Tutor', 'Convenor'],
             },
+          },
+          {
+            path: 'task-extensions',
+            component: StaffGrantExtensionComponent,
+            canActivate: [roleWhitelistGuard],
+            data: {task: 'Task Extensions', roleWhitelist: ['Tutor', 'Convenor', 'Admin']},
+          },
+          {
+            path: 'task-extensions/:taskAbbreviation',
+            component: StaffGrantExtensionComponent,
+            canActivate: [roleWhitelistGuard],
+            data: {task: 'Task Extensions', roleWhitelist: ['Tutor', 'Convenor', 'Admin']},
           },
           {
             path: 'tasks',

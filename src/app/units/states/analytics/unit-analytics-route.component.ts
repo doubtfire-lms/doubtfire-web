@@ -9,9 +9,10 @@ import {
   OnInit,
 } from '@angular/core';
 import {ActivatedRoute, Router} from '@angular/router';
-import {Observable, Subscription, first, of} from 'rxjs';
+import {Observable, Subscription, first, of, switchMap} from 'rxjs';
 import {SidekiqJob} from 'src/app/api/models/sidekiq-job';
 import {Unit} from 'src/app/api/models/unit';
+import {UnitService} from 'src/app/api/services/unit.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {SidekiqProgressModalService} from 'src/app/common/modals/sidekiq-progress-modal/sidekiq-progress-modal.service';
@@ -19,12 +20,7 @@ import {AlertService} from 'src/app/common/services/alert.service';
 import {TabManagementBase} from 'src/app/common/tabs/tab-management';
 
 type AnalyticsTabKey =
-  | 'task-completion'
-  | 'target-grades'
-  | 'tasks-awaiting-feedback'
-  | 'resubmissions'
-  | 'tutor-times'
-  | 'download-data';
+  'progress' | 'tasks-awaiting-feedback' | 'resubmissions' | 'tutor-times' | 'download-data';
 
 interface AnalyticsTab {
   label: string;
@@ -47,8 +43,7 @@ export class UnitAnalyticsComponent
   public unit: Unit;
 
   public readonly tabs: AnalyticsTab[] = [
-    {label: 'Task Completion', routeSegment: 'task-completion'},
-    {label: 'Target Grades', routeSegment: 'target-grades'},
+    {label: 'Progress', routeSegment: 'progress'},
     // {label: 'Tasks Awaiting Feedback', routeSegment: 'tasks-awaiting-feedback'},
     // {label: 'Resubmissions', routeSegment: 'resubmissions'},
     {label: 'Tutor Times', routeSegment: 'tutor-times'},
@@ -66,6 +61,7 @@ export class UnitAnalyticsComponent
     private alertsService: AlertService,
     private fileDownloaderService: FileDownloaderService,
     private userService: UserService,
+    private unitService: UnitService,
     router: Router,
     route: ActivatedRoute,
     @Inject(LOCALE_ID) private locale: string,
@@ -76,10 +72,20 @@ export class UnitAnalyticsComponent
   ngOnInit(): void {
     this.updateCurrentTabFromState(this.route.snapshot.paramMap.get('tab'));
     this.unit$ = this.unit$ ?? of(this.route.parent.snapshot.data.unit);
-    this.unit$?.pipe(first()).subscribe((unit) => {
-      this.unit = unit;
-    });
     this.subscriptions.push(
+      this.unit$
+        .pipe(
+          first(),
+          switchMap((unit) => this.unitService.loadDetails(unit.id)),
+        )
+        .subscribe({
+          next: (unit) => {
+            this.unit = unit;
+          },
+          error: (error) => {
+            this.alertsService.error(`Error loading unit: ${error}`, 8000);
+          },
+        }),
       this.route.paramMap.subscribe((params) => this.updateCurrentTabFromState(params.get('tab'))),
     );
   }

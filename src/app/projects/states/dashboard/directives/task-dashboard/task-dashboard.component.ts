@@ -7,12 +7,13 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import {MatTabChangeEvent} from '@angular/material/tabs';
-import {ActivatedRoute} from '@angular/router';
+import {ActivatedRoute, Params} from '@angular/router';
 import {UnitRole} from 'src/app/api/models/doubtfire-model';
 import {Task} from 'src/app/api/models/task';
 import {TaskService} from 'src/app/api/services/task.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
+import {TaskAssessmentModalService} from 'src/app/common/modals/task-assessment-modal/task-assessment-modal.service';
 import {SelectedTaskService} from '../../selected-task.service';
 import {DashboardViews} from '../../selected-task.service';
 
@@ -44,6 +45,10 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
   };
   public currentView: DashboardViews;
   public currentIndex = 0;
+  public showSubmissionPdf = true;
+
+  private requestedDestination?: Params;
+  private openedAssessmentId?: number;
 
   private readonly tabViews: DashboardViews[] = [
     DashboardViews.details,
@@ -67,12 +72,21 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
     private fileDownloader: FileDownloaderService,
     private route: ActivatedRoute,
     private userService: UserService,
+    private taskAssessmentModal: TaskAssessmentModalService,
     public selectedTaskService: SelectedTaskService,
   ) {}
 
   ngOnInit(): void {
-    this.tutor = this.currentUnitRole !== undefined;
+    this.tutor =
+      this.currentUnitRole !== undefined || this.userService.currentUser?.systemRole === 'Admin';
     this.setSelectedDashboardView(DashboardViews.details);
+
+    // Subscribed rather than read once, because ngOnChanges runs before ngOnInit
+    // resets the view, and because navigating between tasks keeps this component.
+    this.route.queryParams.subscribe((params) => {
+      this.requestedDestination = params;
+      this.applyRequestedDestination();
+    });
     this.selectedTaskService.currentView$.subscribe((view) => {
       this.currentView = this.canAccessDashboardView(view) ? view : DashboardViews.details;
       this.currentIndex = this.tabIndexForView(this.currentView);
@@ -91,6 +105,7 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes.task && changes.task.currentValue) {
+      this.showSubmissionPdf = true;
       this.urls = {
         taskSheetPdfUrl: changes.task.currentValue.definition.getTaskPDFUrl(),
         taskSubmissionPdfUrl: changes.task.currentValue.submissionUrl(),
@@ -98,6 +113,28 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
         taskFilesUrl: changes.task.currentValue.submittedFilesUrl(),
       };
       this.setSelectedDashboardView(DashboardViews.details);
+      this.applyRequestedDestination();
+    }
+  }
+
+  /**
+   * Honours the query params a notification navigates with. Needs both the task
+   * and the params, which arrive in either order.
+   */
+  private applyRequestedDestination(): void {
+    if (!this.task || !this.requestedDestination) {
+      return;
+    }
+
+    const view = DashboardViews[this.requestedDestination.view as keyof typeof DashboardViews];
+    if (view !== undefined) {
+      this.setSelectedDashboardView(view);
+    }
+
+    const assessmentId = Number(this.requestedDestination.overseerAssessmentId);
+    if (assessmentId && assessmentId !== this.openedAssessmentId) {
+      this.openedAssessmentId = assessmentId;
+      this.taskAssessmentModal.show(this.task, assessmentId);
     }
   }
 
@@ -106,6 +143,19 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
     this.selectedTaskService.currentView$.next(nextView);
     this.currentView = nextView;
     this.currentIndex = this.tabIndexForView(nextView);
+  }
+
+  public toggleSubmissionView(): void {
+    this.showSubmissionPdf = !this.submissionPdfVisible;
+    this.setSelectedDashboardView(DashboardViews.submission);
+  }
+
+  public get submissionPdfVisible(): boolean {
+    return (
+      this.currentView === DashboardViews.submission &&
+      this.showSubmissionPdf &&
+      !!this.task?.hasPdf
+    );
   }
 
   private tabIndexForView(view: DashboardViews): number {
@@ -128,11 +178,17 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
   }
 
   public get canAccessStaffViews(): boolean {
-    return this.tutor || !!this.currentUnitRole;
+    return (
+      this.tutor || !!this.currentUnitRole || this.userService.currentUser?.systemRole === 'Admin'
+    );
   }
 
   public get canManageStaffTask(): boolean {
-    return this.currentUnitRole?.role === 'Convenor' || this.currentUnitRole?.role === 'Tutor';
+    return (
+      this.currentUnitRole?.role === 'Convenor' ||
+      this.currentUnitRole?.role === 'Tutor' ||
+      this.userService.currentUser?.systemRole === 'Admin'
+    );
   }
 
   public get currentUnitRole(): UnitRole | undefined {
@@ -150,16 +206,16 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
       return false;
     }
 
-    if (!this.currentUnitRole) {
+    if (!this.currentUnitRole && this.userService.currentUser?.systemRole !== 'Admin') {
       return false;
     }
 
     tutor.unit = this.task.unit;
 
     return (
-      this.currentUnitRole.role === 'Convenor' ||
-      this.currentUnitRole.role === 'Admin' ||
-      (tutor.mentor && tutor.mentor.id === this.currentUnitRole.id)
+      this.userService.currentUser?.systemRole === 'Admin' ||
+      this.currentUnitRole?.role === 'Convenor' ||
+      (tutor.mentor && tutor.mentor.id === this.currentUnitRole?.id)
     );
   }
 
