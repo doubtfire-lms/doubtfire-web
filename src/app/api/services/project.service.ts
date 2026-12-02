@@ -58,6 +58,11 @@ export class ProjectService extends CachedEntityService<Project> {
       {
         keys: 'userId',
         toEntityOp: (data: object, key: string, entity: Project) => {
+          // The project response already includes the student for staff viewers.
+          if (data['student']) {
+            return;
+          }
+
           const userId = data['user_id'];
 
           this.userService.get(userId).subscribe({
