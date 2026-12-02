@@ -16,8 +16,21 @@ if (environment.sentryDsn) {
     tracesSampleRate: 1,
     replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1,
-    enableLogs: true,
-    sendDefaultPii: false,
+    // Static assets that never got a response (offline, cancelled navigation, blocked).
+    ignoreErrors: [/Http failure response for \/?assets\/\S+: 0 /],
+    dataCollection: {
+      userInfo: false,
+      cookies: {deny: ['forwarded', '-ip', 'remote-', 'via', '-user']},
+      httpHeaders: {
+        request: {deny: ['forwarded', '-ip', 'remote-', 'via', '-user']},
+        response: {deny: ['forwarded', '-ip', 'remote-', 'via', '-user']},
+      },
+      httpBodies: [],
+      urlQueryParams: {deny: ['forwarded', '-ip', 'remote-', 'via', '-user']},
+      genAI: {inputs: false, outputs: false},
+      databaseQueryData: false,
+      frameContextLines: 7,
+    },
   });
 }
 

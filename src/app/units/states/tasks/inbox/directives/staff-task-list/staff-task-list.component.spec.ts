@@ -375,7 +375,7 @@ describe('StaffTaskListComponent', () => {
     const source = vi.fn(() => of([]));
     component.unit = {id: 20} as never;
     component.viewType = 'explorer';
-    component.filters = {tutorialIdSelected: 'all'};
+    component.filters = {tutorialIdSelected: 'all', taskDefinition: {id: 1} as never};
     component.taskData = {
       source,
       selectedTask: null,

@@ -49,7 +49,7 @@ export class SignInComponent implements OnInit {
   public api: string;
   public SSOLoginUrl: string;
   public authMethodLoaded: boolean;
-  public externalName: BehaviorSubject<string>;
+  public externalName: BehaviorSubject<string> = this.constants.ExternalName;
   public formData: signInData;
   public isLoading: boolean = true;
   public authMethodFailed: boolean = false;
@@ -88,6 +88,7 @@ export class SignInComponent implements OnInit {
     this.authService.afterAuthCall((result) => {
       if (result) {
         const params = getUrlParams(document.location.href);
+        this.signingIn = true;
         this.isLoading = false;
 
         if (params.isLtiLogin?.toLowerCase() === 'true') {
@@ -125,8 +126,6 @@ export class SignInComponent implements OnInit {
     // Check for SSO
     this.globalState.hideHeader();
     this.api = this.constants.API_URL;
-    this.externalName = this.constants.ExternalName;
-
     const queryParams = this.route.snapshot.queryParams;
     const params = getUrlParams(document.location.href);
     if (!this.username) {

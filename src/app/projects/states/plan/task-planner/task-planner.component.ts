@@ -196,7 +196,9 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
   setShowTasksBeyondTargetGrade(value: boolean) {
     this.showTasksBeyondTargetGrade = value;
     localStorage.setItem(this.showTasksBeyondTargetGradeStorageKey, JSON.stringify(value));
-    this.refreshItems(false);
+    if (this.allTaskPrerequisites) {
+      this.refreshItems(false);
+    }
   }
 
   private mapPrerequisites() {
@@ -735,6 +737,10 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
 
     for (const td of taskDefinitions) {
       const task = this.project.findTaskForDefinition(td.id);
+      // Project task cache may not yet include tasks for newly added definitions
+      if (!task) {
+        continue;
+      }
 
       const item: TaskGanttItem = {
         id: td.id.toString(),

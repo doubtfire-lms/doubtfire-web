@@ -38,6 +38,11 @@ export class HttpErrorInterceptor implements HttpInterceptor {
   }
 
   intercept(request: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+    // Static assets do not need an access token. Let their HTTP errors reach consumers unchanged.
+    if (request.url.startsWith('assets/') || request.url.startsWith('/assets/')) {
+      return next.handle(request);
+    }
+
     if (this.isAccessTokenExpired(request)) {
       return this.refreshAccessTokenAndRetry(request, next);
     }
@@ -46,7 +51,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
       catchError((error: HttpErrorResponse) => {
         if (this.isAuthError(error)) {
           if (this.isAccessTokenRequest(request)) {
-            return throwError(() => this.extractErrorMessage(error));
+            return throwError(() => this.extractErrorMessage(error, request));
           }
 
           // The server is authoritative about token validity. Refresh even when the
@@ -54,7 +59,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
           return this.refreshAccessTokenAndRetry(request, next);
         }
 
-        return throwError(() => this.extractErrorMessage(error));
+        return throwError(() => this.extractErrorMessage(error, request));
       }),
     );
   }
@@ -79,7 +84,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
           if (!(err instanceof HttpErrorResponse)) {
             return throwError(() => err);
           }
-          return throwError(() => this.extractErrorMessage(err));
+          return throwError(() => this.extractErrorMessage(err, request));
         }),
         finalize(() => (this.refreshTokenInProgress = false)),
       );
@@ -90,7 +95,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
       take(1),
       switchMap(() => next.handle(this.injectToken(request))),
       catchError((err: HttpErrorResponse) => {
-        return throwError(() => this.extractErrorMessage(err));
+        return throwError(() => this.extractErrorMessage(err, request));
       }),
     );
   }
@@ -115,7 +120,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
     return request.url.endsWith('/auth/access-token');
   }
 
-  private extractErrorMessage(error: HttpErrorResponse) {
+  private extractErrorMessage(error: HttpErrorResponse, request: HttpRequest<any>) {
     let errorMessage: string;
     let logMessage: string = '';
     const fallbackMessage = error.status === 500 ? 'Internal Server Error' : 'Unknown error';
@@ -136,7 +141,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
       logMessage = `Error Code: ${error.status}`;
     }
 
-    this.throwError(`${logMessage}: ${errorMessage}`, error.status);
+    this.reportError(`${logMessage}: ${errorMessage}`, error.status, request);
 
     console.error(`${logMessage}: ${errorMessage}`);
     return errorMessage;
@@ -151,20 +156,22 @@ export class HttpErrorInterceptor implements HttpInterceptor {
     });
   }
 
-  throwError(message: string, statusCode: number) {
-    Sentry.diagnoseSdkConnectivity().then(() => {
-      Sentry.startSpan(
-        {
-          name: `Error ${statusCode}`,
-          op: 'http.client_error',
-          attributes: {
-            'http.response.status_code': statusCode,
-          },
-        },
-        () => {
-          throw new HttpRequestError(message, statusCode);
-        },
-      );
+  reportError(message: string, statusCode: number, request: HttpRequest<any>) {
+    const url = new URL(request.url, window.location.href);
+    // Group requests to the same endpoint without exposing record IDs, file paths, or query values.
+    const route = url.pathname
+      .replace(/\/(?:\d+|[0-9a-f]{8}-[0-9a-f-]{27,}|[0-9a-f]{16,})(?=\/|$)/gi, '/:id')
+      .replace(/\/files\/.*$/, '/files/:path');
+    const method = request.method;
+
+    Sentry.captureException(new HttpRequestError(`${method} ${route}: ${message}`, statusCode), {
+      fingerprint: ['http-request-error', `${statusCode}`, method, url.host, route],
+      tags: {
+        'http.host': url.host,
+        'http.method': method,
+        'http.route': route,
+        'http.status_code': statusCode,
+      },
     });
   }
 }

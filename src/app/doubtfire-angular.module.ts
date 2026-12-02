@@ -22,7 +22,7 @@ import {
 import {DateAdapter as CalendarDateAdapter, CalendarModule} from 'angular-calendar';
 import {adapterFactory} from 'angular-calendar/date-adapters/date-fns';
 import {enAU} from 'date-fns/locale';
-import {PdfViewerModule} from 'ng2-pdf-viewer';
+import {PdfViewerComponent, PdfViewerModule} from 'ng2-pdf-viewer';
 import {FlexLayoutModule} from 'ng-flex-layout';
 // TODO: replace back to original ngx-monaco-editor-v2 once it supports angular 22
 import {MonacoEditorModule} from 'ngx-monaco-editor-v2-alternative';
@@ -34,7 +34,7 @@ import {ClipboardModule} from '@angular/cdk/clipboard';
 import {DragDropModule} from '@angular/cdk/drag-drop';
 import {ScrollingModule} from '@angular/cdk/scrolling';
 import {HTTP_INTERCEPTORS, HttpClientModule} from '@angular/common/http';
-import {APP_INITIALIZER, ErrorHandler, Injector, NgModule} from '@angular/core';
+import {APP_INITIALIZER, ErrorHandler, Injector, NgModule, SimpleChanges} from '@angular/core';
 import {FormsModule, ReactiveFormsModule} from '@angular/forms';
 import {DateFnsAdapter} from '@angular/material-date-fns-adapter';
 import {MatAutocompleteModule} from '@angular/material/autocomplete';
@@ -414,6 +414,8 @@ import {StaffTaskListComponent} from './units/states/tasks/inbox/directives/staf
 import {TaskClaimComponent} from './units/states/tasks/inbox/directives/task-claim/task-claim.component';
 import {InboxComponent} from './units/states/tasks/inbox/inbox.component';
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
+import {StaffGrantExtensionFormComponent} from './units/states/tasks/staff-grant-extension/grant-extension-form/grant-extension-form.component';
+import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
 import {FTaskDetailsViewComponent} from './units/task-viewer/directives/task-details-view/task-details-view.component';
 import {FTaskSheetViewComponent} from './units/task-viewer/directives/task-sheet-view/task-sheet-view.component';
 import {FUnitTaskListComponent} from './units/task-viewer/directives/unit-task-list/unit-task-list.component';
@@ -423,6 +425,15 @@ import {ProgressBurndownChartComponent} from './visualisations/progress-burndown
 import {TaskStatusPieChartComponent} from './visualisations/task-status-pie-chart/task-status-pie-chart.component';
 import {TaskVisualisationComponent} from './visualisations/task-visualisation/task-visualisation.component';
 import {WelcomeComponent} from './welcome/welcome.component';
+
+// ng2-pdf-viewer: src changes before its deferred initialize() hit an undefined eventBus; init reloads src anyway.
+const pdfViewerOnChanges = PdfViewerComponent.prototype.ngOnChanges;
+PdfViewerComponent.prototype.ngOnChanges = function (changes: SimpleChanges) {
+  if (!(this as unknown as {isInitialized: boolean}).isInitialized) {
+    return;
+  }
+  pdfViewerOnChanges.call(this, changes);
+};
 
 // See https://stackoverflow.com/questions/55721254/how-to-change-mat-datepicker-date-format-to-dd-mm-yyyy-in-simplest-way/58189036#58189036
 const MY_DATE_FORMAT = {
@@ -674,6 +685,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     PortfolioIncludedTasksComponent,
     PortfolioReviewStepComponent,
     OverseerScriptEditorModalComponent,
+    StaffGrantExtensionComponent,
     UploadGradesComponent,
     DiscussionPromptsComponent,
     TaskDefinitionDiscussionPromptsComponent,
@@ -910,6 +922,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     PieChartComponent,
     SankeyComponent,
     PdfViewerModule,
+    StaffGrantExtensionFormComponent,
     ServiceWorkerModule.register('ngsw-worker.js', {
       enabled: environment.production,
       registrationStrategy: () => interval(6000).pipe(take(1)),

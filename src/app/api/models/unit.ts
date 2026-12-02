@@ -281,6 +281,11 @@ export class Unit extends Entity {
     return this.myRole === 'Convenor' || this.myRole === 'Admin' || this.myRole === 'Auditor';
   }
 
+  public get currentUserCanGrantExtensions(): boolean {
+    // Fixed-date units use task extensions; flexible-date units use special consideration instead.
+    return !this.allowFlexibleDates && ['Tutor', 'Convenor', 'Admin'].includes(this.myRole);
+  }
+
   public get taskDefinitions(): readonly TaskDefinition[] {
     return this.taskDefinitionCache.currentValues;
   }
