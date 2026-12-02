@@ -215,6 +215,7 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
     return (
       this.userService.currentUser?.systemRole === 'Admin' ||
       this.currentUnitRole?.role === 'Convenor' ||
+      tutor.id === this.currentUnitRole?.id ||
       (tutor.mentor && tutor.mentor.id === this.currentUnitRole?.id)
     );
   }
