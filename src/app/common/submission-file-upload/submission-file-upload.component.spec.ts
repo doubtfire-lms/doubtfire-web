@@ -1,22 +1,90 @@
+import JSZip from 'jszip';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {HttpClient, provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {TestBed} from '@angular/core/testing';
 import {MatDialog} from '@angular/material/dialog';
 import {BehaviorSubject} from 'rxjs';
+import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {SubmissionFileUploadComponent} from './submission-file-upload.component';
 
 const UPLOAD_URL = 'http://localhost/api/projects/1/task_def_id/2/submission';
+const PREVIOUS_FILES_URL = 'http://localhost/api/projects/1/task_def_id/2/submission_files';
 
 function makeFile(name: string, content = 'content'): File {
   return new File([content], name);
+}
+
+/** Private helpers the tests replace, so they don't depend on the network or Web Crypto. */
+interface ComponentInternals {
+  fingerprint: (file: Blob) => Promise<string | null>;
+  downloadArchive: (url: string) => Promise<Blob>;
 }
 
 describe('SubmissionFileUploadComponent', () => {
   let httpMock: HttpTestingController;
   let component: SubmissionFileUploadComponent;
   let readyStates: boolean[];
+
+  function build(options: {previousFiles?: Blob | Error} = {}): SubmissionFileUploadComponent {
+    const built = new SubmissionFileUploadComponent(
+      TestBed.inject(HttpClient),
+      TestBed.inject(DoubtfireConstants),
+      TestBed.inject(MatDialog),
+      TestBed.inject(FileDownloaderService),
+    );
+    built.files = {
+      file0: {name: 'Worksheet', type: 'document'},
+      file1: {name: 'list.cpp', type: 'code'},
+      file2: {name: 'Study Notes', type: 'image'},
+    };
+    built.url = UPLOAD_URL;
+
+    // A fingerprint based on the contents, so identical files match whatever their name.
+    const internals = built as unknown as ComponentInternals;
+    vi.spyOn(internals, 'fingerprint').mockImplementation(
+      async (file: Blob) => `sha:${await file.text()}`,
+    );
+
+    if (options.previousFiles) {
+      built.previousFilesUrl = PREVIOUS_FILES_URL;
+      const previousFiles = options.previousFiles;
+      vi.spyOn(internals, 'downloadArchive').mockImplementation(() =>
+        previousFiles instanceof Error
+          ? Promise.reject(previousFiles)
+          : Promise.resolve(previousFiles),
+      );
+    }
+
+    readyStates = [];
+    built.isReadyChange.subscribe((ready) => readyStates.push(ready));
+    built.ngOnInit();
+    return built;
+  }
+
+  async function settle(): Promise<void> {
+    await vi.waitFor(() => {
+      expect(component.loadingPreviousFiles).toBe(false);
+      expect(component.isCheckingFiles).toBe(false);
+    });
+  }
+
+  async function fillAllRows(): Promise<void> {
+    component.setFile(component.rows[0], makeFile('worksheet.pdf'));
+    component.setFile(component.rows[1], makeFile('list.cpp'));
+    component.setFile(component.rows[2], makeFile('notes.png'));
+    await settle();
+  }
+
+  async function lastSubmissionZip(): Promise<Blob> {
+    const zip = new JSZip();
+    zip.file('42/000-Worksheet.pdf', 'old worksheet');
+    zip.file('42/001-list.cpp', 'old list');
+    zip.file('42/002-Study Notes.jpg', 'old notes');
+    zip.file('42/__MACOSX/._001-list.cpp', 'hidden');
+    return zip.generateAsync({type: 'blob'});
+  }
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -28,6 +96,7 @@ describe('SubmissionFileUploadComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         {provide: MatDialog, useValue: {open: vi.fn()}},
+        {provide: FileDownloaderService, useValue: {downloadBlob: vi.fn()}},
         {
           provide: DoubtfireConstants,
           useValue: {ExternalName: new BehaviorSubject('OnTrack')},
@@ -36,21 +105,7 @@ describe('SubmissionFileUploadComponent', () => {
     });
 
     httpMock = TestBed.inject(HttpTestingController);
-    component = new SubmissionFileUploadComponent(
-      TestBed.inject(HttpClient),
-      TestBed.inject(DoubtfireConstants),
-      TestBed.inject(MatDialog),
-    );
-    component.files = {
-      file0: {name: 'Worksheet', type: 'document'},
-      file1: {name: 'list.cpp', type: 'code'},
-      file2: {name: 'Study Notes', type: 'image'},
-    };
-    component.url = UPLOAD_URL;
-
-    readyStates = [];
-    component.isReadyChange.subscribe((ready) => readyStates.push(ready));
-    component.ngOnInit();
+    component = build();
   });
 
   afterEach(() => {
@@ -105,18 +160,29 @@ describe('SubmissionFileUploadComponent', () => {
     expect(codeRow.file).toBeNull();
   });
 
-  it('becomes ready once every row has a file, and not after one is removed', () => {
+  it('becomes ready once every row has a file, and not after one is removed', async () => {
     component.setFile(component.rows[0], makeFile('worksheet.pdf'));
     component.setFile(component.rows[1], makeFile('list.cpp'));
+    await settle();
     expect(component.isReady).toBe(false);
 
     component.setFile(component.rows[2], makeFile('notes.png'));
+    await settle();
     expect(component.isReady).toBe(true);
     expect(readyStates.at(-1)).toBe(true);
 
     component.removeFile(component.rows[1]);
     expect(component.isReady).toBe(false);
     expect(readyStates.at(-1)).toBe(false);
+  });
+
+  it('is not ready while a new file is still being checked', () => {
+    component.setFile(component.rows[0], makeFile('worksheet.pdf'));
+    component.setFile(component.rows[1], makeFile('list.cpp'));
+    component.setFile(component.rows[2], makeFile('notes.png'));
+
+    expect(component.isCheckingFiles).toBe(true);
+    expect(component.isReady).toBe(false);
   });
 
   it('shows image previews and releases them when cleared', () => {
@@ -142,7 +208,7 @@ describe('SubmissionFileUploadComponent', () => {
     expect(component.extensionLabel(component.rows[1].file)).toBe('cpp');
   });
 
-  it('sends every file and the payload in one request, then reports success', () => {
+  it('sends every file and the payload in one request, then reports success', async () => {
     const onBeforeUpload = vi.fn();
     const onSuccess = vi.fn();
     const onComplete = vi.fn();
@@ -151,9 +217,7 @@ describe('SubmissionFileUploadComponent', () => {
     component.onComplete = onComplete;
     component.payload = {comment: 'Please check my tests', contributions: [{pts: 3}]};
 
-    component.setFile(component.rows[0], makeFile('worksheet.pdf'));
-    component.setFile(component.rows[1], makeFile('list.cpp'));
-    component.setFile(component.rows[2], makeFile('notes.png'));
+    await fillAllRows();
     component.startUpload();
 
     expect(onBeforeUpload).toHaveBeenCalled();
@@ -187,10 +251,8 @@ describe('SubmissionFileUploadComponent', () => {
     httpMock.expectNone(UPLOAD_URL);
   });
 
-  it('shows the server error when the upload fails', () => {
-    component.setFile(component.rows[0], makeFile('worksheet.pdf'));
-    component.setFile(component.rows[1], makeFile('list.cpp'));
-    component.setFile(component.rows[2], makeFile('notes.png'));
+  it('shows the server error when the upload fails', async () => {
+    await fillAllRows();
     component.startUpload();
 
     httpMock.expectOne(UPLOAD_URL).flush(JSON.stringify({error: 'Submissions are closed'}), {
@@ -203,13 +265,11 @@ describe('SubmissionFileUploadComponent', () => {
     expect(component.uploadingInfo.error).toBe('Submissions are closed');
   });
 
-  it('passes the support ID on when a network security service blocks the upload', () => {
+  it('passes the support ID on when a network security service blocks the upload', async () => {
     const onRequestDenied = vi.fn();
     component.onRequestDenied = onRequestDenied;
 
-    component.setFile(component.rows[0], makeFile('worksheet.pdf'));
-    component.setFile(component.rows[1], makeFile('list.cpp'));
-    component.setFile(component.rows[2], makeFile('notes.png'));
+    await fillAllRows();
     component.startUpload();
 
     httpMock
@@ -222,5 +282,110 @@ describe('SubmissionFileUploadComponent', () => {
 
     expect(onRequestDenied).toHaveBeenCalledWith('12345');
     expect(component.uploadingInfo.success).toBe(false);
+  });
+
+  describe('keeping the previous version (Fix & Resubmit)', () => {
+    it('fills each row with the matching file from the last submission', async () => {
+      component.ngOnDestroy();
+      component = build({previousFiles: await lastSubmissionZip()});
+      expect(component.loadingPreviousFiles).toBe(true);
+
+      await settle();
+
+      expect(component.rows.map((row) => row.file?.name)).toEqual([
+        '000-Worksheet.pdf',
+        '001-list.cpp',
+        '002-Study Notes.jpg',
+      ]);
+      expect(component.rows.every((row) => row.fromLastSubmission)).toBe(true);
+      expect(component.selectedCount).toBe(3);
+    });
+
+    it('stays blocked until at least one file differs from the last submission', async () => {
+      component.ngOnDestroy();
+      component = build({previousFiles: await lastSubmissionZip()});
+      await settle();
+
+      expect(component.isReady).toBe(false);
+      expect(component.showUnchangedMessage).toBe(true);
+
+      component.setFile(component.rows[1], makeFile('list.cpp', 'fixed list'));
+      await settle();
+
+      expect(component.rows[1].fromLastSubmission).toBe(false);
+      expect(component.showUnchangedMessage).toBe(false);
+      expect(component.isReady).toBe(true);
+      expect(readyStates.at(-1)).toBe(true);
+    });
+
+    it('treats re-adding an identical file as unchanged', async () => {
+      component.ngOnDestroy();
+      component = build({previousFiles: await lastSubmissionZip()});
+      await settle();
+
+      component.setFile(component.rows[1], makeFile('my-list.cpp', 'old list'));
+      await settle();
+
+      expect(component.isReady).toBe(false);
+      expect(component.showUnchangedMessage).toBe(true);
+      expect(component.isSameAsLastSubmission(component.rows[1])).toBe(true);
+      expect(component.isSameAsLastSubmission(component.rows[0])).toBe(false);
+
+      component.setFile(component.rows[1], makeFile('my-list.cpp', 'fixed list'));
+      await settle();
+      expect(component.isSameAsLastSubmission(component.rows[1])).toBe(false);
+    });
+
+    it('lets the student undo removing or replacing a kept file', async () => {
+      component.ngOnDestroy();
+      component = build({previousFiles: await lastSubmissionZip()});
+      await settle();
+      const imageRow = component.rows[2];
+      const reportRow = component.rows[0];
+      expect(component.canUndo(imageRow)).toBe(false);
+
+      // Removes the image by mistake, then undoes it.
+      component.removeFile(imageRow);
+      expect(component.canUndo(imageRow)).toBe(true);
+      component.undoRow(imageRow);
+      expect(imageRow.file?.name).toBe('002-Study Notes.jpg');
+      expect(imageRow.fromLastSubmission).toBe(true);
+      expect(component.canUndo(imageRow)).toBe(false);
+
+      // Replaces the report as the tutor asked; undo is offered but not needed.
+      component.setFile(reportRow, makeFile('report-v2.pdf', 'fixed report'));
+      await settle();
+      expect(component.canUndo(reportRow)).toBe(true);
+      expect(component.isReady).toBe(true);
+
+      // Undoing the report puts the submission back to unchanged.
+      component.undoRow(reportRow);
+      expect(component.isReady).toBe(false);
+      expect(component.showUnchangedMessage).toBe(true);
+    });
+
+    it('starts with empty rows when there is no previous submission', async () => {
+      component.ngOnDestroy();
+      component = build({previousFiles: new Blob(['%PDF-1.4 FileNotFound'])});
+      await settle();
+
+      expect(component.selectedCount).toBe(0);
+      expect(component.previousFilesFailed).toBe(false);
+
+      await fillAllRows();
+      expect(component.isReady).toBe(true);
+    });
+
+    it('lets the student choose files again when the last submission cannot load', async () => {
+      component.ngOnDestroy();
+      component = build({previousFiles: new Error('network down')});
+      await settle();
+
+      expect(component.previousFilesFailed).toBe(true);
+      expect(component.selectedCount).toBe(0);
+
+      await fillAllRows();
+      expect(component.isReady).toBe(true);
+    });
   });
 });
