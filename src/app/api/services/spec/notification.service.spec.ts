@@ -198,19 +198,26 @@ describe('NotificationService', () => {
   it('refetches the unread count after the socket reconnects', () => {
     vi.useFakeTimers();
     authenticated = true;
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
 
     service.startCountUpdates();
     httpMock
       .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
       .flush({count: 1});
+    expect(latestCount).toBe(1);
 
     notificationEvents.next('reconnected');
     vi.advanceTimersByTime(1_000);
     httpMock
       .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
       .flush({count: 2});
+    expect(latestCount).toBe(2);
 
     service.stopCountUpdates();
+    subscription.unsubscribe();
     vi.useRealTimers();
   });
 
