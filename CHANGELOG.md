@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-33](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-32...v11.1.0-33) (2026-12-02)
+
+
+### Features
+
+* staff grant extension ([#1793](https://github.com/b0ink/doubtfire-deploy/issues/1793)) ([1521e76](https://github.com/b0ink/doubtfire-deploy/commit/1521e76effacccdf334ab32023bdc60f699a8720)), closes [#330](https://github.com/b0ink/doubtfire-deploy/issues/330)
+
+
+### Bug Fixes
+
+* group Sentry HTTP errors by request route and status ([2dab85e](https://github.com/b0ink/doubtfire-deploy/commit/2dab85e73a93e5e3b7c8a5fb6b546c958420ad5e))
+* keep sign-in form hidden during auth redirect ([23c5948](https://github.com/b0ink/doubtfire-deploy/commit/23c5948506f4b9448499b5f9ae17192b7fbb07f2))
+* load staff projects and show tutors their mod notes ([#1816](https://github.com/b0ink/doubtfire-deploy/issues/1816)) ([f560dc4](https://github.com/b0ink/doubtfire-deploy/commit/f560dc4a3af7f2d608bf526e9aa5faf54fdb47ff))
+
 ## [11.1.0-32](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-31...v11.1.0-32) (2026-11-30)
 
 
