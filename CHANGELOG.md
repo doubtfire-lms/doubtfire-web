@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-34](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-33...v11.1.0-34) (2026-12-02)
+
+
+### Bug Fixes
+
+* cancel prerequisite fetches on task definition change and destroy ([b707957](https://github.com/b0ink/doubtfire-deploy/commit/b707957aafc4e597a3ecd8cd1df7c3468a242709))
+* guard against null submission details response ([21f28a0](https://github.com/b0ink/doubtfire-deploy/commit/21f28a0b6ef6ce6071d5b0ef8711e1c28c57c3d4))
+* guard unit code flip when unit_code is undefined ([42cb189](https://github.com/b0ink/doubtfire-deploy/commit/42cb18976c51166b5aa621d11330219036b5df65))
+* handle empty and incomplete tutorial times ([0c0ec52](https://github.com/b0ink/doubtfire-deploy/commit/0c0ec52e7b694cfc876bfa7eee8937478ac9316e))
+* handle units with no task definitions in task explorer ([1689c6c](https://github.com/b0ink/doubtfire-deploy/commit/1689c6ce7ecd6dd1fa51171c8d82338d05998fd8))
+* ignore static asset network failures in Sentry ([a584b0f](https://github.com/b0ink/doubtfire-deploy/commit/a584b0f74c49e60ef3892e03a22c40b17792f41b))
+* import d3 in user icon instead of relying on a global ([28ec83f](https://github.com/b0ink/doubtfire-deploy/commit/28ec83f6c79415f54ecc6401afc64de126684ea1))
+* lazy load comment image attachments ([#1817](https://github.com/b0ink/doubtfire-deploy/issues/1817)) ([01a1e51](https://github.com/b0ink/doubtfire-deploy/commit/01a1e519095bb902c4210063b4becaad3df17f57))
+* prevent ng2-pdf-viewer crash when src changes before init ([88deae0](https://github.com/b0ink/doubtfire-deploy/commit/88deae07eb89054a49813665cd5d77c60b1af8e6))
+* prevent task planner toggle crash before prerequisites load ([d5a55e3](https://github.com/b0ink/doubtfire-deploy/commit/d5a55e3cddbd6721e6f32f08ccab8e7e781ee64e))
+* release QR camera when page is hidden ([8dd737a](https://github.com/b0ink/doubtfire-deploy/commit/8dd737af7d1ddc619f5e87c0a0cf7c26bd8e7208))
+* render task dashboard only when the selected task exists ([864fa97](https://github.com/b0ink/doubtfire-deploy/commit/864fa972ca8892c827c4cf9894b48781dd74b8c6))
+* reset PDF page when switching documents ([2797da2](https://github.com/b0ink/doubtfire-deploy/commit/2797da24753e0c69175307a76e1cd3fdc2089a52))
+* skip task definitions without a project task ([2301528](https://github.com/b0ink/doubtfire-deploy/commit/23015289ce57f3a163520f2a799be6b9b26f00ac))
+
 ## [11.1.0-33](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-32...v11.1.0-33) (2026-12-02)
 
 
