@@ -109,11 +109,21 @@ export class ProjectService extends CachedEntityService<Project> {
             },
             {
               key: 'not_started',
-              value: Math.round((values['grey_pct'] || 1) * 100),
+              value: Math.round((values['grey_pct'] ?? 1) * 100),
+            },
+            {
+              key: 'assess_in_portfolio',
+              value: Math.round((values['aip_pct'] || 0) * 100),
             },
             {
               key: 'working_on_it',
               value: Math.round((values['orange_pct'] || 0) * 100),
+            },
+            {
+              key: 'fix_and_resubmit',
+              value: Math.round((values['dark_orange_pct'] || 0) * 100),
+              color: '#c46f00',
+              label: 'Redo, Need Help or Fix and Resubmit',
             },
             {
               key: 'ready_for_feedback',
