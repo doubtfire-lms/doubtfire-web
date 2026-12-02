@@ -1,3 +1,4 @@
+import JSZip from 'jszip';
 import {HttpClient, HttpErrorResponse, HttpEventType, HttpResponse} from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -12,6 +13,11 @@ import {
 } from '@angular/core';
 import {MatDialog} from '@angular/material/dialog';
 import {Subscription} from 'rxjs';
+import {
+  getOrderedUploadFileIndex,
+  isArchivePathHidden,
+} from 'src/app/common/archive-viewer/archive-viewer.helpers';
+import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {ACCEPTED_TYPES, FileUploadSpec} from 'src/app/common/file-uploader/file-uploader.component';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {SubmissionRequestDeniedModalComponent} from 'src/app/tasks/modals/submission-request-denied-modal/submission-request-denied-modal.component';
@@ -31,6 +37,16 @@ export interface SubmissionFileRow {
   previewUrl: string | null;
   invalid: boolean;
   dragOver: boolean;
+  /** True while the row still holds the file kept from the last submission. */
+  fromLastSubmission: boolean;
+  /** SHA-256 of the current file, or null if there is none or it couldn't be worked out. */
+  sha256: string | null;
+  /** True while the current file's fingerprint is being worked out. */
+  checking: boolean;
+  /** SHA-256 of the last submission's file for this requirement, if one was kept. */
+  previousSha256: string | null;
+  /** The last submission's file for this requirement, kept so Undo can put it back. */
+  previousFile: File | null;
 }
 
 interface UploadingInfo {
@@ -45,6 +61,9 @@ const INVALID_FILE_MESSAGE_MS = 5000;
 /**
  * Lets a student choose one file per upload requirement, each in its own row and drop zone,
  * then sends all files together in one request (the same request the old file uploader makes).
+ *
+ * When `previousFilesUrl` is set (Fix & Resubmit), the rows start with the files from the last
+ * submission, and the upload stays blocked until at least one file differs from it.
  */
 @Component({
   selector: 'f-submission-file-upload',
@@ -56,6 +75,8 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   @Input() files: FileUploadSpec;
   @Input() url: string;
   @Input() payload?: unknown;
+  /** Address of the last submission's files; set only when resubmitting after Fix & Resubmit. */
+  @Input() previousFilesUrl?: string;
 
   @Input() onBeforeUpload?: () => void;
   @Input() onSuccess?: (response) => void;
@@ -70,7 +91,11 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   public rows: SubmissionFileRow[] = [];
   public isUploading = false;
   public uploadingInfo: UploadingInfo | null = null;
+  public loadingPreviousFiles = false;
+  public previousFilesFailed = false;
 
+  private requireChangedFile = false;
+  private previousFilesLoadToken = 0;
   private uploadRequestedAt: Date | null = null;
   private externalName = 'OnTrack';
   private externalNameSubscription?: Subscription;
@@ -80,12 +105,17 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
     private httpClient: HttpClient,
     private constants: DoubtfireConstants,
     private dialog: MatDialog,
+    private fileDownloader: FileDownloaderService,
   ) {}
 
   ngOnInit(): void {
     this.createRows(this.files);
     this.uploadReady.emit(this.startUpload.bind(this));
     this.emitReadyState();
+
+    if (this.previousFilesUrl) {
+      void this.loadPreviousFiles(this.previousFilesUrl);
+    }
 
     this.externalNameSubscription = this.constants.ExternalName.subscribe((name) => {
       this.externalName = name;
@@ -100,6 +130,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   }
 
   ngOnDestroy(): void {
+    this.previousFilesLoadToken++;
     this.externalNameSubscription?.unsubscribe();
     this.invalidTimers.forEach((timer) => clearTimeout(timer));
     this.invalidTimers.clear();
@@ -111,7 +142,33 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   }
 
   public get isReady(): boolean {
-    return this.rows.length > 0 && this.rows.every((row) => row.file);
+    return (
+      this.rows.length > 0 &&
+      this.rows.every((row) => row.file) &&
+      !this.loadingPreviousFiles &&
+      !this.isCheckingFiles &&
+      (!this.requireChangedFile || this.hasChangedFile)
+    );
+  }
+
+  /** True while a newly chosen file's fingerprint is still being worked out. */
+  public get isCheckingFiles(): boolean {
+    return this.rows.some((row) => row.checking);
+  }
+
+  /** True when at least one file differs from the last submission. */
+  public get hasChangedFile(): boolean {
+    return this.rows.some((row) => row.file && row.sha256 !== row.previousSha256);
+  }
+
+  /** Every row is filled, but nothing differs from the last submission yet. */
+  public get showUnchangedMessage(): boolean {
+    return (
+      this.requireChangedFile &&
+      this.rows.every((row) => row.file) &&
+      !this.isCheckingFiles &&
+      !this.hasChangedFile
+    );
   }
 
   public onDragOver(event: DragEvent, row: SubmissionFileRow): void {
@@ -161,23 +218,59 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
     }
 
     this.clearInvalidFile(row);
-    this.revokePreview(row);
-    row.file = file;
-    row.previewUrl = this.isImageFile(file) ? URL.createObjectURL(file) : null;
+    this.applyFile(row, file);
+    row.fromLastSubmission = false;
+    row.sha256 = null;
+    row.checking = true;
     this.emitReadyState();
+
+    void this.fingerprint(file).then((hash) => {
+      // Ignore the result if the student has already swapped or removed this file.
+      if (row.file === file) {
+        row.sha256 = hash;
+        row.checking = false;
+        this.emitReadyState();
+      }
+    });
   }
 
   public removeFile(row: SubmissionFileRow): void {
-    this.revokePreview(row);
-    row.file = null;
+    this.clearRow(row);
+    this.emitReadyState();
+  }
+
+  /** The student chose a file that is identical to the one in their last submission. */
+  public isSameAsLastSubmission(row: SubmissionFileRow): boolean {
+    return (
+      row.file !== null &&
+      !row.fromLastSubmission &&
+      !row.checking &&
+      row.previousSha256 !== null &&
+      row.sha256 === row.previousSha256
+    );
+  }
+
+  /** Undo is offered when a row's kept file was removed or replaced. */
+  public canUndo(row: SubmissionFileRow): boolean {
+    return row.previousFile !== null && !row.fromLastSubmission;
+  }
+
+  /** Put the last submission's file back in the row. */
+  public undoRow(row: SubmissionFileRow): void {
+    if (!row.previousFile) {
+      return;
+    }
+
+    this.clearInvalidFile(row);
+    this.applyFile(row, row.previousFile);
+    row.fromLastSubmission = true;
+    row.sha256 = row.previousSha256;
+    row.checking = false;
     this.emitReadyState();
   }
 
   public clearAll(): void {
-    this.rows.forEach((row) => {
-      this.revokePreview(row);
-      row.file = null;
-    });
+    this.rows.forEach((row) => this.clearRow(row));
     this.emitReadyState();
   }
 
@@ -311,8 +404,127 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
         previewUrl: null,
         invalid: false,
         dragOver: false,
+        fromLastSubmission: false,
+        sha256: null,
+        checking: false,
+        previousSha256: null,
+        previousFile: null,
       };
     });
+  }
+
+  private applyFile(row: SubmissionFileRow, file: File): void {
+    this.revokePreview(row);
+    row.file = file;
+    row.previewUrl = this.isImageFile(file) ? URL.createObjectURL(file) : null;
+  }
+
+  private clearRow(row: SubmissionFileRow): void {
+    this.revokePreview(row);
+    row.file = null;
+    row.sha256 = null;
+    row.checking = false;
+    row.fromLastSubmission = false;
+  }
+
+  /**
+   * Fill the rows with the files from the last submission. The API sends a placeholder PDF
+   * when there is no stored submission, so anything that isn't a zip means "no previous files".
+   */
+  private async loadPreviousFiles(url: string): Promise<void> {
+    const token = ++this.previousFilesLoadToken;
+    this.loadingPreviousFiles = true;
+    this.previousFilesFailed = false;
+    this.emitReadyState();
+
+    try {
+      const archive = await this.downloadArchive(url);
+      if (token !== this.previousFilesLoadToken || !(await this.isZipArchive(archive))) {
+        return;
+      }
+
+      const zip = await JSZip.loadAsync(await archive.arrayBuffer());
+      const entries = Object.values(zip.files).filter(
+        (entry) => !entry.dir && !isArchivePathHidden(entry.name),
+      );
+
+      for (const entry of entries) {
+        const index = getOrderedUploadFileIndex(entry.name);
+        const row = index === null ? undefined : this.rows[index];
+        if (!row || row.file) {
+          continue;
+        }
+
+        const fileName = entry.name.split('/').pop() ?? entry.name;
+        const file = new File([await entry.async('blob')], fileName);
+        const hash = await this.fingerprint(file);
+        if (token !== this.previousFilesLoadToken) {
+          return;
+        }
+        // Skip files that no longer fit the requirement (e.g. the convenor changed its type).
+        if (!this.isAcceptedFile(row, file) || row.file) {
+          continue;
+        }
+
+        this.applyFile(row, file);
+        row.fromLastSubmission = true;
+        row.sha256 = hash;
+        row.previousSha256 = hash;
+        row.previousFile = file;
+      }
+
+      // Only insist on a changed file when every kept file could be fingerprinted.
+      this.requireChangedFile = this.rows.some(
+        (row) => row.fromLastSubmission && row.previousSha256 !== null,
+      );
+    } catch {
+      if (token === this.previousFilesLoadToken) {
+        this.previousFilesFailed = true;
+      }
+    } finally {
+      if (token === this.previousFilesLoadToken) {
+        this.loadingPreviousFiles = false;
+        this.emitReadyState();
+      }
+    }
+  }
+
+  private downloadArchive(url: string): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      this.fileDownloader.downloadBlob(
+        url,
+        (resourceUrl: string) => {
+          // Read the assembled blob url rather than the response body, as large
+          // files arrive in parts and the body only holds the last part.
+          fetch(resourceUrl)
+            .then((response) => response.blob())
+            .then(resolve, reject)
+            .finally(() => URL.revokeObjectURL(resourceUrl));
+        },
+        (error) => reject(error),
+      );
+    });
+  }
+
+  private async isZipArchive(blob: Blob): Promise<boolean> {
+    const signature = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+    return signature.length === 2 && signature[0] === 0x50 && signature[1] === 0x4b;
+  }
+
+  /** SHA-256 of a file as hex, or null where the browser can't work it out (insecure page). */
+  private async fingerprint(file: Blob): Promise<string | null> {
+    if (!globalThis.crypto?.subtle) {
+      return null;
+    }
+
+    try {
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
+        '',
+      );
+    } catch {
+      return null;
+    }
   }
 
   private isAcceptedFile(row: SubmissionFileRow, file: File): boolean {

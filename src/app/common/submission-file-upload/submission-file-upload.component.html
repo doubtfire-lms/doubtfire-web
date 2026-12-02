@@ -8,18 +8,45 @@
         </span>
         <span class="text-sm text-gray-500">You can drop a file onto any row</span>
       </span>
-      <button mat-button type="button" [disabled]="selectedCount === 0" (click)="clearAll()">
+      <button
+        mat-button
+        type="button"
+        [disabled]="selectedCount === 0 || loadingPreviousFiles"
+        (click)="clearAll()"
+      >
         Clear all
       </button>
     </div>
+
+    @if (loadingPreviousFiles) {
+      <div class="flex flex-col gap-1 text-sm text-gray-600">
+        <span>Loading the files from your last submission…</span>
+        <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+      </div>
+    }
+
+    @if (previousFilesFailed) {
+      <p class="text-sm text-gray-600">
+        We couldn't load the files from your last submission, so please choose them again.
+      </p>
+    }
+
+    @if (showUnchangedMessage) {
+      <p class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+        Replace at least one file before resubmitting based on your tutor's feedback.
+      </p>
+    }
 
     @for (row of rows; track row.key) {
       <div
         class="flex items-center gap-2 rounded-lg border-2 px-2 py-1 transition-colors"
         [class.bg-blue-50]="row.dragOver"
+        [class.border-amber-400]="isSameAsLastSubmission(row) && !row.dragOver && !row.invalid"
         [class.border-blue-500]="row.dragOver"
         [class.border-dashed]="!row.file"
-        [class.border-gray-200]="row.file && !row.dragOver && !row.invalid"
+        [class.border-gray-200]="
+          row.file && !row.dragOver && !row.invalid && !isSameAsLastSubmission(row)
+        "
         [class.border-gray-300]="!row.file && !row.dragOver && !row.invalid"
         [class.border-red-400]="row.invalid && !row.dragOver"
         (dragleave)="onDragLeave($event, row)"
@@ -58,7 +85,7 @@
                 }
               }
             </span>
-            @if (row.file) {
+            @if (row.file && !row.checking) {
               <mat-icon
                 aria-hidden="true"
                 class="absolute -right-1.5 -bottom-1.5 size-[18px]! rounded-full bg-white text-[18px]! text-green-600"
@@ -75,6 +102,18 @@
             @if (row.invalid) {
               <span class="text-sm text-red-600">
                 Invalid file. Accepts: {{ acceptedList(row) }}
+              </span>
+            } @else if (row.file && row.fromLastSubmission) {
+              <span class="truncate text-sm text-gray-500">
+                From your last submission · {{ formatSize(row.file.size) }}
+              </span>
+            } @else if (row.file && isSameAsLastSubmission(row)) {
+              <span class="truncate text-sm text-gray-500">
+                {{ row.file.name }} · {{ formatSize(row.file.size) }}
+              </span>
+              <span class="flex items-center gap-1 text-sm text-amber-800">
+                <mat-icon aria-hidden="true" class="size-4! text-base!">info</mat-icon>
+                This file is the same as in your last submission
               </span>
             } @else if (row.file) {
               <span class="truncate text-sm text-gray-500">
@@ -93,6 +132,18 @@
           [accept]="row.accept"
           (change)="onFileSelected($event, row)"
         />
+
+        @if (canUndo(row)) {
+          <button
+            mat-icon-button
+            matTooltip="Undo: put back the file from your last submission"
+            type="button"
+            [attr.aria-label]="'Undo, put back the last submitted file for ' + row.name"
+            (click)="undoRow(row)"
+          >
+            <mat-icon>undo</mat-icon>
+          </button>
+        }
 
         @if (row.file) {
           <button
