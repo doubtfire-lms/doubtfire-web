@@ -43,6 +43,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   lastComment: TaskComment;
   @Input() project: Project;
   loading: boolean = true;
+  imagePreviewsReady = false;
 
   sharedCommentComposerData: TaskCommentComposerData = {
     originalComment: null,
@@ -116,6 +117,8 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes.task) {
+      this.loading = true;
+      this.imagePreviewsReady = false;
       // Must have project for task to be mapped
       if (changes.task.currentValue?.project != null) {
         this.project = changes.task.currentValue.project;
@@ -126,6 +129,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     }
 
     if (changes.commentsVisible?.currentValue && !changes.commentsVisible.firstChange) {
+      this.imagePreviewsReady = false;
       this.scrollDown();
     }
   }
@@ -240,12 +244,17 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   }
 
   scrollDown() {
+    const task = this.task;
     setTimeout(() => {
+      if (task !== this.task) {
+        return;
+      }
       const element = this.commentsBody?.nativeElement;
       if (!element) {
         return;
       }
       element.scrollTop = element.scrollHeight;
+      this.imagePreviewsReady = true;
     }, 50);
   }
 
