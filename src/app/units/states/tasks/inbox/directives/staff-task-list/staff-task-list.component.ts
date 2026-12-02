@@ -710,8 +710,8 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
       this.unit.taskDefinitionCache.currentValues.find(
         (x) => x.abbreviation === taskKey?.taskDefAbbr,
       ) || this.unit.taskDefinitionCache.currentValues[0];
-    this.filters.taskDefinitionIdSelected = taskDef.id;
-    this.filters.taskDefinition = taskDef;
+    this.filters.taskDefinitionIdSelected = taskDef?.id ?? null;
+    this.filters.taskDefinition = taskDef ?? null;
   }
 
   // Finds a task (or null) given its task key
@@ -743,8 +743,16 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
       taskDefAbbr: string;
     } | null;
 
-    this.loading = true;
     this.taskLoadSubscription?.unsubscribe();
+    // Unit has no task definitions to explore
+    if (this.isTaskDefMode && !this.filters.taskDefinition) {
+      this.tasks = [];
+      this.applyFilters();
+      this.loading = false;
+      return;
+    }
+
+    this.loading = true;
     // Tasks for feedback or tasks for task, depending on the data source
     this.taskLoadSubscription = this.taskData
       .source(
