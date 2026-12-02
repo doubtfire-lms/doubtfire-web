@@ -1,8 +1,6 @@
 @if (viewers.length) {
-  <div
-    aria-live="polite"
+  <output
     class="pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-white/95 py-1 pr-4 pl-1 text-sm text-gray-700 shadow-md"
-    role="status"
   >
     <span class="flex shrink-0 -space-x-2">
       @for (viewer of viewers.slice(0, 3); track viewer.user.id) {
@@ -15,5 +13,5 @@
       }
     </span>
     <span class="truncate">{{ message }}</span>
-  </div>
+  </output>
 }

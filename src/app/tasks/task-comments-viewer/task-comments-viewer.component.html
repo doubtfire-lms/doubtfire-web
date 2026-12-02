@@ -334,9 +334,10 @@
   </div>
   <!--/comment-list-->
   @if (typers.length) {
-    <div aria-live="polite" class="flex flex-col gap-1 px-3 pb-1" role="status">
+    <output class="flex flex-col gap-1 px-3 pb-1">
       @for (typer of typers; track typer.user.id) {
-        <div class="flex items-end gap-1" [attr.aria-label]="typer.user.name + ' is typing'">
+        <span class="flex items-end gap-1">
+          <span class="sr-only">{{ typer.user.name }} is typing</span>
           <user-icon
             matTooltipPosition="left"
             [matTooltip]="typer.user.name + ' is typing'"
@@ -348,9 +349,9 @@
             class="h-7 w-12 rounded-2xl bg-gray-100 px-1"
             src="/assets/images/typing.svg"
           />
-        </div>
+        </span>
       }
-    </div>
+    </output>
   }
   <div class="comments-footer" id="commentComposerFoter">
     <task-comment-composer
