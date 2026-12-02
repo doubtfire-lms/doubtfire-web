@@ -196,7 +196,9 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
   setShowTasksBeyondTargetGrade(value: boolean) {
     this.showTasksBeyondTargetGrade = value;
     localStorage.setItem(this.showTasksBeyondTargetGradeStorageKey, JSON.stringify(value));
-    this.refreshItems(false);
+    if (this.allTaskPrerequisites) {
+      this.refreshItems(false);
+    }
   }
 
   private mapPrerequisites() {
