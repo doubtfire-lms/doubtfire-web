@@ -123,7 +123,7 @@ export class TutorDiscussionComponent implements AfterViewInit, OnDestroy {
   // iOS aborts a backgrounded camera stream, so release it and restart on return
   private onVisibilityChange = (): void => {
     if (this.document.hidden) {
-      this.stopQrScanner();
+      void this.stopQrScanner();
     } else if (this.scanningQr && !this.loadingStudentData && !this.html5Qrcode) {
       void this.startCameraScan();
     }
