@@ -284,6 +284,7 @@
                         <div class="comment-image">
                           <pdf-image-comment
                             [comment]="comment"
+                            [previewEnabled]="imagePreviewsReady && commentsVisible"
                             [project]="project"
                             [task]="task"
                           ></pdf-image-comment>

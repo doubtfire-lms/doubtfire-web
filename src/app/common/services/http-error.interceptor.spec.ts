@@ -87,14 +87,18 @@ describe('HttpErrorInterceptor', () => {
     const next = {
       handle: vi.fn().mockReturnValue(throwError(() => response)),
     } as unknown as HttpHandler;
-    const reportError = vi.spyOn(interceptor, 'throwError').mockImplementation(() => {});
+    const reportError = vi.spyOn(interceptor, 'reportError').mockImplementation(() => {});
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     let receivedError: unknown;
 
     interceptor.intercept(request, next).subscribe({error: (error) => (receivedError = error)});
 
     expect(receivedError).toBe('Internal Server Error');
-    expect(reportError).toHaveBeenCalledWith('Error Code: 500: Internal Server Error', 500);
+    expect(reportError).toHaveBeenCalledWith(
+      'Error Code: 500: Internal Server Error',
+      500,
+      request,
+    );
     consoleError.mockRestore();
   });
 });

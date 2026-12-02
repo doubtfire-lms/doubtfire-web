@@ -233,6 +233,7 @@ export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
     return (
       this.userService.currentUser?.systemRole === 'Admin' ||
       this.currentUnitRole?.role === 'Convenor' ||
+      tutor.id === this.currentUnitRole?.id ||
       (tutor.mentor && tutor.mentor.id === this.currentUnitRole?.id)
     );
   }

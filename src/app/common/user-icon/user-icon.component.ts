@@ -1,3 +1,4 @@
+import {select} from 'd3';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -10,33 +11,10 @@ import {
 } from '@angular/core';
 import {User, UserService} from 'src/app/api/models/doubtfire-model';
 
-interface D3Selection {
-  append(name: string): D3Selection;
-  attr(
-    name: string,
-    value: string | number | ((datum: IconLine, index: number) => string | number),
-  ): D3Selection;
-  call(
-    callback: (selection: D3Selection, size: number, radius: number) => void,
-    size: number,
-    radius: number,
-  ): D3Selection;
-  data(data: IconLine[]): D3Selection;
-  enter(): D3Selection;
-  remove(): D3Selection;
-  selectAll(selector: string): D3Selection;
-  style(name: string, value: string): D3Selection;
-  text(value: (datum: IconLine) => string): D3Selection;
-}
-
 interface IconLine {
   width: number;
   text: string;
 }
-
-declare const d3: {
-  select(element: SVGElement): D3Selection;
-};
 
 @Component({
   selector: 'user-icon',
@@ -174,7 +152,7 @@ export class UserIconComponent implements AfterViewInit, OnChanges {
 
     // TODO: Consider caching SVG on a per-user basis
     // clear svg
-    d3.select(svgElement).selectAll('*').remove();
+    select(svgElement).selectAll('*').remove();
     // if this.unselected is undefined or true
     if (this.unselected) {
       // hide div from DOM (but don't remove it)
@@ -192,8 +170,7 @@ export class UserIconComponent implements AfterViewInit, OnChanges {
       textRadius = Math.max(textRadius, Math.sqrt(dx ** 2 + dy ** 2));
     }
 
-    const svg = d3
-      .select(svgElement)
+    const svg = select(svgElement)
       .style('font', '8px sans-serif')
       .attr('width', this.size)
       .attr('shape-rendering', 'geometricPrecision')
@@ -201,21 +178,16 @@ export class UserIconComponent implements AfterViewInit, OnChanges {
       .attr('height', this.size)
       .attr('text-anchor', 'middle');
 
-    function appendCircle(selection: D3Selection, size: number, radius: number) {
-      selection
-        .append('circle')
-        .attr('cx', size / 2)
-        .attr('cy', size / 2)
-        .attr('r', radius);
-    }
-
     const id = this.generateUniqueId();
     const defs = svg.append('defs');
 
     defs
       .append('clipPath')
       .attr('id', `image-clip-${id}`)
-      .call(appendCircle, this.size, this.radius);
+      .append('circle')
+      .attr('cx', this.size / 2)
+      .attr('cy', this.size / 2)
+      .attr('r', this.radius);
 
     svg
       .append('circle')

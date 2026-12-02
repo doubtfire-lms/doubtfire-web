@@ -41,4 +41,13 @@ describe('TaskDashboardComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('allows the task tutor to open their own moderation notes', () => {
+    const tutorRole = {id: 9, role: 'Tutor', user: {id: 42}};
+    const userService = TestBed.inject(UserService);
+    userService.currentUser = {id: 42, systemRole: 'Tutor'} as never;
+    component.task = {unit: {staff: [tutorRole]}, tutor: tutorRole} as never;
+
+    expect(component.canAccessTutorNotes).toBe(true);
+  });
 });

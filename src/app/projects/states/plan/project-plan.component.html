@@ -3,7 +3,7 @@
     <h2>
       Task Planner
       @if (viewingOtherStudentProject) {
-        for {{ project.student.name }}
+        for {{ project?.student?.name ?? 'N/A' }}
       }
     </h2>
     <p>
