@@ -16,6 +16,8 @@ if (environment.sentryDsn) {
     tracesSampleRate: 1,
     replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1,
+    // Static assets that never got a response (offline, cancelled navigation, blocked).
+    ignoreErrors: [/Http failure response for \/?assets\/\S+: 0 /],
     dataCollection: {
       userInfo: false,
       cookies: {deny: ['forwarded', '-ip', 'remote-', 'via', '-user']},
