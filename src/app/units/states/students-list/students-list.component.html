@@ -113,10 +113,10 @@
                 class="flex h-[25px] items-center justify-center overflow-hidden"
                 matTooltipDelay="100"
                 matTooltipPosition="above"
-                [matTooltip]="statusLabel(bar.key) + ' ' + bar.value + '%'"
+                [matTooltip]="(bar.label ?? statusLabel(bar.key)) + ' ' + bar.value + '%'"
                 [ngStyle]="{
                   width: bar.value + '%',
-                  background: statusColor(bar.key),
+                  background: bar.color ?? statusColor(bar.key),
                 }"
               >
                 @if (bar.key === 'not_started') {
