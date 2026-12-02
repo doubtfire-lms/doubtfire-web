@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-35](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-34...v11.1.0-35) (2026-12-02)
+
+
+### Bug Fixes
+
+* mark ignored stopQrScanner promise with void ([502589e](https://github.com/b0ink/doubtfire-deploy/commit/502589e825569b28e8ca2115752185b1dcb93705))
+* show assess in portfolio and needs-work segments in stats bars ([#1818](https://github.com/b0ink/doubtfire-deploy/issues/1818)) ([0f94ef3](https://github.com/b0ink/doubtfire-deploy/commit/0f94ef31571f77b613e00e391f0d148837cfd8f0))
+
 ## [11.1.0-34](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-33...v11.1.0-34) (2026-12-02)
 
 
