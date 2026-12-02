@@ -78,6 +78,12 @@ export class UploadSubmissionModalComponent implements OnInit {
   public readonly uploadUrl = this.data.isTestSubmission
     ? this.task.testSubmissionUrl()
     : this.task.submissionUrl();
+  // On Fix & Resubmit, start from the last submission's files so only what changed is replaced.
+  // The task's status is already switched before the dialog opens, so check the original status.
+  public readonly previousFilesUrl =
+    !this.data.isTestSubmission && this.data.originalTaskStatus === 'fix_and_resubmit'
+      ? this.task.submittedFilesUrl()
+      : undefined;
 
   public submissionTypeOptions: UploadSubmissionTypeOption[] = [];
   public submissionType: UploadSubmissionType = 'ready_for_feedback';
