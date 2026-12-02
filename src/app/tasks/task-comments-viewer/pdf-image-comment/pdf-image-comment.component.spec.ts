@@ -20,13 +20,21 @@ describe('PdfImageCommentComponent', () => {
     host.appendChild(preview);
 
     let onIntersection: IntersectionObserverCallback;
+    let observedOptions: IntersectionObserverInit;
+    let observerCount = 0;
     const observe = vi.fn();
     const disconnect = vi.fn();
-    const observer = vi.fn().mockImplementation((callback: IntersectionObserverCallback) => {
-      onIntersection = callback;
-      return {observe, disconnect};
-    });
-    vi.stubGlobal('IntersectionObserver', observer);
+    class MockIntersectionObserver {
+      constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit) {
+        onIntersection = callback;
+        observedOptions = options;
+        observerCount += 1;
+      }
+
+      observe = observe;
+      disconnect = disconnect;
+    }
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
 
     const downloadBlob = vi.fn();
     const releaseBlob = vi.fn();
@@ -44,12 +52,13 @@ describe('PdfImageCommentComponent', () => {
     component.imagePreview = new ElementRef(preview);
     component.ngAfterViewInit();
 
-    expect(observer).not.toHaveBeenCalled();
+    expect(observerCount).toBe(0);
     expect(downloadBlob).not.toHaveBeenCalled();
 
     component.previewEnabled = true;
     component.ngOnChanges();
-    expect(observer).toHaveBeenCalledWith(expect.any(Function), {
+    expect(observerCount).toBe(1);
+    expect(observedOptions).toEqual({
       root: scrollContainer,
       rootMargin: '400px 0px',
     });
