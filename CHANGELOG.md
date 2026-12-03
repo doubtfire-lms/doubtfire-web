@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [10.0.5](https://github.com/b0ink/doubtfire-deploy/compare/v10.0.4...v10.0.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* allow empty strings to fix create user dialog ([7af0884](https://github.com/b0ink/doubtfire-deploy/commit/7af0884f4856a6f1a87130245a352d361fe84d70))
+* close dialog after creating teachiing period ([d6f02bc](https://github.com/b0ink/doubtfire-deploy/commit/d6f02bccf26a6cb0592f917a52f6576946ed1fb0))
+* drop .json extension from feedback upload url ([9663fbb](https://github.com/b0ink/doubtfire-deploy/commit/9663fbb814a322b8e9a5936fb92db4e4cc000b67))
+* ensure full task status id can be searchable ([2a8799d](https://github.com/b0ink/doubtfire-deploy/commit/2a8799d15d67218e2b3b98c36f95fb3f4a731510))
+* ensure user is authenticated before loading scorm ([2e0dd7e](https://github.com/b0ink/doubtfire-deploy/commit/2e0dd7e28cb12804bae4ecbd73220f1f3693e8d3))
+* init unit exclusions array ([63d23a5](https://github.com/b0ink/doubtfire-deploy/commit/63d23a5836f4ab01dc7f8ab51bbdb5c4f2f3a812))
+* normalise upload upload requirement file keys on save ([a609b71](https://github.com/b0ink/doubtfire-deploy/commit/a609b717bc1f46d4087395a530e63d9f4c73132d))
+* pass task when fetching comments so scorm review can open ([92bc266](https://github.com/b0ink/doubtfire-deploy/commit/92bc266e4b664b1b8186857ca324e77b99f7b914))
+* redirect to correct host ([6fc4daf](https://github.com/b0ink/doubtfire-deploy/commit/6fc4dafe3a4eabff9086a2ded2f88d2a3643c2fe))
+* show alert on user save error ([4ec44c7](https://github.com/b0ink/doubtfire-deploy/commit/4ec44c7e2c9d2f277532e8a4cdd18c3849c9c12c))
+* skip tutorial enrolments missing from the unit cache ([712b4fa](https://github.com/b0ink/doubtfire-deploy/commit/712b4fa2a0a781c72771d41767c9a458542fb04a))
+* use correct api url ([706399e](https://github.com/b0ink/doubtfire-deploy/commit/706399ee8dd381425dba9279e6f058f47ddfdc99))
+
 ### [10.0.4](https://github.com/b0ink/doubtfire-deploy/compare/v10.0.3...v10.0.4) (2026-11-20)
 
 ### [10.0.3](https://github.com/b0ink/doubtfire-deploy/compare/v10.0.1-39...v10.0.3) (2026-11-20)
