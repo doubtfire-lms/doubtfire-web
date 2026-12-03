@@ -65,6 +65,7 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
   private readonly breakBandColor = '#e5e7eb';
   private ganttHeaderObserver?: MutationObserver;
   private shadedTicks?: readonly unknown[];
+  private hoveredBarId?: string;
 
   @Input() project: Project;
   @Input() targetGrade: number;
@@ -138,23 +139,32 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
   }
 
   onBarHover(item: TaskGanttItem) {
+    if (this.hoveredBarId === item.id) {
+      return;
+    }
+    this.hoveredBarId = item.id;
     this.setLinkColors(item, true);
   }
 
   onBarLeave(item: TaskGanttItem) {
+    if (this.hoveredBarId !== item.id) {
+      return;
+    }
+    this.hoveredBarId = undefined;
     this.setLinkColors(item, false);
   }
 
   setLinkColors(item: TaskGanttItem, active: boolean) {
     this.overlayLines = active;
 
-    const ganttItem = this.taskItems.find((i) => i.id === item.id);
+    const taskItems = this.taskItems;
+    const ganttItem = taskItems.find((i) => i.id === item.id);
     ganttItem.links.forEach((linkItem) => {
       const link = linkItem as GanttLink;
       this.toggleLinkOpacity(link, active);
     });
 
-    const prerequisites = this.taskItems.filter((i) => {
+    const prerequisites = taskItems.filter((i) => {
       const links = i.links;
       if (typeof links === 'string') {
         return false;
@@ -280,7 +290,7 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     return false;
   }
 
-  getItemClasses(item: TaskGanttItem): string[] {
+  getItemClasses(item: TaskGanttItem, overdue: boolean): string[] {
     const classes: string[] = ['gantt-bar'];
     if (this.animateBackground) {
       classes.push('flash');
@@ -289,7 +299,7 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
       classes.push('[--bar-bg:#03c6fc]');
     } else if (this.isCompleteOrInPortfolio(item)) {
       classes.push('[--bar-bg:#16a34a]', 'text-white');
-    } else if (this.isOverdue(item)) {
+    } else if (overdue) {
       classes.push('[--bar-bg:#b91c1c]', 'text-white');
     } else if (this.isAboveTargetGrade(item)) {
       classes.push('[--bar-bg:#9ca3af]', 'text-white');
@@ -317,9 +327,8 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
       return false;
     }
 
-    const dueDate = this.normalizeDateUTC(item.end);
-    const today = this.normalizeDateUTC(Date.now() / 1000);
-    return today > dueDate;
+    const todayStart = new Date().setHours(0, 0, 0, 0) / 1000;
+    return item.end < todayStart;
   }
 
   isAboveTargetGrade(item: TaskGanttItem) {

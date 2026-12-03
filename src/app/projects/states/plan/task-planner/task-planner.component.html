@@ -101,16 +101,17 @@
           ><mat-icon class="scale-90">event_busy</mat-icon>&nbsp;{{ item.title }}</span
         >
       } @else {
+        @let overdue = isOverdue(item);
         <span
           class="gantt-bar flex h-[35px] w-full items-center justify-between gap-1 p-1 text-white"
           matTooltipPosition="above"
           matTooltipShowDelay="500"
           [attr.data-gantt-id]="item.id"
           [matTooltip]="getTooltip(item)"
-          [ngClass]="getItemClasses(item)"
+          [ngClass]="getItemClasses(item, overdue)"
           (click)="barClick(item)"
+          (mouseenter)="onBarHover(item)"
           (mouseleave)="onBarLeave(item)"
-          (mouseover)="onBarHover(item)"
           ><div class="flex items-center gap-1">
             <div class="flex items-center gap-1">
               @if (unsavedChanges(item)) {
@@ -136,7 +137,7 @@
                     >warning</mat-icon
                   >
                 }
-                @if (isOverdue(item)) {
+                @if (overdue) {
                   <mat-icon class="scale-90" matTooltip="This task is overdue."
                     >hourglass_empty</mat-icon
                   >
