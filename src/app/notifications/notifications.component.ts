@@ -58,7 +58,7 @@ export class NotificationsComponent implements OnInit, OnDestroy {
   ) {}
 
   public ngOnInit(): void {
-    this.notificationService.startCountPolling();
+    this.notificationService.startCountUpdates();
     this.subscriptions.push(
       this.notificationService.unreadCountsByUnit$.subscribe((counts) => {
         this.unreadCountsByUnit = counts;
@@ -123,7 +123,7 @@ export class NotificationsComponent implements OnInit, OnDestroy {
     for (const subscription of this.subscriptions) {
       subscription.unsubscribe();
     }
-    this.notificationService.stopCountPolling();
+    this.notificationService.stopCountUpdates();
   }
 
   public loadNotifications(): void {

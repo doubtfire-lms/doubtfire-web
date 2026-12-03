@@ -3,6 +3,7 @@ import {Injectable} from '@angular/core';
 import {Router} from '@angular/router';
 import {AsyncSubject, Observable, catchError, map, throwError} from 'rxjs';
 import {User, UserService} from 'src/app/api/models/doubtfire-model';
+import {CableService} from 'src/app/api/services/cable.service';
 import {AppInjector} from 'src/app/app-injector';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
@@ -163,6 +164,13 @@ export class AuthenticationService {
    * @param response the response from the authentication API
    */
   private setupUserFromResponse(response: AuthResponse, firstTime: boolean = true): void {
+    const previousUser = this.userService.currentUser;
+    const tokenChanged = previousUser.authenticationToken !== response.auth_token;
+    const userChanged = previousUser.id !== undefined && previousUser.id !== response.user['id'];
+    if (userChanged) {
+      AppInjector.get(GlobalStateService).clearUnitsAndProjects();
+    }
+
     // Extract relevant data from response and construct user object to store in cache.
     const user: User = this.userService.cache.getOrCreate(
       response.user['id'],
@@ -175,6 +183,11 @@ export class AuthenticationService {
     user.authenticationTokenExpiry = response['auth_token_expiry'];
     // Record the current user
     this.userService.currentUser = user;
+    AppInjector.get(CableService).setUser(user.id, tokenChanged);
+    if (userChanged) {
+      AppInjector.get(GlobalStateService).setView(ViewType.OTHER);
+      this.angularRouter.navigateByUrl('/home');
+    }
 
     if (firstTime) {
       // Load everything!
@@ -237,6 +250,8 @@ export class AuthenticationService {
       // Setup ability to auth again
       this.authComplete$.complete();
       this.authComplete$ = new AsyncSubject<boolean>();
+
+      AppInjector.get(CableService).clearUser();
 
       // Change the current user to the anonymous user
       this.userService.currentUser = this.userService.anonymousUser;

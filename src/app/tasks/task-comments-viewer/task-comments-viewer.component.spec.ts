@@ -10,9 +10,12 @@ import {
   UserService,
 } from 'src/app/api/models/doubtfire-model';
 import {FeedbackTemplateService} from 'src/app/api/services/feedback-template.service';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
+import {TaskPresenceService} from 'src/app/api/services/task-presence.service';
 import {CommentsModalService} from 'src/app/common/modals/comments-modal/comments-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
+import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
 import {TaskCommentsViewerComponent} from './task-comments-viewer.component';
 
 const taskCommentServiceStub = {
@@ -23,6 +26,9 @@ const taskStatusUpdated$: Subject<unknown> = new Subject();
 const taskServiceStub = {taskStatusUpdated$};
 const feedbackTemplateServiceStub = {
   query: vi.fn(() => of([])),
+};
+const taskEventsServiceStub = {
+  eventsFor: vi.fn(() => EMPTY),
 };
 const emptyProvider = {};
 
@@ -41,6 +47,9 @@ describe('TaskCommentsViewerComponent', () => {
         {provide: DoubtfireConstants, useValue: emptyProvider},
         {provide: CommentsModalService, useValue: emptyProvider},
         {provide: AlertService, useValue: emptyProvider},
+        {provide: TaskEventsService, useValue: taskEventsServiceStub},
+        {provide: SelectedTaskService, useValue: emptyProvider},
+        {provide: TaskPresenceService, useValue: {presenceFor: vi.fn(() => EMPTY)}},
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
