@@ -758,6 +758,9 @@ export class Task extends Entity {
       .pipe(
         map((response: object) => {
           this.loadingSubmissionDetails = false;
+          if (!response) {
+            return this;
+          }
           this.hasPdf = response['has_pdf'];
           this.processingPdf = response['processing_pdf'];
           this.submissionDate = MappingFunctions.mapDate(response, 'submission_date', this);

@@ -130,6 +130,8 @@
           class="hidden"
           type="file"
           [accept]="row.accept"
+          [attr.aria-label]="'Choose file for ' + row.name"
+          [id]="'submission-file-' + row.key"
           (change)="onFileSelected($event, row)"
         />
 
