@@ -1,5 +1,5 @@
 import {CachedEntityService} from 'ngx-entity-service';
-import {HttpClient} from '@angular/common/http';
+import {HttpClient, HttpParams} from '@angular/common/http';
 import {Injectable} from '@angular/core';
 import {Observable, map} from 'rxjs';
 import {UnitRole, UnitService, User} from 'src/app/api/models/doubtfire-model';
@@ -15,6 +15,31 @@ interface UnitMembershipResponse {
   active: boolean;
   role: string;
   project_id?: number;
+}
+
+export type UserSortField =
+  'first_name' | 'last_name' | 'username' | 'email' | 'system_role' | 'observe_all_units';
+
+export interface UserSearchQuery {
+  query?: string;
+  page?: number;
+  perPage?: number;
+  sort?: UserSortField;
+  direction?: 'asc' | 'desc';
+}
+
+export interface UserPage {
+  users: User[];
+  page: number;
+  perPage: number;
+  total: number;
+}
+
+interface UserPageResponse {
+  users: object[];
+  page: number;
+  per_page: number;
+  total: number;
 }
 
 export interface UserUnitMembership {
@@ -98,6 +123,29 @@ export class UserService extends CachedEntityService<User> {
 
   public getTutors(): Observable<User[]> {
     return this.query(undefined, {endpointFormat: this.tutorEndpointFormat});
+  }
+
+  /** Loads one page of users from the server, filtered and sorted there. */
+  public searchUsers(search: UserSearchQuery = {}): Observable<UserPage> {
+    let params = new HttpParams()
+      .set('page', search.page ?? 1)
+      .set('per_page', search.perPage ?? 25)
+      .set('sort', search.sort ?? 'first_name')
+      .set('direction', search.direction ?? 'asc');
+    if (search.query?.trim()) {
+      params = params.set('query', search.query.trim());
+    }
+
+    return this.unitMembershipHttpClient.get<UserPageResponse>(`${API_URL}/users`, {params}).pipe(
+      map((response) => ({
+        users: response.users.map((json) =>
+          this.cache.getOrCreate((json as {id: number}).id, this, json),
+        ),
+        page: response.page,
+        perPage: response.per_page,
+        total: response.total,
+      })),
+    );
   }
 
   public getUnitMemberships(userId: number): Observable<UserUnitMembership[]> {

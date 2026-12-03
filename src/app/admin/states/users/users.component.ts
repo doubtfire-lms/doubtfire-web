@@ -1,16 +1,8 @@
-import {
-  AfterViewInit,
-  ChangeDetectionStrategy,
-  Component,
-  OnDestroy,
-  OnInit,
-  ViewChild,
-} from '@angular/core';
-import {MatPaginator} from '@angular/material/paginator';
-import {MatSort, Sort} from '@angular/material/sort';
-import {MatTable, MatTableDataSource} from '@angular/material/table';
-import {Subscription} from 'rxjs';
-import {User} from 'src/app/api/models/doubtfire-model';
+import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/core';
+import {PageEvent} from '@angular/material/paginator';
+import {Sort} from '@angular/material/sort';
+import {Subject, Subscription, debounceTime, distinctUntilChanged, switchMap} from 'rxjs';
+import {User, UserSearchQuery, UserSortField} from 'src/app/api/models/doubtfire-model';
 import {UserService} from 'src/app/api/models/doubtfire-model';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {EditProfileDialogService} from 'src/app/common/modals/edit-profile-dialog/edit-profile-dialog.service';
@@ -24,11 +16,7 @@ import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class FUsersComponent implements OnInit, AfterViewInit, OnDestroy {
-  @ViewChild(MatTable, {static: false}) table: MatTable<User>;
-  @ViewChild(MatSort, {static: false}) sort: MatSort;
-  @ViewChild(MatPaginator, {static: false}) paginator: MatPaginator;
-
+export class FUsersComponent implements OnInit, OnDestroy {
   displayedColumns: string[] = [
     'avatar',
     'firstName',
@@ -38,10 +26,15 @@ export class FUsersComponent implements OnInit, AfterViewInit, OnDestroy {
     'systemRole',
     'observeAllUnits',
   ];
-  public dataSource: MatTableDataSource<User>;
-  public filter: string;
-  dataload: boolean;
+  public users: User[] = [];
+  public total = 0;
+  public loading = false;
+  public search: UserSearchQuery = {page: 1, perPage: 25, sort: 'first_name', direction: 'asc'};
+  public filter = '';
 
+  // Emits whenever the page should be fetched again; switchMap drops stale responses
+  private readonly reload$: Subject<void> = new Subject();
+  private readonly filter$: Subject<string> = new Subject();
   private subscriptions: Subscription[] = [];
   externalName: string;
   uploadEndpoint: string;
@@ -52,31 +45,39 @@ export class FUsersComponent implements OnInit, AfterViewInit, OnDestroy {
     private constants: DoubtfireConstants,
     private fileDownloaderService: FileDownloaderService,
     private alerts: AlertService,
-  ) {
-    this.dataload = false;
-    this.dataSource = new MatTableDataSource<User>([]);
-  }
+  ) {}
 
   ngOnInit(): void {
-    this.userService.query().subscribe();
-    this.constants.ExternalName.subscribe((externalName) => {
-      this.externalName = externalName;
-    });
-
-    this.uploadEndpoint = this.userService.csvURL;
-  }
-
-  ngAfterViewInit(): void {
-    this.dataSource.data = this.userService.cache.currentValuesClone();
-    this.dataSource.paginator = this.paginator;
-    this.dataSource.sort = this.sort;
-    this.dataSource.filterPredicate = (data, filter: string) => data.matches(filter);
-
     this.subscriptions.push(
-      this.userService.cache.values.subscribe((users) => {
-        this.dataSource.data = users;
+      this.reload$
+        .pipe(
+          switchMap(() => {
+            this.loading = true;
+            return this.userService.searchUsers(this.search);
+          }),
+        )
+        .subscribe({
+          next: (page) => {
+            this.users = page.users;
+            this.total = page.total;
+            this.loading = false;
+          },
+          error: () => {
+            this.loading = false;
+            this.alerts.error('Unable to load users');
+          },
+        }),
+      this.filter$.pipe(debounceTime(300), distinctUntilChanged()).subscribe((query) => {
+        this.search = {...this.search, query, page: 1};
+        this.reload$.next();
+      }),
+      this.constants.ExternalName.subscribe((externalName) => {
+        this.externalName = externalName;
       }),
     );
+
+    this.uploadEndpoint = this.userService.csvURL;
+    this.reload$.next();
   }
 
   ngOnDestroy(): void {
@@ -109,47 +110,31 @@ export class FUsersComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     this.alerts.error(error_string);
 
-    this.userService.query();
+    this.reload$.next();
   }
 
   public showUserModal(user?: User) {
     const userToShow = user ? user : this.userService.createInstanceFrom({});
-    this.editProfileDialogService.openDialog(userToShow, 'edit', !!user);
-  }
-
-  public compare(a: number | string, b: number | string, isAsc: boolean): number {
-    return (a < b ? -1 : 1) * (isAsc ? 1 : -1);
+    this.editProfileDialogService
+      .openDialog(userToShow, 'edit', !!user)
+      .afterClosed()
+      .subscribe(() => this.reload$.next());
   }
 
   public sortData(sort: Sort) {
-    const data = this.dataSource.data;
+    // Column sort ids are the API's sort names; clearing the sort goes back to first name
+    this.search = sort.direction
+      ? {...this.search, sort: sort.active as UserSortField, direction: sort.direction, page: 1}
+      : {...this.search, sort: 'first_name', direction: 'asc', page: 1};
+    this.reload$.next();
+  }
 
-    if (!sort.active || sort.direction === '') {
-      this.dataSource.data = data;
-      return;
-    }
-
-    this.dataSource.data = data.sort((a, b) => {
-      const isAsc = sort.direction === 'asc';
-
-      switch (sort.active) {
-        case 'id':
-          return this.compare(a.id, b.id, isAsc);
-        case 'firstName':
-          return this.compare(a.firstName, b.firstName, isAsc);
-        case 'lastName':
-          return this.compare(a.lastName, b.lastName, isAsc);
-        case 'systemRole':
-          return this.compare(a.systemRole, b.systemRole, isAsc);
-        case 'observeAllUnits':
-          return this.compare(Number(a.observeAllUnits), Number(b.observeAllUnits), isAsc);
-        default:
-          return 0;
-      }
-    });
+  public onPage(event: PageEvent) {
+    this.search = {...this.search, page: event.pageIndex + 1, perPage: event.pageSize};
+    this.reload$.next();
   }
 
   applyFilter(filterValue: string) {
-    this.dataSource.filter = filterValue.trim().toLowerCase();
+    this.filter$.next(filterValue.trim());
   }
 }
