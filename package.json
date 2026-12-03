@@ -98,7 +98,7 @@
     "angular-eslint": "^22.8.0",
     "autoprefixer": "^10.7.0",
     "concurrently": "^10.0.7",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-tailwindcss": "^4.0.4",
