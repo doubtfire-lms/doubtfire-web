@@ -70,8 +70,8 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   @Input() onComplete?: () => void;
   @Input() onClickFailureCancel?: () => void;
 
-  @Output() isReadyChange: EventEmitter<boolean> = new EventEmitter();
-  @Output() uploadReady: EventEmitter<() => void> = new EventEmitter();
+  @Output() readonly isReadyChange: EventEmitter<boolean> = new EventEmitter();
+  @Output() readonly uploadReady: EventEmitter<() => void> = new EventEmitter();
 
   public rows: SubmissionFileRow[] = [];
   public isUploading = false;
@@ -80,12 +80,12 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   private uploadRequestedAt: Date | null = null;
   private externalName = 'OnTrack';
   private externalNameSubscription?: Subscription;
-  private invalidTimers: Map<string, ReturnType<typeof setTimeout>> = new Map();
+  private readonly invalidTimers: Map<string, ReturnType<typeof setTimeout>> = new Map();
 
   constructor(
-    private httpClient: HttpClient,
-    private constants: DoubtfireConstants,
-    private dialog: MatDialog,
+    private readonly httpClient: HttpClient,
+    private readonly constants: DoubtfireConstants,
+    private readonly dialog: MatDialog,
   ) {}
 
   ngOnInit(): void {
@@ -302,7 +302,8 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   }
 
   private isImageFile(file: File): boolean {
-    return ACCEPTED_TYPES.image.extensions.some((ext) => ext === this.extensionOf(file.name));
+    const imageExtensions: readonly string[] = ACCEPTED_TYPES.image.extensions;
+    return imageExtensions.includes(this.extensionOf(file.name));
   }
 
   private extensionOf(fileName: string): string {
