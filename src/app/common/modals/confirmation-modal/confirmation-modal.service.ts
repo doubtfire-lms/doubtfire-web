@@ -16,10 +16,12 @@ export class ConfirmationModalService {
     confirmText?: string,
     cancelText?: string,
     hideCancel: boolean = false,
+    disableClose: boolean = false,
   ): MatDialogRef<ConfirmationModalComponent, ConfirmationModalData> {
     return this.dialog.open<ConfirmationModalComponent, ConfirmationModalData>(
       ConfirmationModalComponent,
       {
+        disableClose,
         data: {
           title,
           message,
