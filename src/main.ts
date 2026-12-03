@@ -13,8 +13,8 @@ if (environment.sentryDsn) {
     release: environment.sentryRelease || undefined,
     dist: environment.sentryDist || undefined,
     integrations: [Sentry.browserTracingIntegration(), Sentry.replayIntegration()],
-    tracesSampleRate: 1,
-    replaysSessionSampleRate: 0.1,
+    tracesSampleRate: 0.1,
+    replaysSessionSampleRate: 0.01,
     replaysOnErrorSampleRate: 1,
     // Static assets that never got a response (offline, cancelled navigation, blocked).
     ignoreErrors: [/Http failure response for \/?assets\/\S+: 0 /],
