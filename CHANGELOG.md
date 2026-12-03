@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-37](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-36...v11.1.0-37) (2026-12-03)
+
+
+### Features
+
+* task planner refactor ([#1808](https://github.com/b0ink/doubtfire-deploy/issues/1808)) ([8385ec5](https://github.com/b0ink/doubtfire-deploy/commit/8385ec5e5558eadcc116c08d7d814250e5f0c9d0)), closes [/github.com/doubtfire-lms/doubtfire-web/pull/1808#pullrequestreview-6124566104](https://github.com/b0ink//github.com/doubtfire-lms/doubtfire-web/pull/1808/issues/pullrequestreview-6124566104)
+
+
+### Bug Fixes
+
+* clarify overdue task planner prompt ([e54adf5](https://github.com/b0ink/doubtfire-deploy/commit/e54adf5b3cc6d5e765e809626567f4ebc92a2c16))
+* correct overdue task planner bar colours ([73946d2](https://github.com/b0ink/doubtfire-deploy/commit/73946d2d63776e15cf16d332141316fd01302c8b))
+* reduce task planner lag on hover ([1adfa27](https://github.com/b0ink/doubtfire-deploy/commit/1adfa277ab3f044a4c276317aa00c9fce2b85d26))
+* share in-flight unit requests between concurrent callers ([b881b69](https://github.com/b0ink/doubtfire-deploy/commit/b881b69cab9b46b529134ed97efc70b91e5ed6e4))
+
 ## [11.1.0-36](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-35...v11.1.0-36) (2026-12-03)
 
 
