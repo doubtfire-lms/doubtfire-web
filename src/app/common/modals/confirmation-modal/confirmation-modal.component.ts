@@ -10,7 +10,6 @@ export interface ConfirmationModalData {
   confirmText?: string;
   cancelText?: string;
   hideCancel?: boolean;
-  disableClose?: boolean;
 }
 
 @Component({
