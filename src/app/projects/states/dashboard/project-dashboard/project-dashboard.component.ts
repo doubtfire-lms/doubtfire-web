@@ -247,7 +247,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
 
         this.confirmationModalService.show(
           'Update your Task Planner',
-          'It looks like your plan is out of date. Make sure you update it regularly so you can see how you are progressing towards your goals.',
+          `${overdueTasks.length} of your tasks are past their target dates. The Task Planner shows your tasks on a timeline and lets you adjust your planned dates. Open it to see what needs attention and decide what to work on next.`,
           () => {
             this.router.navigate(['/projects', project.id, 'plan']);
           },
