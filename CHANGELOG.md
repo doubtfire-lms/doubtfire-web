@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-36](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-35...v11.1.0-36) (2026-12-03)
+
+
+### Bug Fixes
+
+* lower Sentry trace and session replay sample rates ([dbde5db](https://github.com/b0ink/doubtfire-deploy/commit/dbde5dbed63ae5b9009485c612101163d229eaa3))
+* pass task when fetching comments so scorm review can open ([3ee9d8f](https://github.com/b0ink/doubtfire-deploy/commit/3ee9d8f08e582227956d909c7a45ace9115e612a))
+
 ## [11.1.0-35](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-34...v11.1.0-35) (2026-12-02)
 
 
