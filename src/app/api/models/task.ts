@@ -2,7 +2,7 @@ import {Entity, EntityCache, RequestOptions} from 'ngx-entity-service';
 import {formatDate} from '@angular/common';
 import {HttpClient} from '@angular/common/http';
 import {LOCALE_ID} from '@angular/core';
-import {EMPTY, Observable, expand, firstValueFrom, last, map, switchMap, timer} from 'rxjs';
+import {Observable, firstValueFrom, map} from 'rxjs';
 import {AppInjector} from 'src/app/app-injector';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
@@ -75,6 +75,7 @@ export class Task extends Entity {
   //TODO: map task submission details
   hasPdf: boolean = false;
   processingPdf: boolean = false;
+  private submissionPdfRefreshToken: number | null = null;
   claimedByUnitRoleId: number | null;
 
   loadingSubmissionDetails: boolean = false;
@@ -775,16 +776,10 @@ export class Task extends Entity {
       );
   }
 
-  // The API server may briefly see stale NFS directory state after the PDF worker broadcasts completion.
-  public getSubmissionDetailsAfterProcessing(): Observable<Task> {
-    return this.getSubmissionDetails().pipe(
-      expand((task, attempt) =>
-        task.processingPdf && attempt < 12
-          ? timer(5000).pipe(switchMap(() => this.getSubmissionDetails()))
-          : EMPTY,
-      ),
-      last(),
-    );
+  public assumeSubmissionPdfReady(): void {
+    this.processingPdf = false;
+    this.hasPdf = true;
+    this.submissionPdfRefreshToken = Date.now();
   }
 
   private mapUnitTaskPrerequisites(prerequisites: TaskPrerequisite[]): TaskPrerequisite[] {
@@ -874,6 +869,13 @@ export class Task extends Entity {
     return `${AppInjector.get(DoubtfireConstants).API_URL}/projects/${
       this.project.id
     }/task_def_id/${this.definition.id}/submission${asAttachment ? '?as_attachment=true' : ''}`;
+  }
+
+  public submissionPreviewUrl(): string {
+    const url = this.submissionUrl();
+    return this.submissionPdfRefreshToken
+      ? `${url}?processed=${this.submissionPdfRefreshToken}`
+      : url;
   }
 
   public testSubmissionUrl(): string {

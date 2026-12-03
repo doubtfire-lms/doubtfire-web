@@ -154,8 +154,9 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
       if (event === 'comment_created' || event === 'reconnected') {
         this.fetchComments(task, false);
       }
-      // SelectedTaskService already refreshes the selected task's submission details
-      if (event !== 'comment_created' && this.selectedTaskService.selectedTask !== task) {
+      if (event === 'submission_processed') {
+        task.assumeSubmissionPdfReady();
+      } else if (event !== 'comment_created' && this.selectedTaskService.selectedTask !== task) {
         task.getSubmissionDetails().subscribe();
       }
     });
