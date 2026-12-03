@@ -53,6 +53,7 @@ export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
   private requestedDestination?: Params;
   private openedAssessmentId?: number;
   private taskEventsSub?: Subscription;
+  private submissionDetailsSub?: Subscription;
 
   private readonly tabViews: DashboardViews[] = [
     DashboardViews.details,
@@ -111,12 +112,14 @@ export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
   ngOnChanges(changes: SimpleChanges) {
     if (changes.task) {
       this.taskEventsSub?.unsubscribe();
+      this.submissionDetailsSub?.unsubscribe();
     }
     if (changes.task?.currentValue) {
       const task = changes.task.currentValue as Task;
       this.taskEventsSub = this.taskEventsService.eventsFor(task).subscribe((event) => {
         if (event === 'submission_processed') {
-          task.getSubmissionDetails().subscribe();
+          this.submissionDetailsSub?.unsubscribe();
+          this.submissionDetailsSub = task.getSubmissionDetailsAfterProcessing().subscribe();
         }
       });
       this.showSubmissionPdf = true;
@@ -133,6 +136,7 @@ export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.taskEventsSub?.unsubscribe();
+    this.submissionDetailsSub?.unsubscribe();
   }
 
   /**

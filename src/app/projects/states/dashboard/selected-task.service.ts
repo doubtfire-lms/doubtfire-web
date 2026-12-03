@@ -28,6 +28,7 @@ export class SelectedTaskService {
 
   private task$: BehaviorSubject<Task> = new BehaviorSubject(null);
   private taskEventsSub: Subscription;
+  private submissionDetailsSub: Subscription;
   public currentPdfUrl$: BehaviorSubject<string> = new BehaviorSubject(null);
 
   public currentView$: BehaviorSubject<DashboardViews> = new BehaviorSubject(
@@ -68,6 +69,7 @@ export class SelectedTaskService {
   }
 
   private selectTask(task: Task): void {
+    this.submissionDetailsSub?.unsubscribe();
     this.task$.next(task);
     this.watchTaskEvents(task);
     task?.getSubmissionDetails().subscribe();
@@ -79,11 +81,21 @@ export class SelectedTaskService {
       if (event === 'comment_created') {
         return;
       }
-      task.getSubmissionDetails().subscribe(() => {
+      if (event === 'submission_processed') {
+        this.submissionDetailsSub?.unsubscribe();
+      }
+      const details$ =
+        event === 'submission_processed'
+          ? task.getSubmissionDetailsAfterProcessing()
+          : task.getSubmissionDetails();
+      const detailsSub = details$.subscribe(() => {
         if (this.task$.value === task && this.currentView$.value === DashboardViews.submission) {
           this.showSubmission();
         }
       });
+      if (event === 'submission_processed') {
+        this.submissionDetailsSub = detailsSub;
+      }
     });
   }
 
