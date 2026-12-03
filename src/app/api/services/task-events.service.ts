@@ -6,7 +6,11 @@ import {CableService} from './cable.service';
 
 // 'reconnected' means events may have been missed while the connection was down
 export type TaskEvent =
-  'comment_created' | 'status_changed' | 'submission_processed' | 'reconnected';
+  | 'comment_created'
+  | 'status_changed'
+  | 'submission_processed'
+  | 'submission_failed'
+  | 'reconnected';
 
 export interface ProjectTaskEvent {
   event: TaskEvent;

@@ -118,6 +118,8 @@ export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
         if (event === 'submission_processed') {
           task.assumeSubmissionPdfReady();
           this.urls.taskSubmissionPdfUrl = task.submissionPreviewUrl();
+        } else if (event === 'submission_failed') {
+          task.getSubmissionDetails().subscribe();
         }
       });
       this.showSubmissionPdf = true;
