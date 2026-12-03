@@ -289,10 +289,10 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
       classes.push('[--bar-bg:#03c6fc]');
     } else if (this.isCompleteOrInPortfolio(item)) {
       classes.push('[--bar-bg:#16a34a]', 'text-white');
-    } else if (this.isAboveTargetGrade(item)) {
-      classes.push('[--bar-bg:#9ca3af]', 'text-white');
     } else if (this.isOverdue(item)) {
       classes.push('[--bar-bg:#b91c1c]', 'text-white');
+    } else if (this.isAboveTargetGrade(item)) {
+      classes.push('[--bar-bg:#9ca3af]', 'text-white');
     } else if (this.isPastFeedbackDeadline(item)) {
       classes.push('[--bar-bg:#cd3704]', 'text-white');
     } else if (this.isBlockedByPrerequisite(item)) {
@@ -318,14 +318,8 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     }
 
     const dueDate = this.normalizeDateUTC(item.end);
-    if (!dueDate) {
-      return false;
-    }
     const today = this.normalizeDateUTC(Date.now() / 1000);
-    const normalizedDueDate = this.normalizeDateUTC(dueDate / 1000);
-    const isOverdue = today > normalizedDueDate;
-
-    return isOverdue;
+    return today > dueDate;
   }
 
   isAboveTargetGrade(item: TaskGanttItem) {
