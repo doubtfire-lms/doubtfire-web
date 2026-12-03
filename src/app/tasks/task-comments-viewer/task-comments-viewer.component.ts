@@ -178,10 +178,13 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     }
 
     const request$ = !useCache
-      ? this.taskCommentService.fetchAll({
-          projectId: this.project.id,
-          taskDefinitionId: task.definition.id,
-        })
+      ? this.taskCommentService.fetchAll(
+          {
+            projectId: this.project.id,
+            taskDefinitionId: task.definition.id,
+          },
+          {constructorParams: task},
+        )
       : this.taskCommentService.query(
           {
             projectId: this.project.id,

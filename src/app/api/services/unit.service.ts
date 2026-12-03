@@ -401,8 +401,29 @@ export class UnitService extends CachedEntityService<Unit> {
       return of(cachedUnit);
     }
 
-    const request = this.fetch(unitId).pipe(
-      tap((unit) => this.unitsWithDetails.add(unit)),
+    return this.shareDetailRequest(
+      unitId,
+      this.fetch(unitId).pipe(tap((unit) => this.unitsWithDetails.add(unit))),
+    );
+  }
+
+  /**
+   * Shares an in-flight GET /units/:id with concurrent callers, as the query cache only registers on response.
+   */
+  public override get(
+    pathIds: number | string | object,
+    options?: RequestOptions<Unit>,
+  ): Observable<Unit> {
+    const unitId = typeof pathIds === 'number' ? pathIds : (pathIds as {id?: unknown})?.id;
+    if (options || typeof unitId !== 'number') {
+      return super.get(pathIds, options);
+    }
+
+    return this.detailRequests.get(unitId) ?? this.shareDetailRequest(unitId, super.get(pathIds));
+  }
+
+  private shareDetailRequest(unitId: number, source: Observable<Unit>): Observable<Unit> {
+    const request = source.pipe(
       finalize(() => this.detailRequests.delete(unitId)),
       shareReplay({bufferSize: 1, refCount: false}),
     );

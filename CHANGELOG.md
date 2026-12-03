@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-37](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-36...v11.1.0-37) (2026-12-03)
+
+
+### Features
+
+* task planner refactor ([#1808](https://github.com/b0ink/doubtfire-deploy/issues/1808)) ([8385ec5](https://github.com/b0ink/doubtfire-deploy/commit/8385ec5e5558eadcc116c08d7d814250e5f0c9d0)), closes [/github.com/doubtfire-lms/doubtfire-web/pull/1808#pullrequestreview-6124566104](https://github.com/b0ink//github.com/doubtfire-lms/doubtfire-web/pull/1808/issues/pullrequestreview-6124566104)
+
+
+### Bug Fixes
+
+* clarify overdue task planner prompt ([e54adf5](https://github.com/b0ink/doubtfire-deploy/commit/e54adf5b3cc6d5e765e809626567f4ebc92a2c16))
+* correct overdue task planner bar colours ([73946d2](https://github.com/b0ink/doubtfire-deploy/commit/73946d2d63776e15cf16d332141316fd01302c8b))
+* reduce task planner lag on hover ([1adfa27](https://github.com/b0ink/doubtfire-deploy/commit/1adfa277ab3f044a4c276317aa00c9fce2b85d26))
+* share in-flight unit requests between concurrent callers ([b881b69](https://github.com/b0ink/doubtfire-deploy/commit/b881b69cab9b46b529134ed97efc70b91e5ed6e4))
+
+## [11.1.0-36](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-35...v11.1.0-36) (2026-12-03)
+
+
+### Bug Fixes
+
+* lower Sentry trace and session replay sample rates ([dbde5db](https://github.com/b0ink/doubtfire-deploy/commit/dbde5dbed63ae5b9009485c612101163d229eaa3))
+* pass task when fetching comments so scorm review can open ([3ee9d8f](https://github.com/b0ink/doubtfire-deploy/commit/3ee9d8f08e582227956d909c7a45ace9115e612a))
+
+## [11.1.0-35](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-34...v11.1.0-35) (2026-12-02)
+
+
+### Bug Fixes
+
+* mark ignored stopQrScanner promise with void ([502589e](https://github.com/b0ink/doubtfire-deploy/commit/502589e825569b28e8ca2115752185b1dcb93705))
+* show assess in portfolio and needs-work segments in stats bars ([#1818](https://github.com/b0ink/doubtfire-deploy/issues/1818)) ([0f94ef3](https://github.com/b0ink/doubtfire-deploy/commit/0f94ef31571f77b613e00e391f0d148837cfd8f0))
+
 ## [11.1.0-34](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-33...v11.1.0-34) (2026-12-02)
 
 
