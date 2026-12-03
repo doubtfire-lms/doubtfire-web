@@ -1,6 +1,6 @@
 {
   "name": "doubtfire",
-  "version": "11.1.0-34",
+  "version": "11.1.0-37",
   "homepage": "http://github.com/doubtfire-lms/",
   "description": "Learning and feedback tool.",
   "license": "AGPL-3.0",
@@ -86,7 +86,7 @@
     "@angular/cli": "^22.2.6",
     "@angular/compiler-cli": "^22.2.4",
     "@angular/language-service": "^22.2.4",
-    "@commitlint/cli": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@trivago/prettier-plugin-sort-imports": "^6.0.3",
     "@types/canvas-confetti": "^1.6.0",
