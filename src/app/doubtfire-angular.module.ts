@@ -104,6 +104,7 @@ import {CampusListComponent} from './admin/institution-settings/campuses/campus-
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
 import {OverseerImageListComponent} from './admin/institution-settings/overseer-images/overseer-image-list.component';
 import {StatisticsComponent} from './admin/institution-settings/statistics/statistics.component';
+import {TimetableComponent} from './admin/institution-settings/timetable/timetable.component';
 import {CreateNewUnitModalContentComponent} from './admin/modals/create-new-unit-modal/create-new-unit-modal-content.component';
 import {CreateNewUnitModal} from './admin/modals/create-new-unit-modal/create-new-unit-modal.component';
 import {
@@ -541,6 +542,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     DiscussedInClassReasonModalComponent,
     InstitutionSettingsComponent,
     StatisticsComponent,
+    TimetableComponent,
     ProjectPlanComponent,
     SuccessCloseComponent,
     HomeComponent,
