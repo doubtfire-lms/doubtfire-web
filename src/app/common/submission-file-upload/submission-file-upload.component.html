@@ -96,8 +96,18 @@
           </span>
 
           <span class="flex min-w-0 flex-col">
-            <span class="truncate font-medium text-gray-900" [matTooltip]="row.name">
-              {{ row.name }}
+            <span class="flex min-w-0 flex-wrap items-center gap-x-2">
+              <span class="truncate font-medium text-gray-900" [matTooltip]="row.name">
+                {{ row.name }}
+              </span>
+              @if (!row.invalid && isSameAsLastSubmission(row)) {
+                <span class="inline-flex shrink-0 items-center gap-1 text-sm text-amber-800">
+                  <mat-icon aria-hidden="true" class="size-4! text-[16px]! leading-none!">
+                    info
+                  </mat-icon>
+                  Same as your last submission
+                </span>
+              }
             </span>
             @if (row.invalid) {
               <span class="text-sm text-red-600">
@@ -106,14 +116,6 @@
             } @else if (row.file && row.fromLastSubmission) {
               <span class="truncate text-sm text-gray-500">
                 From your last submission · {{ formatSize(row.file.size) }}
-              </span>
-            } @else if (row.file && isSameAsLastSubmission(row)) {
-              <span class="truncate text-sm text-gray-500">
-                {{ row.file.name }} · {{ formatSize(row.file.size) }}
-              </span>
-              <span class="flex items-center gap-1 text-sm text-amber-800">
-                <mat-icon aria-hidden="true" class="size-4! text-base!">info</mat-icon>
-                This file is the same as in your last submission
               </span>
             } @else if (row.file) {
               <span class="truncate text-sm text-gray-500">
