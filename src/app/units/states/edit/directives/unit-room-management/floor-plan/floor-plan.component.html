@@ -5,8 +5,11 @@
     <div>
       <h1 class="text-xl font-semibold">Floor crop manager</h1>
       <p class="text-sm text-slate-500">
-        {{ floor.building }} · Level {{ floor.level }} · {{ floor.layers.length }} layers ·
-        {{ floor.rooms.length }} rooms
+        @if (floor.campus) { {{ floor.campus }} · }
+        @if (floor.building) { {{ floor.building }} · }
+        @if (floor.level) { Level {{ floor.level }} · }
+        {{ floor.layers.length }} {{ floor.layers.length === 1 ? 'layer' : 'layers' }} ·
+        {{ floor.rooms.length }} {{ floor.rooms.length === 1 ? 'room' : 'rooms' }}
       </p>
     </div>
     <div class="flex flex-wrap gap-2">
@@ -46,8 +49,22 @@
       class="w-full shrink-0 space-y-5 overflow-y-auto border-r border-slate-200 bg-white p-4 lg:max-h-[calc(100vh-125px)] lg:w-80"
     >
       <section class="space-y-2">
-        <h2 class="text-sm font-semibold tracking-wide text-slate-500 uppercase">Floor</h2>
+        <h2 class="text-sm font-semibold tracking-wide text-slate-500 uppercase">Floor Details</h2>
         <div class="grid grid-cols-2 gap-2">
+          <label class="col-span-2 text-xs">
+            Campus
+            <select
+              class="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
+              [disabled]="!campuses().length"
+              [ngModel]="floor.campusId"
+              (ngModelChange)="selectCampus($event)"
+            >
+              <option [ngValue]="undefined" disabled>{{ campusPrompt() }}</option>
+              @for (campus of campuses(); track campus.id) {
+                <option [ngValue]="campus.id">{{ campus.name }}</option>
+              }
+            </select>
+          </label>
           <label class="text-xs">
             Building
             <input
@@ -66,17 +83,23 @@
           </label>
         </div>
         <p class="text-xs text-slate-500">
-          Starter layers are served from this app. Uploaded files and edits are stored in this
-          browser.
+          Uploaded floor layers and edits are saved in this browser.
         </p>
       </section>
 
       <section class="space-y-2 border-t border-slate-200 pt-4">
         <h2 class="text-sm font-semibold tracking-wide text-slate-500 uppercase">Layers</h2>
+        <button
+          class="cursor-pointer rounded bg-blue-700 px-3 py-2 text-sm font-medium text-white hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          type="button"
+          (click)="floorLayerInput.click()"
+        >
+          Upload floor layers
+        </button>
         <input
+          #floorLayerInput
           accept="image/*,.svg"
-          aria-label="Upload SVG or image layers"
-          class="block w-full text-xs"
+          hidden
           multiple
           type="file"
           (change)="uploadLayers($event)"
@@ -91,8 +114,8 @@
               <input
                 aria-label="Show {{ layer.name }}"
                 type="checkbox"
-                [(ngModel)]="layer.visible"
-                (ngModelChange)="scheduleSave()"
+                [ngModel]="layer.visible"
+                (ngModelChange)="setLayerVisibility(layer, $event)"
               />
               <button
                 class="min-w-0 flex-1 truncate text-left"
@@ -296,10 +319,55 @@
               >
                 View room
               </button>
+              <button class="rounded border border-slate-300 px-2 py-1" type="button" (click)="startTables(room)">
+                Assign tables
+              </button>
               <button class="ml-auto text-red-700" type="button" (click)="deleteRoom(room)">
                 Delete
               </button>
             </div>
+            @if (mode === 'tables' && selectedRoomId === room.id) {
+              <div class="space-y-2 pt-2 text-xs">
+                <label class="block">SVG layer
+                  <select class="w-full rounded border p-1" [ngModel]="edgeLayerId" (ngModelChange)="loadEdges($event)">
+                    <option value="">Choose a layer</option>
+                    @for (layer of floor.layers; track layer.id) {
+                      @if (layer.visible && isSvgLayer(layer)) {
+                        <option [value]="layer.id">{{ layer.name }}</option>
+                      }
+                    }
+                  </select>
+                </label>
+                @if (edgeStatus()) { <p role="status">{{ edgeStatus() }}</p> }
+                <p>Click edges to select or deselect them. {{ selectedEdges.size }} selected.</p>
+                <label class="block">Table number
+                  <input class="w-full rounded border p-1" type="number" min="1" step="1" [(ngModel)]="tableNumber" />
+                </label>
+                <button type="button" class="rounded bg-blue-700 px-2 py-1 text-white disabled:opacity-50" [disabled]="!selectedEdges.size" (click)="assignTable()">Assign edges</button>
+                <button type="button" class="px-2 py-1" [disabled]="!selectedEdges.size" (click)="selectedEdges.clear()">Clear selection</button>
+                @for (table of room.tables; track table) {
+                  <div class="flex items-center gap-2">
+                    @if (editingTable === table) {
+                      <input
+                        #labelInput
+                        class="min-w-0 flex-1 rounded border p-1"
+                        type="text"
+                        aria-label="Table label"
+                        [value]="tableLabel(table)"
+                        (keydown.enter)="renameTable(room, table, labelInput.value)"
+                        (keydown.escape)="editingTable = undefined"
+                      />
+                      <button type="button" (click)="renameTable(room, table, labelInput.value)">Save</button>
+                      <button type="button" (click)="editingTable = undefined">Cancel</button>
+                    } @else {
+                      <span class="min-w-0 flex-1 break-words">Table {{ tableLabel(table) }}</span>
+                      <button type="button" [attr.aria-label]="'Rename table ' + tableLabel(table)" (click)="editingTable = table">Rename</button>
+                      <button type="button" class="text-red-700" [attr.aria-label]="'Remove table ' + tableLabel(table)" (click)="removeTable(room, table)">Remove</button>
+                    }
+                  </div>
+                }
+              </div>
+            }
           </div>
         }
         @if (mode === 'edit' && selectedRoom) {
@@ -336,11 +404,11 @@
           [style.width.px]="floorWidth"
         >
           <defs>
-            <clipPath clipPathUnits="userSpaceOnUse" id="floor-plan2-room-clip">
+            <clipPath clipPathUnits="userSpaceOnUse" id="floor-plan-room-clip">
               <polygon [attr.points]="pointsString(viewingRoom?.points ?? [])" />
             </clipPath>
           </defs>
-          <g [attr.clip-path]="viewingRoom ? 'url(#floor-plan2-room-clip)' : null">
+          <g [attr.clip-path]="viewingRoom ? 'url(#floor-plan-room-clip)' : null">
             @for (layer of floor.layers; track layer.id) {
               @if (layer.visible) {
                 <g [attr.opacity]="layer.opacity" [attr.transform]="layerTransform(layer)">
@@ -353,6 +421,39 @@
                     [attr.y]="-layer.height / 2"
                   />
                 </g>
+              }
+            }
+            @if (viewingRoom; as room) {
+              @for (layer of floor.layers; track layer.id) {
+                @if (layer.visible) {
+                  <g [attr.transform]="layerTransform(layer)">
+                    @if (mode === 'tables' && layer.id === edgeLayerId && edgeDrawing(); as drawing) {
+                      <g #edgeLayerGroup>
+                        <svg [attr.x]="-layer.width / 2" [attr.y]="-layer.height / 2" [attr.width]="layer.width" [attr.height]="layer.height" [attr.viewBox]="drawing.viewBox" fill="none">
+                          @for (shape of drawing.shapes; track $index; let index = $index) {
+                            <path class="cursor-crosshair" pointer-events="stroke" vector-effect="non-scaling-stroke"
+                              [attr.stroke]="assignedEdges.has(index) ? '#0f766e' : 'transparent'"
+                              [attr.stroke-width]="(assignedEdges.has(index) ? 2 : 8) / zoom"
+                              [attr.d]="shape.path" [attr.transform]="shape.transform"
+                              (pointerdown)="toggleEdge(index, $event)" />
+                          }
+                          <g #selectionOutline pointer-events="none" stroke="#2563eb">
+                            @for (index of selectedEdges; track index) {
+                              <path vector-effect="non-scaling-stroke" [attr.stroke-width]="3 / zoom" [attr.d]="drawing.shapes[index].path" [attr.transform]="drawing.shapes[index].transform" />
+                            }
+                          </g>
+                        </svg>
+                      </g>
+                    }
+                    @for (table of room.tables; track table) {
+                      @if (table.layerId === layer.id) {
+                        <text pointer-events="none" text-anchor="middle" dominant-baseline="central" fill="#134e4a" stroke="white" paint-order="stroke" font-weight="bold"
+                          [attr.transform]="'translate(' + table.anchor.x + ' ' + table.anchor.y + ') rotate(' + -layer.rotation + ')'"
+                          [attr.font-size]="14 / (zoom * layer.scale)" [attr.stroke-width]="2 / (zoom * layer.scale)">{{ tableLabel(table) }}</text>
+                      }
+                    }
+                  </g>
+                }
               }
             }
           </g>

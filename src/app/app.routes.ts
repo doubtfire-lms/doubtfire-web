@@ -10,8 +10,7 @@ import {SuccessCloseComponent} from './common/success-close/success-close.compon
 import {TimeoutComponent} from './errors/states/timeout/timeout.component';
 import {UnauthorisedComponent} from './errors/states/unauthorised/unauthorised.component';
 import {AcceptEulaComponent} from './eula/accept-eula/accept-eula.component';
-import {FloorPlan2Component} from './floor-plan2/floor-plan2.component';
-import {FloorPlanComponent} from './floor-plan/floor-plan.component';
+import {FloorPlanComponent} from './units/states/edit/directives/unit-room-management/floor-plan/floor-plan.component';
 import {HomeComponent} from './home/states/home/home.component';
 import {LtiDashboardComponent} from './home/states/lti-dashboard/lti-dashboard.component';
 import {LtiUnitLinkComponent} from './home/states/lti-unit-link/lti-unit-link.component';
@@ -74,7 +73,6 @@ export const routes: Routes = [
   {path: '', pathMatch: 'full', redirectTo: 'home'},
   {path: 'home', component: HomeComponent},
   {path: 'floor-plan', component: FloorPlanComponent},
-  {path: 'floor-plan2', component: FloorPlan2Component},
   {path: 'sign_in', component: SignInComponent},
   {path: 'welcome', component: WelcomeComponent},
   {path: 'unauthorised', component: UnauthorisedComponent},

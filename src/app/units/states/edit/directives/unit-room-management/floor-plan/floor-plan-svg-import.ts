@@ -1,28 +1,11 @@
-import {FloorPlanData} from '@robinweitzel/floor-planner';
-
-export type SvgShapeKind = 'unclassified' | 'wall' | 'door' | 'table' | 'ignore';
-
-export interface SvgShape {
-  id: string;
+interface SvgShape {
   path: string;
   transform: string;
-  kind: SvgShapeKind;
-  objectId?: string;
-  translateX?: number;
-  translateY?: number;
 }
 
 export interface SvgLayer {
-  id: string;
-  name: string;
   viewBox: string;
-  hitWidth: number;
   shapes: SvgShape[];
-}
-
-export interface FloorPlanExport extends FloorPlanData {
-  svgLayers: SvgLayer[];
-  imageScale?: number;
 }
 
 const NUMBER_PATTERN = /[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g;
@@ -97,7 +80,7 @@ function transformsFor(element: Element, root: Element): string {
   return transforms.join(' ');
 }
 
-export function importSvgShapes(text: string, name: string): SvgLayer {
+export function importSvgShapes(text: string): SvgLayer {
   const document = new DOMParser().parseFromString(text, 'image/svg+xml');
   const root = document.documentElement;
   if (root.localName.toLowerCase() !== 'svg' || document.querySelector('parsererror')) {
@@ -121,60 +104,14 @@ export function importSvgShapes(text: string, name: string): SvgLayer {
     const path = pathForElement(element);
     if (path) {
       shapes.push({
-        id: crypto.randomUUID(),
         path,
         transform: transformsFor(element, root),
-        kind: 'unclassified',
       });
     }
   }
 
   return {
-    id: crypto.randomUUID(),
-    name,
     viewBox: viewBox.join(' '),
-    hitWidth: Math.max(viewBox[2], viewBox[3]) * 0.004,
     shapes,
   };
-}
-
-export function isFloorPlanData(value: unknown): value is FloorPlanData {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-  const plan = value as Partial<FloorPlanData>;
-  return (
-    plan.version === 1 &&
-    Array.isArray(plan.walls) &&
-    Array.isArray(plan.openings) &&
-    Array.isArray(plan.furniture)
-  );
-}
-
-export function readSvgLayers(value: unknown): SvgLayer[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.filter(
-    (layer): layer is SvgLayer =>
-      !!layer &&
-      typeof layer.id === 'string' &&
-      typeof layer.name === 'string' &&
-      typeof layer.viewBox === 'string' &&
-      typeof layer.hitWidth === 'number' &&
-      Array.isArray(layer.shapes) &&
-      layer.shapes.every(
-        (shape: SvgShape) =>
-          !!shape &&
-          typeof shape.id === 'string' &&
-          typeof shape.path === 'string' &&
-          typeof shape.transform === 'string' &&
-          (shape.objectId === undefined || typeof shape.objectId === 'string') &&
-          (shape.translateX === undefined ||
-            (typeof shape.translateX === 'number' && Number.isFinite(shape.translateX))) &&
-          (shape.translateY === undefined ||
-            (typeof shape.translateY === 'number' && Number.isFinite(shape.translateY))) &&
-          ['unclassified', 'wall', 'door', 'table', 'ignore'].includes(shape.kind),
-      ),
-  );
 }
