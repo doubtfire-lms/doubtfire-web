@@ -285,6 +285,11 @@ describe('SubmissionFileUploadComponent', () => {
   });
 
   describe('keeping the previous version (Fix & Resubmit)', () => {
+    // JSZip schedules its work on timers, so building and reading zips needs real ones.
+    beforeEach(() => {
+      vi.useRealTimers();
+    });
+
     it('fills each row with the matching file from the last submission', async () => {
       component.ngOnDestroy();
       component = build({previousFiles: await lastSubmissionZip()});
