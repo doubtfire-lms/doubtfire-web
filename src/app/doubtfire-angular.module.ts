@@ -24,8 +24,6 @@ import {adapterFactory} from 'angular-calendar/date-adapters/date-fns';
 import {enAU} from 'date-fns/locale';
 import {PdfViewerComponent} from 'ng2-pdf-viewer';
 import {FlexLayoutModule} from 'ng-flex-layout';
-// TODO: replace back to original ngx-monaco-editor-v2 once it supports angular 22
-import {MonacoEditorModule} from 'ngx-monaco-editor-v2-alternative';
 import {NgxSkeletonLoaderModule} from 'ngx-skeleton-loader';
 import {environment} from 'src/environments/environment';
 // import {GradeTaskModalComponent} from './tasks/modals/grade-task-modal/grade-task-modal.component';
@@ -224,6 +222,10 @@ import {SpecConModalService} from './common/modals/spec-con-modal/spec-con-modal
 import {SubmissionAccessModalComponent} from './common/modals/submission-access-modal/submission-access-modal.component';
 import {TaskAssessmentModalComponent} from './common/modals/task-assessment-modal/task-assessment-modal.component';
 import {TutorNotesModalComponent} from './common/modals/tutor-notes-modal/tutor-notes-modal.component';
+import {
+  MonacoDiffEditorComponent,
+  MonacoEditorComponent,
+} from './common/monaco-editor/monaco-editor.component';
 import {NotebookViewerComponent} from './common/notebook-viewer/notebook-viewer.component';
 import {ObjectSelectComponent} from './common/obect-select/object-select.component';
 import {PdfViewerPanelComponent} from './common/pdf-viewer-panel/pdf-viewer-panel.component';
@@ -928,7 +930,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     CalendarModule.forRoot({provide: CalendarDateAdapter, useFactory: adapterFactory}),
     CodeEditorModule.forRoot({baseUrl: '/assets/monaco/min'}),
     NgxGanttModule,
-    MonacoEditorModule.forRoot(),
+    MonacoEditorComponent,
+    MonacoDiffEditorComponent,
     MatChipListbox,
     NgxSkeletonLoaderModule,
   ],

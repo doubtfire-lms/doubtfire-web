@@ -92,12 +92,12 @@
               [ngTemplateOutlet]="filePathLabel"
               [ngTemplateOutletContext]="{$implicit: file.path}"
             ></ng-container>
-            <ngx-monaco-editor
+            <f-monaco-editor
               class="archive-monaco block size-full flex-1"
               [ngModel]="file.textContent"
               [options]="editorOptionsForSelectedFile"
               (ngModelChange)="onEditorChange($event)"
-            ></ngx-monaco-editor>
+            ></f-monaco-editor>
           </div>
         } @else if (isArchiveImageFile(file)) {
           <div class="flex min-h-0 w-full flex-1 flex-col">
