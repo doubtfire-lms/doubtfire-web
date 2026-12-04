@@ -11,7 +11,7 @@
         matInput
         placeholder="Search users"
         [(ngModel)]="filter"
-        (keyup)="applyFilter($event.target.value)"
+        (ngModelChange)="applyFilter($event)"
       />
     </mat-form-field>
   </div>
@@ -21,7 +21,9 @@
     class="f-table selectable"
     mat-table
     matSort
-    [dataSource]="dataSource"
+    matSortActive="created_at"
+    matSortDirection="asc"
+    [dataSource]="usersPage.items"
     (matSortChange)="sortData($event)"
   >
     <ng-container matColumnDef="avatar">
@@ -32,34 +34,34 @@
     </ng-container>
 
     <ng-container matColumnDef="firstName">
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>First Name</th>
+      <th *matHeaderCellDef mat-header-cell mat-sort-header="first_name">First Name</th>
       <td *matCellDef="let user" mat-cell (click)="showUserModal(user)">{{ user.firstName }}</td>
     </ng-container>
 
     <ng-container matColumnDef="lastName">
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>Last Name</th>
+      <th *matHeaderCellDef mat-header-cell mat-sort-header="last_name">Last Name</th>
       <td *matCellDef="let user" mat-cell (click)="showUserModal(user)">{{ user.lastName }}</td>
     </ng-container>
 
     <ng-container matColumnDef="username">
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>Username</th>
+      <th *matHeaderCellDef mat-header-cell mat-sort-header="username">Username</th>
       <td *matCellDef="let user" mat-cell (click)="showUserModal(user)">{{ user.username }}</td>
     </ng-container>
 
     <ng-container matColumnDef="email">
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>Email</th>
+      <th *matHeaderCellDef mat-header-cell mat-sort-header="email">Email</th>
       <td *matCellDef="let user" mat-cell (click)="showUserModal(user)">
         <a href="mailto: {{ user.email }}">{{ user.email }}</a>
       </td>
     </ng-container>
 
     <ng-container matColumnDef="systemRole">
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>System Role</th>
+      <th *matHeaderCellDef mat-header-cell mat-sort-header="system_role">System Role</th>
       <td *matCellDef="let user" mat-cell (click)="showUserModal(user)">{{ user.systemRole }}</td>
     </ng-container>
 
     <ng-container matColumnDef="observeAllUnits">
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>Observe Units</th>
+      <th *matHeaderCellDef mat-header-cell mat-sort-header="observe_all_units">Observe Units</th>
       <td *matCellDef="let user" mat-cell>
         <button
           class="w-full text-left"
@@ -72,13 +74,32 @@
       </td>
     </ng-container>
 
+    <ng-container matColumnDef="createdAt">
+      <th *matHeaderCellDef mat-header-cell mat-sort-header="created_at">Created</th>
+      <td *matCellDef="let user" mat-cell (click)="showUserModal(user)">
+        {{ user.createdAt | date: 'mediumDate' }}
+      </td>
+    </ng-container>
+
     <tr *matHeaderRowDef="displayedColumns" mat-header-row></tr>
     <tr *matRowDef="let row; columns: displayedColumns" mat-row></tr>
+    <tr *matNoDataRow class="mat-row">
+      <td class="mat-cell p-4" [attr.colspan]="displayedColumns.length">
+        {{ usersPage.loading ? 'Loading users...' : 'No users match this search' }}
+      </td>
+    </tr>
   </table>
 
   <!-- Footer -->
   <span class="flex items-center">
-    <mat-paginator class="mat-elevation-z0" [pageSizeOptions]="[10, 15, 20, 25]"></mat-paginator>
+    <mat-paginator
+      class="mat-elevation-z0"
+      [length]="usersPage.total"
+      [pageIndex]="(usersPage.query.page ?? 1) - 1"
+      [pageSize]="usersPage.query.perPage ?? 25"
+      [pageSizeOptions]="[10, 25, 50, 100]"
+      (page)="usersPage.onPage($event)"
+    ></mat-paginator>
     <span class="grow"></span>
     <button color="primary" mat-raised-button (click)="showUserModal()">Add New User</button>
   </span>
