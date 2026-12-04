@@ -39,7 +39,7 @@
                 "output": "/assets/monaco/min/"
               },
               {
-                "glob": "pdf.worker.min.js",
+                "glob": "pdf.worker.min.mjs",
                 "input": "./node_modules/pdfjs-dist/legacy/build",
                 "output": "/assets/pdfjs/"
               },
