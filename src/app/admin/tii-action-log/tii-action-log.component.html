@@ -6,9 +6,9 @@
       <mat-form-field appearance="outline">
         <input
           matInput
-          placeholder="Filter action type or error"
+          placeholder="Search action type, user, or error"
           [(ngModel)]="filter"
-          (keyup)="applyFilter($event.target.value)"
+          (ngModelChange)="applyFilter($event)"
         />
       </mat-form-field>
     </div>
