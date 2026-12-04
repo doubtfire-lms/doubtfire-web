@@ -16,7 +16,7 @@ import {Subscription} from 'rxjs';
 import {
   getOrderedUploadFileIndex,
   isArchivePathHidden,
-} from 'src/app/common/archive-viewer/archive-viewer.helpers';
+} from 'src/app/common/archive-viewer/archive-path.helpers';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {ACCEPTED_TYPES, FileUploadSpec} from 'src/app/common/file-uploader/file-uploader.component';
 import {
