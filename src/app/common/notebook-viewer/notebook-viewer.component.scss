@@ -28,11 +28,3 @@
     margin-left: -12px;
   }
 }
-
-:host ::ng-deep .notebook-monaco,
-:host ::ng-deep .notebook-monaco .monaco-editor,
-:host ::ng-deep .notebook-monaco .overflow-guard,
-:host ::ng-deep .notebook-monaco .monaco-scrollable-element {
-  width: 100% !important;
-  height: 100% !important;
-}

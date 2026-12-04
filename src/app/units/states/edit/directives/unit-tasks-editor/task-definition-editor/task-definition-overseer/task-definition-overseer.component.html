@@ -306,13 +306,13 @@
                 </div>
 
                 <div class="w-full">
-                  <ngx-monaco-editor
+                  <f-monaco-editor
                     #editor
                     class="w-full"
                     [options]="editorOptions"
                     [(ngModel)]="selectedOverseerStep.decodedRunCommand"
                     (ngModelChange)="onRunCommandChange(selectedOverseerStep, $event)"
-                  ></ngx-monaco-editor>
+                  ></f-monaco-editor>
                   <mat-hint class="w-full pl-1 text-xs">
                     @if (selectedOverseerStep.stepType === 'status_check') {
                       This step passes only if the script exits with status 0. Any non-zero exit

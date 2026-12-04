@@ -47,6 +47,43 @@ const point = (value: number, percentage: number, totalStudents: number) => ({
 });
 
 describe('StackedAreaSubmissionChartComponent', () => {
+  it('includes every possible task count in the legend, even when no student has reached it', () => {
+    const component = chart();
+    component.unit = {
+      gradeValues: [0, 2],
+      weekNumber: () => 1,
+      taskDefinitions: [
+        {targetGrade: 0},
+        {targetGrade: 0},
+        {targetGrade: 2},
+        {targetGrade: 2},
+        {targetGrade: 2},
+      ],
+    } as unknown as Unit;
+    component.ngOnChanges({unit: new SimpleChange(undefined, component.unit, true)});
+
+    expect(component.data.map((series) => series.name)).toEqual([
+      '5 tasks',
+      '4 tasks',
+      '3 tasks',
+      '2 tasks',
+      '1 task',
+      '0 tasks',
+    ]);
+    expect(component.data[0].series).toEqual([point(0, 0, 4)]);
+
+    component.taskGradeFilter = [2];
+    component.ngOnChanges({taskGradeFilter: new SimpleChange([], [2], false)});
+
+    expect(component.data.map((series) => series.name)).toEqual([
+      '3 tasks',
+      '2 tasks',
+      '1 task',
+      '0 tasks',
+    ]);
+    expect(component.data[0].series).toEqual([point(0, 0, 4)]);
+  });
+
   it('counts every task grade and student when both grade filters are empty', () => {
     const component = chart();
     component.ngOnChanges({snapshots: new SimpleChange(undefined, [snapshot], true)});
