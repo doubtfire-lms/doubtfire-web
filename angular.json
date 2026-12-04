@@ -59,7 +59,8 @@
               "src/theme.scss",
               "src/styles.scss",
               "node_modules/@ctrl/ngx-emoji-mart/picker.css",
-              "node_modules/@worktile/gantt/styles/index.scss"
+              "node_modules/@worktile/gantt/styles/index.scss",
+              "node_modules/monaco-editor/min/vs/editor/editor.main.css"
             ],
             "scripts": [
               "node_modules/moment/moment.js",
