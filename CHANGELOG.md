@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-39](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-38...v11.1.0-39) (2026-12-04)
+
+
+### Bug Fixes
+
+* stop duplicate and no-response HTTP errors reaching Sentry ([68d9f2f](https://github.com/b0ink/doubtfire-deploy/commit/68d9f2fbe9782fcbb6b620167ef1ab17a1b5980d))
+
 ## [11.1.0-38](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-37...v11.1.0-38) (2026-12-04)
 
 
