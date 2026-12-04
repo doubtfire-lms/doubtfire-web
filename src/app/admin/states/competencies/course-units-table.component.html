@@ -1,0 +1,265 @@
+@if (error) {
+  <p class="m-0 rounded bg-red-50 p-3 text-sm text-red-800" role="alert">{{ error }}</p>
+}
+
+<div class="grid items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+  <mat-form-field appearance="outline">
+    <mat-label>Unit definition</mat-label>
+    <input
+      matInput
+      placeholder="Search by code or name"
+      [disabled]="busy"
+      [matAutocomplete]="unitAuto"
+      [(ngModel)]="unitQuery"
+      (ngModelChange)="filterUnits()"
+    />
+    <mat-autocomplete #unitAuto="matAutocomplete" [displayWith]="displayUnit">
+      @for (option of unitOptions; track option.id) {
+        <mat-option [value]="option">
+          <span class="font-mono text-xs">{{ option.code }}</span> · {{ option.name }}
+          <span class="text-xs text-gray-500">· {{ option.version }}</span>
+        </mat-option>
+      }
+    </mat-autocomplete>
+  </mat-form-field>
+  <mat-form-field appearance="outline">
+    <mat-label>Add to</mat-label>
+    <mat-select [disabled]="busy" [(ngModel)]="newUnitGroupId">
+      <mat-option [value]="null">Core</mat-option>
+      @for (group of course.unit_groups; track group.id) {
+        <mat-option [value]="group.id">{{ groupLabel(group.id) }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <button
+    class="md:mt-2"
+    mat-flat-button
+    type="button"
+    [disabled]="busy || !selectedUnit"
+    (click)="addUnit()"
+  >
+    Add unit
+  </button>
+</div>
+
+<div class="overflow-x-auto rounded-lg border border-gray-200">
+  <table class="w-full" mat-table [dataSource]="rows">
+    <ng-container matColumnDef="unit" sticky>
+      <th *matHeaderCellDef class="min-w-56" mat-header-cell>Unit definition</th>
+      <td *matCellDef="let row" class="min-w-56 py-1.5" mat-cell>
+        <div class="font-mono text-sm font-medium">
+          <a
+            class="text-indigo-700 hover:underline"
+            [matTooltip]="'Open ' + row.definition.code + ' unit definition'"
+            [routerLink]="['/admin/curriculum/unit-definitions', row.definition.id]"
+            >{{ row.definition.code }}</a
+          >
+          <span class="font-sans text-xs font-normal text-gray-500">{{
+            row.definition.version
+          }}</span>
+        </div>
+        <div class="max-w-64 truncate text-xs text-gray-600" [matTooltip]="row.definition.name">
+          {{ row.definition.name }}
+        </div>
+        @if (row.sharedWith.length) {
+          <div class="max-w-64 truncate text-xs text-gray-400">
+            Also in {{ row.sharedWith.join(', ') }}
+          </div>
+        }
+      </td>
+      <td *matFooterCellDef class="font-medium" mat-footer-cell>Highest level taught</td>
+    </ng-container>
+
+    @for (target of skillColumns; track target.skill_id) {
+      <ng-container [matColumnDef]="skillColumn(target)">
+        <th *matHeaderCellDef class="px-1 text-center" mat-header-cell>
+          <div class="font-mono" [matTooltip]="target.skill_name ?? ''">
+            {{ target.skill_code }}
+          </div>
+          <div class="text-xs font-normal text-gray-500">target {{ target.rank }}</div>
+        </th>
+        <td *matCellDef="let row" class="px-1 text-center" mat-cell>
+          <button
+            class="h-7 min-w-8 cursor-pointer rounded-md border-0 px-1.5 text-sm hover:bg-gray-200"
+            type="button"
+            [attr.aria-label]="row.definition.code + ' ' + target.skill_code + ' level'"
+            [disabled]="busy"
+            [matMenuTriggerFor]="levelMenu"
+            [ngClass]="
+              row.levels[target.skill_id]
+                ? 'bg-indigo-50 font-medium text-indigo-800'
+                : 'bg-transparent text-gray-300'
+            "
+          >
+            {{ row.levels[target.skill_id]?.rank ?? '·' }}
+          </button>
+          <mat-menu #levelMenu="matMenu">
+            <p class="m-0 max-w-64 px-4 py-2 text-xs text-gray-500">
+              {{ row.definition.code }} · {{ target.skill_code }}. Applies to every course using
+              this unit definition.
+            </p>
+            @for (level of levelsFor(target.skill_id); track level.id) {
+              <button
+                mat-menu-item
+                type="button"
+                (click)="setLevel(row, target.skill_id, level.id)"
+              >
+                {{ level.rank }} · {{ level.name }}
+                @if (row.levels[target.skill_id]?.id === level.id) {
+                  <mat-icon class="text-indigo-700">check</mat-icon>
+                }
+              </button>
+            }
+            @if (row.levels[target.skill_id]) {
+              <button mat-menu-item type="button" (click)="setLevel(row, target.skill_id, null)">
+                Clear
+              </button>
+            }
+          </mat-menu>
+        </td>
+        <td *matFooterCellDef class="px-1 text-center" mat-footer-cell>
+          @if (coverage[target.skill_id]; as cell) {
+            <span
+              class="inline-flex items-center gap-0.5 text-sm font-medium"
+              [matTooltip]="cell.hint"
+              [ngClass]="{
+                'text-green-700': cell.state === 'met',
+                'text-amber-700': cell.state === 'electives',
+                'text-red-700': cell.state === 'short' || cell.state === 'none',
+              }"
+            >
+              {{ cell.highest || '–' }}
+              <mat-icon class="scale-75">{{
+                cell.state === 'met' ? 'check_circle' : 'warning'
+              }}</mat-icon>
+            </span>
+          }
+        </td>
+      </ng-container>
+    }
+
+    <ng-container matColumnDef="actions">
+      <th *matHeaderCellDef mat-header-cell></th>
+      <td *matCellDef="let row" class="w-12" mat-cell>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="'Options for ' + row.definition.code"
+          [disabled]="busy"
+          [matMenuTriggerFor]="unitMenu"
+        >
+          <mat-icon>more_vert</mat-icon>
+        </button>
+        <mat-menu #unitMenu="matMenu">
+          @if (row.groupId !== null) {
+            <button mat-menu-item type="button" (click)="moveUnit(row, null)">Move to core</button>
+          }
+          @for (group of course.unit_groups; track group.id) {
+            @if (group.id !== row.groupId) {
+              <button mat-menu-item type="button" (click)="moveUnit(row, group.id)">
+                Move to {{ group.name }}
+              </button>
+            }
+          }
+          <button mat-menu-item type="button" (click)="removeUnit(row)">
+            <mat-icon>delete</mat-icon>Remove from course
+          </button>
+        </mat-menu>
+      </td>
+      <td *matFooterCellDef mat-footer-cell></td>
+    </ng-container>
+
+    <ng-container matColumnDef="group">
+      <td
+        *matCellDef="let row"
+        class="bg-gray-50 py-1"
+        mat-cell
+        [attr.colspan]="displayedColumns.length"
+      >
+        @if (row.group && editingGroupId === row.group.id) {
+          <div class="flex flex-wrap items-center gap-2 py-1">
+            <input
+              aria-label="Group name"
+              class="rounded border border-gray-300 px-2 py-1 text-sm"
+              [(ngModel)]="editGroupName"
+            />
+            <label class="text-sm text-gray-600"
+              >Choose
+              <input
+                class="w-14 rounded border border-gray-300 px-2 py-1 text-sm"
+                min="1"
+                type="number"
+                [(ngModel)]="editGroupMin"
+            /></label>
+            <button mat-button type="button" [disabled]="busy" (click)="saveGroup(row.group)">
+              Save
+            </button>
+            <button mat-button type="button" (click)="editingGroupId = null">Cancel</button>
+          </div>
+        } @else {
+          <div class="flex items-center gap-2 text-sm">
+            <span class="font-medium">{{ row.group ? row.group.name : 'Core' }}</span>
+            <span class="text-gray-500">
+              @if (row.group) {
+                Choose {{ row.group.min_units }} of {{ row.unitCount }}
+              } @else {
+                All required · {{ row.unitCount }} unit{{ row.unitCount === 1 ? '' : 's' }}
+              }
+            </span>
+            @if (row.group) {
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="'Edit ' + row.group.name"
+                [disabled]="busy"
+                (click)="startEditGroup(row.group)"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                [attr.aria-label]="'Delete ' + row.group.name"
+                [disabled]="busy"
+                [matTooltip]="'Delete group; its units move to core'"
+                (click)="deleteGroup(row.group)"
+              >
+                <mat-icon>delete</mat-icon>
+              </button>
+            }
+            @if (row.group && row.unitCount < row.group.min_units) {
+              <span class="text-xs text-amber-700"
+                >Needs at least {{ row.group.min_units }} units</span
+              >
+            }
+          </div>
+        }
+      </td>
+    </ng-container>
+
+    <tr *matHeaderRowDef="displayedColumns; sticky: true" mat-header-row></tr>
+    <tr *matRowDef="let row; columns: ['group']; when: isGroup" mat-row></tr>
+    <tr *matRowDef="let row; columns: displayedColumns; when: isUnit" mat-row></tr>
+    <tr *matFooterRowDef="displayedColumns" mat-footer-row></tr>
+  </table>
+</div>
+
+<div class="flex flex-wrap items-start gap-3">
+  <mat-form-field appearance="outline" class="min-w-64 flex-1">
+    <mat-label>New elective group</mat-label>
+    <input
+      matInput
+      placeholder="Advanced security electives"
+      [disabled]="busy"
+      [(ngModel)]="newGroupName"
+      (ngModelChange)="error = ''"
+    />
+  </mat-form-field>
+  <mat-form-field appearance="outline" class="w-32">
+    <mat-label>Choose</mat-label>
+    <input matInput min="1" type="number" [disabled]="busy" [(ngModel)]="newGroupMin" />
+  </mat-form-field>
+  <button class="mt-2" mat-stroked-button type="button" [disabled]="busy" (click)="addGroup()">
+    Add group
+  </button>
+</div>

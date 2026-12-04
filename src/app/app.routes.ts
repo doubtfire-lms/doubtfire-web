@@ -1,6 +1,7 @@
 import {Routes, UrlMatchResult, UrlSegment} from '@angular/router';
 import {EditProfileComponent} from './account/edit-profile/edit-profile.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
+import {CompetencyAdminComponent} from './admin/states/competencies/competency-admin.component';
 import {FUnitsComponent} from './admin/states/units/units.component';
 import {FUsersComponent} from './admin/states/users/users.component';
 import {roleWhitelistGuard} from './common/guards/role-whitelist.guard';
@@ -23,6 +24,7 @@ import {JplagReportViewerComponent} from './projects/states/jplag/jplag-report-v
 import {ProjectPlanComponent} from './projects/states/plan/project-plan.component';
 import {PortfolioStateComponent} from './projects/states/portfolio/portfolio-state.component';
 import {ProjectRootStateComponent} from './projects/states/project-root-state.component';
+import {ProjectSkillsComponent} from './projects/states/skills/project-skills.component';
 import {TutorDiscussionComponent} from './projects/states/tutor-discussion/tutor-discussion.component';
 import {TutorialsComponent} from './projects/states/tutorials/tutorials.component';
 import {SignInComponent} from './sessions/states/sign-in/sign-in.component';
@@ -39,6 +41,24 @@ import {resolveUnitCodeContent} from './units/unit-code-content.guard';
 import {UnitRootStateComponent} from './units/unit-root-state.component';
 import {resolveUnit} from './units/unit.resolver';
 import {WelcomeComponent} from './welcome/welcome.component';
+
+// One route for every tab and selection so the page is reused instead of recreated.
+function competencyAdminRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+  if (
+    segments.length < 2 ||
+    segments.length > 4 ||
+    segments[0].path !== 'admin' ||
+    segments[1].path !== 'curriculum'
+  ) {
+    return null;
+  }
+
+  const [tab, id] = segments.slice(2);
+  return {
+    consumed: segments,
+    posParams: {...(tab ? {tab} : {}), ...(id ? {id} : {})},
+  };
+}
 
 function unitContentRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
   if (segments[0]?.path !== 'content') {
@@ -130,6 +150,12 @@ export const routes: Routes = [
       roleWhitelist: ['Admin', 'Auditor', 'Convenor'],
       requiredCapability: 'observeAllUnits',
     },
+  },
+  {
+    matcher: competencyAdminRouteMatcher,
+    component: CompetencyAdminComponent,
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Admin']},
   },
   {
     path: 'admin/users',
@@ -385,6 +411,7 @@ export const routes: Routes = [
             component: ProjectDashboardComponent,
             data: {task: 'Dashboard'},
           },
+          {path: 'skills', component: ProjectSkillsComponent, data: {task: 'Skills'}},
           {
             path: 'dashboard/:taskAbbreviation',
             component: ProjectDashboardComponent,

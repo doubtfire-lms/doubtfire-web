@@ -47,17 +47,25 @@ export abstract class TabManagementBase<T extends Tab> {
   public onTabChange(event: MatTabChangeEvent): void {
     const nextTab = this.visibleTabs[event.index] ?? this.visibleTabs[0];
     this.currentTab = nextTab;
-    if (this.route.parent?.snapshot.data.unit) {
-      this.router.navigate(
-        [
-          '/units',
-          this.route.parent.snapshot.paramMap.get('unitId'),
-          this.routeSegment,
-          nextTab.routeSegment,
-        ],
-        {replaceUrl: true},
-      );
+    const commands = this.tabRoute(nextTab);
+    if (commands) {
+      this.router.navigate(commands, {replaceUrl: true});
     }
+  }
+
+  /**
+   * Route commands for a tab; defaults to a tab under the parent unit's route
+   */
+  protected tabRoute(tab: T): unknown[] | null {
+    if (!this.route.parent?.snapshot.data.unit) {
+      return null;
+    }
+    return [
+      '/units',
+      this.route.parent.snapshot.paramMap.get('unitId'),
+      this.routeSegment,
+      tab.routeSegment,
+    ];
   }
 
   /**
