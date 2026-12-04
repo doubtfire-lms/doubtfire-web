@@ -16,6 +16,7 @@ export class PagedList<T, Q extends PageQuery> {
     private readonly fetchPage: (query: Q) => Observable<Page<T>>,
     initialQuery: Q,
     private readonly onError?: (error: unknown) => void,
+    private readonly onLoaded?: (page: Page<T>) => void,
   ) {
     this.query = initialQuery;
     this.subscription = this.reload$
@@ -28,6 +29,7 @@ export class PagedList<T, Q extends PageQuery> {
               this.items = page.items;
               this.total = page.total;
               this.query = {...this.query, page: page.page, perPage: page.perPage};
+              this.onLoaded?.(page);
             }),
             catchError((error: unknown) => {
               this.error = error;

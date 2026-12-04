@@ -1,18 +1,9 @@
 import {HttpClient, HttpParams} from '@angular/common/http';
 import {Injectable} from '@angular/core';
 import {Observable, map} from 'rxjs';
+import {Page, PageQuery} from '../models/page';
 
-export interface PageQuery {
-  page?: number;
-  perPage?: number;
-}
-
-export interface Page<T> {
-  items: T[];
-  page: number;
-  perPage: number;
-  total: number;
-}
+export type {Page, PageQuery} from '../models/page';
 
 interface PageResponse {
   page: number;
@@ -21,17 +12,22 @@ interface PageResponse {
   [key: string]: unknown;
 }
 
-interface PageOptions<T> {
+interface PageOptions<T, Extra extends object> {
   params?: HttpParams;
   itemsKey?: string;
   mapItem: (json: object) => T;
+  mapMetadata?: (response: PageResponse) => Extra;
 }
 
 @Injectable({providedIn: 'root'})
 export class PaginatedResourceService {
   constructor(private readonly httpClient: HttpClient) {}
 
-  getPage<T>(url: string, query: PageQuery, options: PageOptions<T>): Observable<Page<T>> {
+  getPage<T, Extra extends object = object>(
+    url: string,
+    query: PageQuery,
+    options: PageOptions<T, Extra>,
+  ): Observable<Page<T> & Extra> {
     const params = (options.params ?? new HttpParams())
       .set('page', query.page ?? 1)
       .set('per_page', query.perPage ?? 25);
@@ -43,6 +39,7 @@ export class PaginatedResourceService {
         page: response.page,
         perPage: response.per_page,
         total: response.total,
+        ...(options.mapMetadata ? options.mapMetadata(response) : ({} as Extra)),
       })),
     );
   }
