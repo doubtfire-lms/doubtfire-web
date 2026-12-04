@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-38](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-37...v11.1.0-38) (2026-12-04)
+
+
+### Features
+
+* add timetable tab to institution settings ([#1831](https://github.com/b0ink/doubtfire-deploy/issues/1831)) ([48ea4bf](https://github.com/b0ink/doubtfire-deploy/commit/48ea4bf33cd8a6d17a2b7ba41515c4f491509d23))
+* pagination helper ([#1830](https://github.com/b0ink/doubtfire-deploy/issues/1830)) ([465bb94](https://github.com/b0ink/doubtfire-deploy/commit/465bb94433e496c36e8da270345ee0ddb65be0cc))
+
+
+### Bug Fixes
+
+* hide stale users when page loading fails ([b7949c2](https://github.com/b0ink/doubtfire-deploy/commit/b7949c2d7a93df5b3d20591e7f85ed854e1fd372))
+* show full task count range in submission analytics legend ([a2f642c](https://github.com/b0ink/doubtfire-deploy/commit/a2f642c1326b466e200cccc1813d472262d4bb8f))
+
 ## [11.1.0-37](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-36...v11.1.0-37) (2026-12-03)
 
 
