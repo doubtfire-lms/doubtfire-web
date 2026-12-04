@@ -68,7 +68,7 @@
     "ng2-pdf-viewer": "^11.0.0",
     "ngx-entity-service": "^0.0.44",
     "ngx-skeleton-loader": "^14.1.0",
-    "postcss": "^8.5.33",
+    "postcss": "^8.5.34",
     "qrcode": "^1.5.4",
     "rxjs": "~7.8.2",
     "tslib": "^2.9.1",
