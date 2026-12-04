@@ -226,9 +226,9 @@ export class TimetableComponent implements OnInit, OnDestroy {
       tutorialCount: tutorials.filter((tutorial) => tutorial.unitId === unit.unitId).length,
     }));
 
-    const campusKeys = [
-      ...new Set(tutorials.map((tutorial) => tutorial.campus ?? NO_CAMPUS)),
-    ].sort();
+    const campusKeys = [...new Set(tutorials.map((tutorial) => tutorial.campus ?? NO_CAMPUS))].sort(
+      (a, b) => a.localeCompare(b),
+    );
     const badgeFor = (campus: string | null) =>
       CAMPUS_PALETTE[campusKeys.indexOf(campus ?? NO_CAMPUS) % CAMPUS_PALETTE.length];
 
