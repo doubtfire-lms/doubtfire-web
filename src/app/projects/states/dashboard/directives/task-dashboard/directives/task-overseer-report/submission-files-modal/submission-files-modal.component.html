@@ -93,12 +93,12 @@
                   {{ comparedSelectedFile?.path ?? comparedSelectedFile?.name }}
                 </div>
               </div>
-              <ngx-monaco-diff-editor
+              <f-monaco-diff-editor
                 class="block size-full flex-1"
                 [modifiedModel]="diffModifiedModel"
                 [options]="diffEditorOptions"
                 [originalModel]="diffOriginalModel"
-              ></ngx-monaco-diff-editor>
+              ></f-monaco-diff-editor>
             </div>
           } @else {
             <div class="grid size-full grid-cols-1 gap-2.5 p-2.5 lg:grid-cols-2">
@@ -182,11 +182,11 @@
       }
     </div>
     @if (isArchiveCodeOrTextFile(file)) {
-      <ngx-monaco-editor
+      <f-monaco-editor
         class="block size-full"
         [ngModel]="file?.textContent ?? ''"
         [options]="editorOptions"
-      ></ngx-monaco-editor>
+      ></f-monaco-editor>
     } @else if (isArchivePdfFile(file)) {
       <f-pdf-viewer class="block size-full" [pdfUrl]="file?.blobUrl ?? ''"></f-pdf-viewer>
     } @else if (isArchiveImageFile(file)) {

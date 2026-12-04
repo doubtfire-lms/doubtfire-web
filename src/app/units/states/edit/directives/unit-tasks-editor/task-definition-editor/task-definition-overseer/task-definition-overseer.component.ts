@@ -31,6 +31,7 @@ import {TaskDefinitionService} from 'src/app/api/services/task-definition.servic
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {TaskAssessmentModalService} from 'src/app/common/modals/task-assessment-modal/task-assessment-modal.service';
+import {MonacoEditorComponent} from 'src/app/common/monaco-editor/monaco-editor.component';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {TaskSubmissionService} from 'src/app/common/services/task-submission.service';
 import {OverseerScriptEditorModalService} from './overseer-script-editor-modal/overseer-script-editor-modal.service';
@@ -45,7 +46,7 @@ import {OverseerScriptEditorModalService} from './overseer-script-editor-modal/o
 export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDestroy, OnInit {
   @Input() taskDefinition: TaskDefinition;
 
-  @ViewChild('editor') editorComponent;
+  @ViewChild('editor') editorComponent?: MonacoEditorComponent;
 
   public currentUserTask: Task;
 
@@ -118,7 +119,7 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
   selectStep(step: OverseerStep) {
     this.selectedOverseerStep = step;
     setTimeout(() => {
-      const editor = this.editorComponent?._editor;
+      const editor = this.editorComponent?.editor;
       if (editor) {
         editor.revealLine(1);
         editor.setScrollPosition({scrollTop: 0});
