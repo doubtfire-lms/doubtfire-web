@@ -93,7 +93,7 @@
               [ngTemplateOutletContext]="{$implicit: file.path}"
             ></ng-container>
             <f-monaco-editor
-              class="archive-monaco block size-full flex-1"
+              class="block size-full flex-1"
               [ngModel]="file.textContent"
               [options]="editorOptionsForSelectedFile"
               (ngModelChange)="onEditorChange($event)"

@@ -26,10 +26,11 @@ export interface MonacoEditorOptions {
 export interface MonacoDiffModel {
   code: string;
   language?: string;
-  uri?: monaco.Uri;
 }
 
-const HOST_STYLES = ':host{display:block;height:200px}.f-monaco-container{width:100%;height:98%}';
+// Layered so Tailwind utilities (e.g. size-full) on the host override the default height.
+const HOST_STYLES =
+  '@layer components{:host{display:block;height:200px}.f-monaco-container{width:100%;height:98%}}';
 
 function applyLanguageAndTheme(
   model: monaco.editor.ITextModel | null,
@@ -173,7 +174,6 @@ export class MonacoDiffEditorComponent implements AfterViewInit, OnDestroy {
   private _options: MonacoEditorOptions = {};
   private _originalModel?: MonacoDiffModel;
   private _modifiedModel?: MonacoDiffModel;
-  private readonly ownedModels: Set<monaco.editor.ITextModel> = new Set();
 
   ngAfterViewInit(): void {
     this.editor = this.zone.runOutsideAngular(() =>
@@ -187,10 +187,11 @@ export class MonacoDiffEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    const models = this.editor?.getModel();
     this.editor?.dispose();
     this.editor = undefined;
-    this.ownedModels.forEach((model) => model.dispose());
-    this.ownedModels.clear();
+    models?.original.dispose();
+    models?.modified.dispose();
   }
 
   private syncModels(): void {
@@ -198,41 +199,34 @@ export class MonacoDiffEditorComponent implements AfterViewInit, OnDestroy {
       return;
     }
     const current = this.editor.getModel();
-    const original = this.resolveModel(current?.original, this._originalModel);
-    const modified = this.resolveModel(current?.modified, this._modifiedModel);
-
-    if (current?.original !== original || current?.modified !== modified) {
-      this.editor.setModel({original, modified});
-      [current?.original, current?.modified]
-        .filter((model) => model && model !== original && model !== modified)
-        .forEach((model) => this.releaseModel(model));
+    if (current) {
+      this.updateModel(current.original, this._originalModel);
+      this.updateModel(current.modified, this._modifiedModel);
+    } else {
+      this.editor.setModel({
+        original: monaco.editor.createModel(
+          this._originalModel.code ?? '',
+          this.languageFor(this._originalModel),
+        ),
+        modified: monaco.editor.createModel(
+          this._modifiedModel.code ?? '',
+          this.languageFor(this._modifiedModel),
+        ),
+      });
     }
     if (this._options.theme) {
       monaco.editor.setTheme(this._options.theme);
     }
   }
 
-  private resolveModel(
-    previous: monaco.editor.ITextModel | undefined,
-    spec: MonacoDiffModel,
-  ): monaco.editor.ITextModel {
-    const language = spec.language || this._options.language || 'plaintext';
-    let model = spec.uri ? monaco.editor.getModel(spec.uri) : previous;
-    if (!model || model.isDisposed()) {
-      model = monaco.editor.createModel(spec.code ?? '', language, spec.uri);
-      this.ownedModels.add(model);
-      return model;
-    }
+  private updateModel(model: monaco.editor.ITextModel, spec: MonacoDiffModel): void {
     if (model.getValue() !== (spec.code ?? '')) {
       model.setValue(spec.code ?? '');
     }
-    applyLanguageAndTheme(model, {language});
-    return model;
+    applyLanguageAndTheme(model, {language: this.languageFor(spec)});
   }
 
-  private releaseModel(model: monaco.editor.ITextModel): void {
-    if (this.ownedModels.delete(model)) {
-      model.dispose();
-    }
+  private languageFor(spec: MonacoDiffModel): string {
+    return spec.language || this._options.language || 'plaintext';
   }
 }
