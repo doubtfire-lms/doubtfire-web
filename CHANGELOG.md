@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-42](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-41...v11.1.0-42) (2026-12-04)
+
+
+### Bug Fixes
+
+* ignore expected 419 errors in Sentry ([05f2357](https://github.com/b0ink/doubtfire-deploy/commit/05f2357758c19014177805de10ea8039fe492a34))
+* stop the progress dashboard refetching unit content links ([c87351c](https://github.com/b0ink/doubtfire-deploy/commit/c87351c7182252c3c6c821c651596b948de77ab3))
+
 ## [11.1.0-41](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-40...v11.1.0-41) (2026-12-04)
 
 
