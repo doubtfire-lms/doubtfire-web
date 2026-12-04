@@ -1,5 +1,32 @@
 <section aria-labelledby="rooms-heading" class="px-4 pb-4">
   <h1 class="mt-6 mb-0.5" id="rooms-heading">Rooms</h1>
+  <div aria-label="Mapping tools" class="my-4 flex flex-wrap gap-3" role="group">
+    <button
+      mat-stroked-button
+      type="button"
+      [attr.aria-pressed]="mapper() === 'floor'"
+      (click)="mapper.set('floor')"
+    >
+      Map a floor with SVG layers
+    </button>
+    <button
+      mat-stroked-button
+      type="button"
+      [attr.aria-pressed]="mapper() === 'room'"
+      (click)="mapper.set('room')"
+    >
+      Map a room with image
+    </button>
+  </div>
+</section>
+
+<div [hidden]="mapper() !== 'floor'">
+  @defer (when mapper() === 'floor') {
+    <app-floor-plan></app-floor-plan>
+  }
+</div>
+
+<section aria-label="Single room mapper" class="px-4 pb-4" [hidden]="mapper() !== 'room'">
   <p>Rooms added here are temporary and will be cleared when you leave the tab.</p>
 
   @if (rooms().length) {
@@ -72,6 +99,5 @@
       <mat-icon>add</mat-icon>
     </button>
   </form>
+  <df-room-table-mapper></df-room-table-mapper>
 </section>
-
-<df-room-table-mapper></df-room-table-mapper>

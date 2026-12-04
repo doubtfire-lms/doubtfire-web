@@ -13,6 +13,7 @@ import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
 import {Campus, CampusService} from 'src/app/api/models/doubtfire-model';
+import {FloorPlanComponent} from 'src/app/units/states/edit/directives/unit-room-management/floor-plan/floor-plan.component';
 import {RoomTableMapperComponent} from './room-table-mapper.component';
 
 interface RoomDraft {
@@ -25,6 +26,7 @@ interface RoomDraft {
 @Component({
   selector: 'df-room-management',
   imports: [
+    FloorPlanComponent,
     ReactiveFormsModule,
     RoomTableMapperComponent,
     MatButtonModule,
@@ -36,6 +38,7 @@ interface RoomDraft {
   templateUrl: './room-management.component.html',
 })
 export class RoomManagementComponent {
+  protected readonly mapper = signal<'floor' | 'room' | null>(null);
   protected readonly campuses = signal<Campus[]>([]);
   protected readonly rooms = signal<RoomDraft[]>([]);
   protected readonly campusStatus = signal('Loading campuses…');
