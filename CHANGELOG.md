@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-41](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-40...v11.1.0-41) (2026-12-04)
+
+
+### Bug Fixes
+
+* refresh PDF worker URL to bypass stale service worker cache ([4fd4f88](https://github.com/b0ink/doubtfire-deploy/commit/4fd4f88fddb53d08a06e351cb2269bfa80c3b384))
+
 ## [11.1.0-40](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-39...v11.1.0-40) (2026-12-04)
 
 
