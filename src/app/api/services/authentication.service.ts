@@ -1,4 +1,4 @@
-import {HttpClient} from '@angular/common/http';
+import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Injectable} from '@angular/core';
 import {Router} from '@angular/router';
 import {AsyncSubject, Observable, catchError, map, throwError} from 'rxjs';
@@ -64,7 +64,7 @@ export class AuthenticationService {
    * @param loginResultCallback - Callback function to indicate success or failure of login.
    */
   public attemptLoginUsingRefreshToken(
-    loginResultCallback: (result: boolean) => void,
+    loginResultCallback: (result: boolean, transientFailure?: boolean) => void,
     firstTime: boolean = true,
   ): void {
     // Check we have indication of secure cookie in local storage
@@ -86,12 +86,22 @@ export class AuthenticationService {
           loginResultCallback(false);
         }
       },
-      error: (_error) => {
-        // Will occur on 404 when the refresh token cookie is not present
+      error: (error: unknown) => {
+        // Keep the session when the server could not answer; the refresh cookie may still be valid.
+        if (error instanceof HttpErrorResponse && this.isTransientFailure(error)) {
+          loginResultCallback(false, true);
+          return;
+        }
         this.actionAuthFailed();
         loginResultCallback(false);
       },
     });
+  }
+
+  private isTransientFailure(error: HttpErrorResponse): boolean {
+    return (
+      error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500
+    );
   }
 
   /**
