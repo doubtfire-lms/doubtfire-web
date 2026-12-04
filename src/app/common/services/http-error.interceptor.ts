@@ -8,14 +8,16 @@ import {
   HttpRequest,
 } from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {BehaviorSubject, Observable, Subject, throwError} from 'rxjs';
+import {BehaviorSubject, Observable, throwError} from 'rxjs';
 import {catchError, filter, finalize, switchMap, take} from 'rxjs/operators';
 import {AuthenticationService, UserService} from 'src/app/api/models/doubtfire-model';
 
 @Injectable()
 export class HttpErrorInterceptor implements HttpInterceptor {
   private refreshTokenInProgress = false;
-  private refreshTokenSubject: Subject<any> = new BehaviorSubject<any>(null);
+  private refreshTokenSubject: BehaviorSubject<{failure?: string} | null> = new BehaviorSubject(
+    null,
+  );
 
   constructor(
     private authenticationService: AuthenticationService,
@@ -24,15 +26,24 @@ export class HttpErrorInterceptor implements HttpInterceptor {
 
   attemptRefresh$(): Observable<void> {
     return new Observable<void>((observer) => {
-      this.authenticationService.attemptLoginUsingRefreshToken((result: boolean) => {
+      this.authenticationService.attemptLoginUsingRefreshToken((result, transientFailure) => {
         if (result) {
           observer.next();
           observer.complete();
-        } else {
-          this.authenticationService.timeoutAuthentication();
-          this.refreshTokenInProgress = false;
-          observer.error(new Error('Authentication timed out'));
+          return;
         }
+
+        // An unreachable server is not an expired session, so keep the user signed in.
+        if (!transientFailure) {
+          this.authenticationService.timeoutAuthentication();
+        }
+        const failure = transientFailure
+          ? 'Unable to reach OnTrack. Please try again.'
+          : 'Authentication timed out';
+        this.refreshTokenInProgress = false;
+        // Release requests waiting on this refresh.
+        this.refreshTokenSubject.next({failure});
+        observer.error(failure);
       }, false); // Don't display splashscreen
     });
   }
@@ -49,11 +60,13 @@ export class HttpErrorInterceptor implements HttpInterceptor {
 
     return next.handle(request).pipe(
       catchError((error: HttpErrorResponse) => {
-        if (this.isAuthError(error)) {
-          if (this.isAccessTokenRequest(request)) {
-            return throwError(() => this.extractErrorMessage(error, request));
-          }
+        if (this.isAccessTokenRequest(request)) {
+          this.extractErrorMessage(error, request);
+          // AuthenticationService needs the status to tell a rejected refresh from an outage.
+          return throwError(() => error);
+        }
 
+        if (this.isAuthError(error)) {
           // The server is authoritative about token validity. Refresh even when the
           // client-side expiry indicated that the access token was still valid.
           return this.refreshAccessTokenAndRetry(request, next);
@@ -73,7 +86,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
       this.refreshTokenSubject.next(null);
       return this.attemptRefresh$().pipe(
         switchMap(() => {
-          this.refreshTokenSubject.next(this.userService.currentUser.authenticationToken);
+          this.refreshTokenSubject.next({});
           return next.handle(this.injectToken(request));
         }),
         catchError((err: HttpErrorResponse) => {
@@ -93,8 +106,15 @@ export class HttpErrorInterceptor implements HttpInterceptor {
     return this.refreshTokenSubject.pipe(
       filter((result) => result !== null),
       take(1),
-      switchMap(() => next.handle(this.injectToken(request))),
+      switchMap((result) =>
+        result.failure !== undefined
+          ? throwError(() => result.failure)
+          : next.handle(this.injectToken(request)),
+      ),
       catchError((err: HttpErrorResponse) => {
+        if (!(err instanceof HttpErrorResponse)) {
+          return throwError(() => err);
+        }
         return throwError(() => this.extractErrorMessage(err, request));
       }),
     );
