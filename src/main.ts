@@ -18,6 +18,8 @@ if (environment.sentryDsn) {
     replaysOnErrorSampleRate: 1,
     // Static assets that never got a response (offline, cancelled navigation, blocked).
     ignoreErrors: [/Http failure response for \/?assets\/\S+: 0 /],
+    // The HTTP interceptor reports failures, then rethrows the message string to callers.
+    beforeSend: (event, hint) => (typeof hint.originalException === 'string' ? null : event),
     dataCollection: {
       userInfo: false,
       cookies: {deny: ['forwarded', '-ip', 'remote-', 'via', '-user']},

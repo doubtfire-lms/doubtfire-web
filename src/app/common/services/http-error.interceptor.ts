@@ -164,6 +164,16 @@ export class HttpErrorInterceptor implements HttpInterceptor {
       .replace(/\/files\/.*$/, '/files/:path');
     const method = request.method;
 
+    // Status 0 means no response (offline, sleep, cancelled), so keep it as context only.
+    if (statusCode === 0) {
+      Sentry.addBreadcrumb({
+        category: 'http',
+        level: 'warning',
+        message: `${method} ${route}: no response`,
+      });
+      return;
+    }
+
     Sentry.captureException(new HttpRequestError(`${method} ${route}: ${message}`, statusCode), {
       fingerprint: ['http-request-error', `${statusCode}`, method, url.host, route],
       tags: {
