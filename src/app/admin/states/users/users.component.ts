@@ -2,8 +2,12 @@ import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/co
 import {PageEvent} from '@angular/material/paginator';
 import {Sort} from '@angular/material/sort';
 import {Subject, Subscription, debounceTime, distinctUntilChanged, switchMap} from 'rxjs';
-import {User, UserSearchQuery, UserSortField} from 'src/app/api/models/doubtfire-model';
-import {UserService} from 'src/app/api/models/doubtfire-model';
+import {
+  User,
+  UserSearchQuery,
+  UserService,
+  UserSortField,
+} from 'src/app/api/models/doubtfire-model';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {EditProfileDialogService} from 'src/app/common/modals/edit-profile-dialog/edit-profile-dialog.service';
 import {AlertService} from 'src/app/common/services/alert.service';
