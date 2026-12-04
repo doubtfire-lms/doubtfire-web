@@ -68,13 +68,13 @@
       </td>
     </ng-container>
     <ng-container matColumnDef="retry" sticky>
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>Retry?</th>
+      <th *matHeaderCellDef mat-header-cell>Retry?</th>
       <td *matCellDef="let action" mat-cell>
         {{ action.retry }}
       </td>
     </ng-container>
     <ng-container matColumnDef="errorCode" sticky>
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>Error Code</th>
+      <th *matHeaderCellDef mat-header-cell>Error Code</th>
       <td *matCellDef="let action" mat-cell>
         {{ action.errorCode }}
       </td>
@@ -86,7 +86,7 @@
       </td>
     </ng-container>
     <ng-container matColumnDef="errorMessage" sticky>
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>Error Message</th>
+      <th *matHeaderCellDef mat-header-cell>Error Message</th>
       <td *matCellDef="let action" mat-cell>
         {{ action.errorMessage }}
       </td>

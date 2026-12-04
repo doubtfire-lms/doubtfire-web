@@ -59,8 +59,17 @@ export class TiiActionLogComponent implements OnInit, OnDestroy {
   }
 
   public sortData(sort: Sort): void {
-    const field: TiiActionSortField =
-      sort.active === 'lastRun' ? 'last_run' : (sort.active as TiiActionSortField);
+    const sortableFields: Record<string, TiiActionSortField> = {
+      type: 'type',
+      lastRun: 'last_run',
+      retries: 'retries',
+      complete: 'complete',
+    };
+    const field = sortableFields[sort.active];
+    if (sort.direction && !field) {
+      return;
+    }
+
     this.actionsPage.updateQuery(
       sort.direction
         ? {sort: field, direction: sort.direction}
@@ -78,7 +87,6 @@ export class TiiActionLogComponent implements OnInit, OnDestroy {
       next: () => {
         action.retry = true;
         this.alertService.success('Action has been queued for retry');
-        this.actionsPage.reload();
       },
       error: (error) => {
         this.alertService.error(`Failed to queue action for retry: ${error}`);
