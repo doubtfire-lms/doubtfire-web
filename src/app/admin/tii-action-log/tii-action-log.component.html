@@ -6,7 +6,7 @@
       <mat-form-field appearance="outline">
         <input
           matInput
-          placeholder="Filter"
+          placeholder="Filter action type or error"
           [(ngModel)]="filter"
           (keyup)="applyFilter($event.target.value)"
         />
@@ -14,7 +14,7 @@
     </div>
   </div>
 
-  @if (loadingActions) {
+  @if (actionsPage.loading) {
     <div aria-busy="true" aria-label="Loading Turnitin actions" class="overflow-hidden">
       <div class="grid h-14 grid-cols-[2fr_1fr_1fr_1fr_3fr_48px] items-center gap-4 border-b px-4">
         @for (column of columns; track column) {
@@ -35,9 +35,9 @@
         </div>
       }
     </div>
-  } @else if (loadError) {
+  } @else if (actionsPage.error) {
     <p class="py-8 text-center text-gray-500">Turnitin actions could not be loaded.</p>
-  } @else if (tiiActionsSource.data.length === 0) {
+  } @else if (actionsPage.items.length === 0) {
     <p class="py-8 text-center text-gray-500">No Turnitin actions.</p>
   }
 
@@ -45,8 +45,8 @@
     class="f-table selectable grow"
     mat-table
     matSort
-    [dataSource]="tiiActionsSource"
-    [hidden]="loadingActions || loadError || tiiActionsSource.data.length === 0"
+    [dataSource]="actionsPage.items"
+    [hidden]="actionsPage.loading || actionsPage.error || actionsPage.items.length === 0"
     (matSortChange)="sortData($event)"
   >
     <ng-container matColumnDef="type" sticky>
@@ -115,4 +115,12 @@
       [style.background]="selectedTaskDefinition === row ? 'lightblue' : ''"
     ></tr>
   </table>
+  <mat-paginator
+    class="mat-elevation-z0"
+    [length]="actionsPage.total"
+    [pageIndex]="(actionsPage.query.page ?? 1) - 1"
+    [pageSize]="actionsPage.query.perPage ?? 25"
+    [pageSizeOptions]="[10, 25, 50, 100]"
+    (page)="actionsPage.onPage($event)"
+  ></mat-paginator>
 </div>

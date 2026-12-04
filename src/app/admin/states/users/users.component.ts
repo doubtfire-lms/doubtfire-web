@@ -1,7 +1,6 @@
 import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/core';
-import {PageEvent} from '@angular/material/paginator';
 import {Sort} from '@angular/material/sort';
-import {Subject, Subscription, debounceTime, distinctUntilChanged, switchMap} from 'rxjs';
+import {Subject, Subscription, debounceTime, distinctUntilChanged} from 'rxjs';
 import {
   User,
   UserSearchQuery,
@@ -11,6 +10,7 @@ import {
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {EditProfileDialogService} from 'src/app/common/modals/edit-profile-dialog/edit-profile-dialog.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {PagedList} from 'src/app/common/services/paged-list';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 
 @Component({
@@ -31,14 +31,9 @@ export class FUsersComponent implements OnInit, OnDestroy {
     'observeAllUnits',
     'createdAt',
   ];
-  public users: User[] = [];
-  public total = 0;
-  public loading = false;
-  public search: UserSearchQuery = {page: 1, perPage: 25, sort: 'created_at', direction: 'asc'};
+  public readonly usersPage: PagedList<User, UserSearchQuery>;
   public filter = '';
 
-  // Emits whenever the page should be fetched again; switchMap drops stale responses
-  private readonly reload$: Subject<void> = new Subject();
   private readonly filter$: Subject<string> = new Subject();
   private subscriptions: Subscription[] = [];
   externalName: string;
@@ -50,31 +45,18 @@ export class FUsersComponent implements OnInit, OnDestroy {
     private constants: DoubtfireConstants,
     private fileDownloaderService: FileDownloaderService,
     private alerts: AlertService,
-  ) {}
+  ) {
+    this.usersPage = new PagedList(
+      (query) => this.userService.searchUsers(query),
+      {page: 1, perPage: 25, sort: 'created_at', direction: 'asc'},
+      () => this.alerts.error('Unable to load users'),
+    );
+  }
 
   ngOnInit(): void {
     this.subscriptions.push(
-      this.reload$
-        .pipe(
-          switchMap(() => {
-            this.loading = true;
-            return this.userService.searchUsers(this.search);
-          }),
-        )
-        .subscribe({
-          next: (page) => {
-            this.users = page.users;
-            this.total = page.total;
-            this.loading = false;
-          },
-          error: () => {
-            this.loading = false;
-            this.alerts.error('Unable to load users');
-          },
-        }),
       this.filter$.pipe(debounceTime(300), distinctUntilChanged()).subscribe((query) => {
-        this.search = {...this.search, query, page: 1};
-        this.reload$.next();
+        this.usersPage.updateQuery({query}, true);
       }),
       this.constants.ExternalName.subscribe((externalName) => {
         this.externalName = externalName;
@@ -82,11 +64,12 @@ export class FUsersComponent implements OnInit, OnDestroy {
     );
 
     this.uploadEndpoint = this.userService.csvURL;
-    this.reload$.next();
+    this.usersPage.reload();
   }
 
   ngOnDestroy(): void {
     this.subscriptions.forEach((s) => s.unsubscribe());
+    this.usersPage.destroy();
   }
 
   protected downloadUsers() {
@@ -115,7 +98,7 @@ export class FUsersComponent implements OnInit, OnDestroy {
     }
     this.alerts.error(error_string);
 
-    this.reload$.next();
+    this.usersPage.reload();
   }
 
   public showUserModal(user?: User) {
@@ -123,20 +106,17 @@ export class FUsersComponent implements OnInit, OnDestroy {
     this.editProfileDialogService
       .openDialog(userToShow, 'edit', !!user)
       .afterClosed()
-      .subscribe(() => this.reload$.next());
+      .subscribe(() => this.usersPage.reload());
   }
 
   public sortData(sort: Sort) {
     // Column sort ids are the API's sort names; clearing the sort goes back to oldest first
-    this.search = sort.direction
-      ? {...this.search, sort: sort.active as UserSortField, direction: sort.direction, page: 1}
-      : {...this.search, sort: 'created_at', direction: 'asc', page: 1};
-    this.reload$.next();
-  }
-
-  public onPage(event: PageEvent) {
-    this.search = {...this.search, page: event.pageIndex + 1, perPage: event.pageSize};
-    this.reload$.next();
+    this.usersPage.updateQuery(
+      sort.direction
+        ? {sort: sort.active as UserSortField, direction: sort.direction}
+        : {sort: 'created_at', direction: 'asc'},
+      true,
+    );
   }
 
   applyFilter(filterValue: string) {

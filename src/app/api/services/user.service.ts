@@ -6,6 +6,7 @@ import {UnitRole, UnitService, User} from 'src/app/api/models/doubtfire-model';
 import {AppInjector} from 'src/app/app-injector';
 import API_URL from 'src/app/config/constants/apiUrl';
 import {MappingFunctions} from './mapping-fn';
+import {Page, PageQuery, PaginatedResourceService} from './paginated-resource.service';
 
 interface UnitMembershipResponse {
   kind: 'staff' | 'student';
@@ -27,26 +28,10 @@ export type UserSortField =
   | 'system_role'
   | 'observe_all_units';
 
-export interface UserSearchQuery {
+export interface UserSearchQuery extends PageQuery {
   query?: string;
-  page?: number;
-  perPage?: number;
   sort?: UserSortField;
   direction?: 'asc' | 'desc';
-}
-
-export interface UserPage {
-  users: User[];
-  page: number;
-  perPage: number;
-  total: number;
-}
-
-interface UserPageResponse {
-  users: object[];
-  page: number;
-  per_page: number;
-  total: number;
 }
 
 export interface UserUnitMembership {
@@ -67,7 +52,10 @@ export class UserService extends CachedEntityService<User> {
 
   public readonly csvURL: string;
 
-  constructor(private readonly unitMembershipHttpClient: HttpClient) {
+  constructor(
+    private readonly unitMembershipHttpClient: HttpClient,
+    private readonly paginatedResources: PaginatedResourceService,
+  ) {
     super(unitMembershipHttpClient, API_URL);
 
     this.csvURL = API_URL + '/csv/users';
@@ -137,26 +125,19 @@ export class UserService extends CachedEntityService<User> {
   }
 
   /** Loads one page of users from the server, filtered and sorted there. */
-  public searchUsers(search: UserSearchQuery = {}): Observable<UserPage> {
+  public searchUsers(search: UserSearchQuery = {}): Observable<Page<User>> {
     let params = new HttpParams()
-      .set('page', search.page ?? 1)
-      .set('per_page', search.perPage ?? 25)
       .set('sort', search.sort ?? 'created_at')
       .set('direction', search.direction ?? 'asc');
     if (search.query?.trim()) {
       params = params.set('query', search.query.trim());
     }
 
-    return this.unitMembershipHttpClient.get<UserPageResponse>(`${API_URL}/users`, {params}).pipe(
-      map((response) => ({
-        users: response.users.map((json) =>
-          this.cache.getOrCreate((json as {id: number}).id, this, json),
-        ),
-        page: response.page,
-        perPage: response.per_page,
-        total: response.total,
-      })),
-    );
+    return this.paginatedResources.getPage(`${API_URL}/users`, search, {
+      params,
+      itemsKey: 'users',
+      mapItem: (json) => this.cache.getOrCreate((json as {id: number}).id, this, json),
+    });
   }
 
   public getUnitMemberships(userId: number): Observable<UserUnitMembership[]> {

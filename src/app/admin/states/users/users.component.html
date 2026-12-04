@@ -23,7 +23,7 @@
     matSort
     matSortActive="created_at"
     matSortDirection="asc"
-    [dataSource]="users"
+    [dataSource]="usersPage.items"
     (matSortChange)="sortData($event)"
   >
     <ng-container matColumnDef="avatar">
@@ -85,7 +85,7 @@
     <tr *matRowDef="let row; columns: displayedColumns" mat-row></tr>
     <tr *matNoDataRow class="mat-row">
       <td class="mat-cell p-4" [attr.colspan]="displayedColumns.length">
-        {{ loading ? 'Loading users...' : 'No users match this search' }}
+        {{ usersPage.loading ? 'Loading users...' : 'No users match this search' }}
       </td>
     </tr>
   </table>
@@ -94,11 +94,11 @@
   <span class="flex items-center">
     <mat-paginator
       class="mat-elevation-z0"
-      [length]="total"
-      [pageIndex]="search.page - 1"
-      [pageSize]="search.perPage"
+      [length]="usersPage.total"
+      [pageIndex]="(usersPage.query.page ?? 1) - 1"
+      [pageSize]="usersPage.query.perPage ?? 25"
       [pageSizeOptions]="[10, 25, 50, 100]"
-      (page)="onPage($event)"
+      (page)="usersPage.onPage($event)"
     ></mat-paginator>
     <span class="grow"></span>
     <button color="primary" mat-raised-button (click)="showUserModal()">Add New User</button>
