@@ -17,6 +17,14 @@
   </div>
 
   <!-- Table -->
+  @if (usersPage.loading) {
+    <p class="p-4">Loading users...</p>
+  } @else if (usersPage.error) {
+    <div class="flex items-center gap-3 p-4">
+      <span>Unable to load users.</span>
+      <button mat-button type="button" (click)="usersPage.reload()">Try again</button>
+    </div>
+  }
   <table
     class="f-table selectable"
     mat-table
@@ -24,6 +32,7 @@
     matSortActive="created_at"
     matSortDirection="asc"
     [dataSource]="usersPage.items"
+    [hidden]="usersPage.loading || usersPage.error"
     (matSortChange)="sortData($event)"
   >
     <ng-container matColumnDef="avatar">
@@ -85,7 +94,7 @@
     <tr *matRowDef="let row; columns: displayedColumns" mat-row></tr>
     <tr *matNoDataRow class="mat-row">
       <td class="mat-cell p-4" [attr.colspan]="displayedColumns.length">
-        {{ usersPage.loading ? 'Loading users...' : 'No users match this search' }}
+        No users match this search
       </td>
     </tr>
   </table>
@@ -94,6 +103,7 @@
   <span class="flex items-center">
     <mat-paginator
       class="mat-elevation-z0"
+      [hidden]="usersPage.loading || usersPage.error"
       [length]="usersPage.total"
       [pageIndex]="(usersPage.query.page ?? 1) - 1"
       [pageSize]="usersPage.query.perPage ?? 25"
