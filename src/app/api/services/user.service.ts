@@ -5,6 +5,7 @@ import {Observable, map} from 'rxjs';
 import {UnitRole, UnitService, User} from 'src/app/api/models/doubtfire-model';
 import {AppInjector} from 'src/app/app-injector';
 import API_URL from 'src/app/config/constants/apiUrl';
+import {MappingFunctions} from './mapping-fn';
 
 interface UnitMembershipResponse {
   kind: 'staff' | 'student';
@@ -18,7 +19,13 @@ interface UnitMembershipResponse {
 }
 
 export type UserSortField =
-  'first_name' | 'last_name' | 'username' | 'email' | 'system_role' | 'observe_all_units';
+  | 'created_at'
+  | 'first_name'
+  | 'last_name'
+  | 'username'
+  | 'email'
+  | 'system_role'
+  | 'observe_all_units';
 
 export interface UserSearchQuery {
   query?: string;
@@ -84,11 +91,15 @@ export class UserService extends CachedEntityService<User> {
       'acceptedTiiEula',
       'timezone',
       'autoTimezone',
+      {
+        keys: 'createdAt',
+        toEntityFn: MappingFunctions.mapDate,
+      },
     );
 
     this._currentUser = this.anonymousUser;
 
-    this.mapping.mapAllKeysToJsonExcept('id');
+    this.mapping.mapAllKeysToJsonExcept('id', 'createdAt');
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any
@@ -130,7 +141,7 @@ export class UserService extends CachedEntityService<User> {
     let params = new HttpParams()
       .set('page', search.page ?? 1)
       .set('per_page', search.perPage ?? 25)
-      .set('sort', search.sort ?? 'first_name')
+      .set('sort', search.sort ?? 'created_at')
       .set('direction', search.direction ?? 'asc');
     if (search.query?.trim()) {
       params = params.set('query', search.query.trim());

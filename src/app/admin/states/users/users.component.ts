@@ -25,11 +25,12 @@ export class FUsersComponent implements OnInit, OnDestroy {
     'email',
     'systemRole',
     'observeAllUnits',
+    'createdAt',
   ];
   public users: User[] = [];
   public total = 0;
   public loading = false;
-  public search: UserSearchQuery = {page: 1, perPage: 25, sort: 'first_name', direction: 'asc'};
+  public search: UserSearchQuery = {page: 1, perPage: 25, sort: 'created_at', direction: 'asc'};
   public filter = '';
 
   // Emits whenever the page should be fetched again; switchMap drops stale responses
@@ -122,10 +123,10 @@ export class FUsersComponent implements OnInit, OnDestroy {
   }
 
   public sortData(sort: Sort) {
-    // Column sort ids are the API's sort names; clearing the sort goes back to first name
+    // Column sort ids are the API's sort names; clearing the sort goes back to oldest first
     this.search = sort.direction
       ? {...this.search, sort: sort.active as UserSortField, direction: sort.direction, page: 1}
-      : {...this.search, sort: 'first_name', direction: 'asc', page: 1};
+      : {...this.search, sort: 'created_at', direction: 'asc', page: 1};
     this.reload$.next();
   }
 
