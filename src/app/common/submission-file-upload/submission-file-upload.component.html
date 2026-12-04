@@ -1,0 +1,221 @@
+@if (!isUploading) {
+  <div class="flex flex-col gap-2">
+    <div class="flex items-center justify-between gap-2">
+      <span class="flex flex-wrap items-baseline gap-x-2">
+        <span class="text-gray-600">
+          {{ selectedCount }} of {{ rows.length }}
+          {{ rows.length === 1 ? 'file' : 'files' }} selected
+        </span>
+        <span class="text-sm text-gray-500">You can drop a file onto any row</span>
+      </span>
+      <button
+        mat-button
+        type="button"
+        [disabled]="selectedCount === 0 || loadingPreviousFiles"
+        (click)="clearAll()"
+      >
+        Clear all
+      </button>
+    </div>
+
+    @if (loadingPreviousFiles) {
+      <div class="flex flex-col gap-1 text-sm text-gray-600">
+        <span>Loading the files from your last submission…</span>
+        <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+      </div>
+    }
+
+    @if (previousFilesFailed) {
+      <p class="text-sm text-gray-600">
+        We couldn't load the files from your last submission, so please choose them again.
+      </p>
+    }
+
+    @if (showUnchangedMessage) {
+      <p class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+        Replace at least one file before resubmitting based on your tutor's feedback.
+      </p>
+    }
+
+    @for (row of rows; track row.key) {
+      <div
+        class="flex items-center gap-2 rounded-lg border-2 px-2 py-1 transition-colors"
+        [class.bg-blue-50]="row.dragOver"
+        [class.border-amber-400]="isSameAsLastSubmission(row) && !row.dragOver && !row.invalid"
+        [class.border-blue-500]="row.dragOver"
+        [class.border-dashed]="!row.file"
+        [class.border-gray-200]="
+          row.file && !row.dragOver && !row.invalid && !isSameAsLastSubmission(row)
+        "
+        [class.border-gray-300]="!row.file && !row.dragOver && !row.invalid"
+        [class.border-red-400]="row.invalid && !row.dragOver"
+        (dragleave)="onDragLeave($event, row)"
+        (dragover)="onDragOver($event, row)"
+        (drop)="onFileDropped($event, row)"
+      >
+        <button
+          class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md p-1 text-left"
+          type="button"
+          [attr.aria-label]="(row.file ? 'Replace file for ' : 'Choose file for ') + row.name"
+          (click)="fileInput.click()"
+        >
+          <span class="relative shrink-0">
+            <span
+              class="flex size-12 items-center justify-center overflow-hidden rounded-md bg-gray-100"
+            >
+              @switch (thumbnailFor(row)) {
+                @case ('image') {
+                  <img
+                    alt=""
+                    class="size-full object-cover"
+                    [src]="row.previewUrl"
+                    (error)="onPreviewError(row)"
+                  />
+                }
+                @case ('pdf') {
+                  <mat-icon class="text-red-600">picture_as_pdf</mat-icon>
+                }
+                @case ('badge') {
+                  <span class="px-1 font-mono text-[11px] font-semibold text-gray-700 uppercase">
+                    {{ extensionLabel(row.file) }}
+                  </span>
+                }
+                @default {
+                  <mat-icon class="text-gray-500">{{ row.icon }}</mat-icon>
+                }
+              }
+            </span>
+            @if (row.file && !row.checking) {
+              <mat-icon
+                aria-hidden="true"
+                class="absolute -right-1.5 -bottom-1.5 size-[18px]! rounded-full bg-white text-[18px]! text-green-600"
+              >
+                check_circle
+              </mat-icon>
+            }
+          </span>
+
+          <span class="flex min-w-0 flex-col">
+            <span class="flex min-w-0 flex-wrap items-center gap-x-2">
+              <span class="truncate font-medium text-gray-900" [matTooltip]="row.name">
+                {{ row.name }}
+              </span>
+              @if (!row.invalid && isSameAsLastSubmission(row)) {
+                <span class="inline-flex shrink-0 items-center gap-1 text-sm text-amber-800">
+                  <mat-icon aria-hidden="true" class="size-4! text-[16px]! leading-none!">
+                    info
+                  </mat-icon>
+                  Same as your last submission
+                </span>
+              }
+            </span>
+            @if (row.invalid) {
+              <span class="text-sm text-red-600">
+                Invalid file. Accepts: {{ acceptedList(row) }}
+              </span>
+            } @else if (row.file && row.fromLastSubmission) {
+              <span class="truncate text-sm text-gray-500">
+                From your last submission · {{ formatSize(row.file.size) }}
+              </span>
+            } @else if (row.file) {
+              <span class="truncate text-sm text-gray-500">
+                {{ row.file.name }} · {{ formatSize(row.file.size) }}
+              </span>
+            } @else {
+              <span class="text-sm text-gray-500">{{ dropHint(row) }}</span>
+            }
+          </span>
+        </button>
+
+        <input
+          #fileInput
+          class="hidden"
+          type="file"
+          [accept]="row.accept"
+          [attr.aria-label]="'Choose file for ' + row.name"
+          [id]="'submission-file-' + row.key"
+          (change)="onFileSelected($event, row)"
+        />
+
+        @if (canUndo(row)) {
+          <button
+            mat-icon-button
+            matTooltip="Undo: put back the file from your last submission"
+            type="button"
+            [attr.aria-label]="'Undo, put back the last submitted file for ' + row.name"
+            (click)="undoRow(row)"
+          >
+            <mat-icon>undo</mat-icon>
+          </button>
+        }
+
+        @if (row.file) {
+          <button
+            mat-icon-button
+            matTooltip="Replace file"
+            type="button"
+            [attr.aria-label]="'Replace file for ' + row.name"
+            (click)="fileInput.click()"
+          >
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            matTooltip="Remove file"
+            type="button"
+            [attr.aria-label]="'Remove file for ' + row.name"
+            (click)="removeFile(row)"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        } @else {
+          <button mat-stroked-button type="button" (click)="fileInput.click()">Choose file</button>
+        }
+      </div>
+    }
+  </div>
+} @else {
+  @if (!uploadingInfo?.complete) {
+    <div class="flex min-h-75 w-full flex-col items-center justify-center gap-3">
+      <div class="flex items-center justify-center gap-1">
+        @for (row of rows; track row.key) {
+          <mat-icon class="size-[75px]! text-[75px]!">{{ row.icon }}</mat-icon>
+        }
+        <mat-icon class="size-[75px]! text-[75px]!">arrow_right_alt</mat-icon>
+        <i class="logo size-[75px]"></i>
+      </div>
+
+      <mat-progress-bar mode="determinate" [value]="uploadingInfo?.progress ?? 0">
+      </mat-progress-bar>
+    </div>
+  } @else {
+    <div class="flex min-h-75 flex-col items-center justify-center gap-3">
+      <div class="flex w-full items-center justify-center gap-3">
+        <mat-icon
+          class="size-[50px]! text-[50px]!"
+          [color]="uploadingInfo.success ? 'primary' : 'warn'"
+        >
+          {{ uploadingInfo.success ? 'check_circle' : 'cancel' }}
+        </mat-icon>
+
+        <strong class="text-2xl">
+          File Upload {{ uploadingInfo.success ? 'Successful' : 'Failed' }}
+        </strong>
+      </div>
+
+      @if (!uploadingInfo.success) {
+        <div class="flex max-w-xl flex-col items-center justify-center">
+          <hr class="border-b border-gray-300" />
+          <p><strong>Error Message:</strong> {{ uploadingInfo.error }}</p>
+
+          <div class="flex gap-3">
+            <button color="primary" mat-button type="button" (click)="retryUpload()">
+              Retry Upload
+            </button>
+            <button mat-button type="button" (click)="cancelAfterFailure()">Cancel</button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+}
