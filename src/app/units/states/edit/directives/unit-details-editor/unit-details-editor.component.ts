@@ -203,7 +203,9 @@ export class UnitDetailsEditorComponent implements OnInit {
 
   ngOnInit(): void {
     this.teachingPeriodService.query().subscribe((periods) => {
-      this.teachingPeriods = periods;
+      this.teachingPeriods = [...periods].sort(
+        (a, b) => b.startDate.getTime() - a.startDate.getTime(),
+      );
     });
 
     this.unit.taskDefinitionCache.values.subscribe((taskDefs) => {
