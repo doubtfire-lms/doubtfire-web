@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-46](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-45...v11.1.0-46) (2026-12-06)
+
+
+### Bug Fixes
+
+* redirect to home when the project dashboard fails to load ([a675100](https://github.com/b0ink/doubtfire-deploy/commit/a675100ef409d995cdeceed7177c96276f8de932))
+
 ## [11.1.0-45](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-44...v11.1.0-45) (2026-12-06)
 
 
