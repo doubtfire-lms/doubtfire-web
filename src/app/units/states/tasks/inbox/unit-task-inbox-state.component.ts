@@ -82,13 +82,16 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
     taskKey: TaskKey | null;
     source: TaskSource;
     selectedTask: Task | null;
+    preserveSelectedTask: boolean;
     onSelectedTaskChange: (task: Task | null) => void;
     taskDefMode: boolean;
   } = {
     taskKey: null,
     source: null,
     selectedTask: null,
+    preserveSelectedTask: false,
     onSelectedTaskChange: (task: Task | null) => {
+      this.taskData.preserveSelectedTask = false;
       this.taskData.selectedTask = task;
       this.taskData.taskKey = task?.taskKey() ?? null;
       this.setTaskKeyAsUrlParams(task);
@@ -153,6 +156,7 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
   private clearSelectedTask(): void {
     this.taskData.selectedTask = null;
     this.taskData.taskKey = null;
+    this.taskData.preserveSelectedTask = false;
     this.selectedTaskService.setSelectedTask(null);
   }
 
@@ -235,6 +239,17 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
 
   private loadInboxData(unit: Unit): Observable<Project[]> {
     this.unit = unit;
+    if (this.routeMode === 'inbox') {
+      const inboxReturn = this.selectedTaskService.takeInboxReturn(unit.id);
+      if (inboxReturn) {
+        this.taskData.taskKey = inboxReturn.taskKey;
+        this.taskData.selectedTask = inboxReturn.task;
+        this.taskData.preserveSelectedTask = true;
+        if (inboxReturn.task) {
+          this.selectedTaskService.setSelectedTask(inboxReturn.task);
+        }
+      }
+    }
     this.unitRole = this.findUnitRole(unit.id);
     if (this.unitRole) {
       this.unitRole.unit = unit;
