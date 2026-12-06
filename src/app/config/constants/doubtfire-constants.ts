@@ -13,6 +13,7 @@ interface SettingsResponseFormat {
   tiiEnabled: boolean;
   d2lEnabled: boolean;
   ltiEnabled: boolean;
+  maxSubmissionFileSize: number;
 }
 
 export interface LogoSettings {
@@ -73,6 +74,13 @@ export class DoubtfireConstants {
    */
   public IsTiiEnabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
+  /**
+   * Per-file task submission limit in bytes, or null until settings load.
+   */
+  public MaxSubmissionFileSize: BehaviorSubject<number | null> = new BehaviorSubject<number | null>(
+    null,
+  );
+
   private readonly settingsUrl: string = `${this.API_URL}/settings`;
 
   constructor(handler: HttpBackend) {
@@ -101,6 +109,7 @@ export class DoubtfireConstants {
         this.IsTiiEnabled.next(result.tiiEnabled);
         this.IsD2LEnabled.next(result.d2lEnabled);
         this.IsLtiEnabled.next(result.ltiEnabled === true);
+        this.MaxSubmissionFileSize.next(result.maxSubmissionFileSize ?? null);
 
         this.LogoSettings.next({
           hasLogo: result.hasLogo,

@@ -8,6 +8,7 @@ import {TaskService} from 'src/app/api/services/task.service';
 import {FileUploaderComponent} from 'src/app/common/file-uploader/file-uploader.component';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {EmojiService} from 'src/app/common/services/emoji.service';
+import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {PrivacyPolicy} from 'src/app/config/privacy-policy/privacy-policy';
 import {SubmissionRequestDeniedModalComponent} from '../submission-request-denied-modal/submission-request-denied-modal.component';
 
@@ -103,7 +104,12 @@ export class UploadSubmissionModalComponent implements OnInit {
     private privacyPolicyService: PrivacyPolicy,
     private alertService: AlertService,
     private emojiService: EmojiService,
+    private constants: DoubtfireConstants,
   ) {}
+
+  public get maxFileSize(): number | null {
+    return this.constants.MaxSubmissionFileSize.value;
+  }
 
   ngOnInit(): void {
     this.submissionTypeOptions = this.buildSubmissionTypeOptions();
