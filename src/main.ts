@@ -10,6 +10,7 @@ if (environment.sentryDsn) {
   Sentry.init({
     dsn: environment.sentryDsn,
     tunnel: '/api/client-reports',
+    transportOptions: {headers: {'ngsw-bypass': 'true'}},
     release: environment.sentryRelease || undefined,
     dist: environment.sentryDist || undefined,
     integrations: [Sentry.browserTracingIntegration(), Sentry.replayIntegration()],
