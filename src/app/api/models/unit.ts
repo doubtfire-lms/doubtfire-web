@@ -60,7 +60,7 @@ import {MarkingSession} from './marking-session';
 import {SidekiqJob} from './sidekiq-job';
 import {expandTaskCompletionSnapshot} from './task-completion-snapshot';
 import {TaskPrerequisite} from './task-prerequisite';
-import {UnitContentLink} from './unit-content-link';
+import {UnitContentLink, UnitContentSite} from './unit-content-link';
 
 export interface GradeDefinition {
   id: string;
@@ -146,6 +146,8 @@ export class Unit extends Entity {
     new EntityCache<TaskOutcomeAlignment>();
   public readonly unitContentLinkCache: EntityCache<UnitContentLink> =
     new EntityCache<UnitContentLink>();
+  public readonly unitContentSiteCache: EntityCache<UnitContentSite> =
+    new EntityCache<UnitContentSite>();
 
   readonly staffCache: EntityCache<UnitRole> = new EntityCache<UnitRole>();
 

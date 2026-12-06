@@ -13,6 +13,7 @@ interface SettingsResponseFormat {
   tiiEnabled: boolean;
   d2lEnabled: boolean;
   ltiEnabled: boolean;
+  maxSubmissionFileSize: number;
 }
 
 export interface LogoSettings {
@@ -73,6 +74,13 @@ export class DoubtfireConstants {
    */
   public IsTiiEnabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
+  /**
+   * Per-file task submission limit in bytes, or null until settings load.
+   */
+  public MaxSubmissionFileSize: BehaviorSubject<number | null> = new BehaviorSubject<number | null>(
+    null,
+  );
+
   private readonly settingsUrl: string = `${this.API_URL}/settings`;
 
   constructor(handler: HttpBackend) {
@@ -85,7 +93,7 @@ export class DoubtfireConstants {
   private loadSignoutUrl() {
     const url: string = `${this.API_URL}/auth/signout_url`;
 
-    this.http.get<SignOutUrlResponseFormat>(url).subscribe(
+    this.http.get<SignOutUrlResponseFormat>(url, {headers: {'ngsw-bypass': 'true'}}).subscribe(
       (result) => (this.SignoutURL = result.auth_signout_url),
       (error) => console.error(error),
     );
@@ -93,18 +101,21 @@ export class DoubtfireConstants {
 
   // publish update to ExternalName when get request finishes.
   private loadSettings() {
-    this.http.get<SettingsResponseFormat>(this.settingsUrl).subscribe((result) => {
-      this.ExternalName.next(result.externalName);
-      this.IsOverseerEnabled.next(result.overseerEnabled);
-      this.IsTiiEnabled.next(result.tiiEnabled);
-      this.IsD2LEnabled.next(result.d2lEnabled);
-      this.IsLtiEnabled.next(result.ltiEnabled === true);
+    this.http
+      .get<SettingsResponseFormat>(this.settingsUrl, {headers: {'ngsw-bypass': 'true'}})
+      .subscribe((result) => {
+        this.ExternalName.next(result.externalName);
+        this.IsOverseerEnabled.next(result.overseerEnabled);
+        this.IsTiiEnabled.next(result.tiiEnabled);
+        this.IsD2LEnabled.next(result.d2lEnabled);
+        this.IsLtiEnabled.next(result.ltiEnabled === true);
+        this.MaxSubmissionFileSize.next(result.maxSubmissionFileSize ?? null);
 
-      this.LogoSettings.next({
-        hasLogo: result.hasLogo,
-        logoUrl: result.logoUrl,
-        logoLinkUrl: result.logoLinkUrl,
+        this.LogoSettings.next({
+          hasLogo: result.hasLogo,
+          logoUrl: result.logoUrl,
+          logoLinkUrl: result.logoLinkUrl,
+        });
       });
-    });
   }
 }

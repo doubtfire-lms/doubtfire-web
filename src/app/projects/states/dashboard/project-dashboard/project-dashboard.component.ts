@@ -198,7 +198,15 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
           mappingCompleteCallback: (project: Project) => this.loadUnit(project),
         },
       )
-      .subscribe();
+      .subscribe({
+        error: () => {
+          const cachedProject = this.projectService.cache.get(projectId);
+          if (cachedProject && !cachedProject.unit) {
+            this.projectService.cache.delete(projectId);
+          }
+          this.router.navigate(['/home']);
+        },
+      });
   }
 
   private loadUnit(project: Project): void {

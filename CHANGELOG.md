@@ -2,6 +2,77 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-47](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-46...v11.1.0-47) (2026-12-06)
+
+
+### Features
+
+* reject oversized submission files before uploading ([f07ff7e](https://github.com/b0ink/doubtfire-deploy/commit/f07ff7e9021c22acb75c70a32e5623a6a3fd8e91))
+
+## [11.1.0-46](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-45...v11.1.0-46) (2026-12-06)
+
+
+### Bug Fixes
+
+* redirect to home when the project dashboard fails to load ([a675100](https://github.com/b0ink/doubtfire-deploy/commit/a675100ef409d995cdeceed7177c96276f8de932))
+
+## [11.1.0-45](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-44...v11.1.0-45) (2026-12-06)
+
+
+### Bug Fixes
+
+* polyfill Map.getOrInsertComputed for Safari 18 PDFs ([a04d162](https://github.com/b0ink/doubtfire-deploy/commit/a04d16263478923ee04ae2049c9382a51f366baa))
+
+## [11.1.0-44](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-43...v11.1.0-44) (2026-12-06)
+
+
+### Bug Fixes
+
+* load historical unit roles in view all ([#1841](https://github.com/b0ink/doubtfire-deploy/issues/1841)) ([8618c0d](https://github.com/b0ink/doubtfire-deploy/commit/8618c0d7f567b5abd4d28d407b4b237f02bf3dc5))
+
+## [11.1.0-43](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-42...v11.1.0-43) (2026-12-06)
+
+
+### Features
+
+* show date ranges in unit teaching period options ([c66e414](https://github.com/b0ink/doubtfire-deploy/commit/c66e4141482b5bf2c46cc41a5dc1be6666661e4f))
+
+
+### Bug Fixes
+
+* bypass service worker for API requests ([#1840](https://github.com/b0ink/doubtfire-deploy/issues/1840)) ([2849df8](https://github.com/b0ink/doubtfire-deploy/commit/2849df8428337ee46e354a4263a45cc123b1fed7))
+* scope unit content site cache to each unit ([7483f98](https://github.com/b0ink/doubtfire-deploy/commit/7483f98b7fbadd444c7695f6cd62b209d2736a9b))
+* sort unit teaching periods by latest start date ([611b8f5](https://github.com/b0ink/doubtfire-deploy/commit/611b8f53c07c223c9f8c7bb5e70626b537cfc6d9))
+
+## [11.1.0-42](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-41...v11.1.0-42) (2026-12-04)
+
+
+### Bug Fixes
+
+* ignore expected 419 errors in Sentry ([05f2357](https://github.com/b0ink/doubtfire-deploy/commit/05f2357758c19014177805de10ea8039fe492a34))
+* stop the progress dashboard refetching unit content links ([c87351c](https://github.com/b0ink/doubtfire-deploy/commit/c87351c7182252c3c6c821c651596b948de77ab3))
+
+## [11.1.0-41](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-40...v11.1.0-41) (2026-12-04)
+
+
+### Bug Fixes
+
+* refresh PDF worker URL to bypass stale service worker cache ([4fd4f88](https://github.com/b0ink/doubtfire-deploy/commit/4fd4f88fddb53d08a06e351cb2269bfa80c3b384))
+
+## [11.1.0-40](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-39...v11.1.0-40) (2026-12-04)
+
+
+### Bug Fixes
+
+* serve PDF worker modules with JavaScript MIME type ([f4d3d4c](https://github.com/b0ink/doubtfire-deploy/commit/f4d3d4c619b15b50979023cb94576c82344fd25f))
+
+## [11.1.0-39](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-38...v11.1.0-39) (2026-12-04)
+
+
+### Bug Fixes
+
+* stop duplicate and no-response HTTP errors reaching Sentry ([68d9f2f](https://github.com/b0ink/doubtfire-deploy/commit/68d9f2fbe9782fcbb6b620167ef1ab17a1b5980d))
+
 ## [11.1.0-38](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-37...v11.1.0-38) (2026-12-04)
 
 

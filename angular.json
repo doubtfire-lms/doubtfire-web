@@ -41,7 +41,7 @@
               {
                 "glob": "pdf.worker.min.mjs",
                 "input": "./node_modules/pdfjs-dist/legacy/build",
-                "output": "/assets/pdfjs/"
+                "output": "/assets/pdfjs-module/"
               },
               {
                 "glob": "{katex.min.css,fonts/*.woff2}",

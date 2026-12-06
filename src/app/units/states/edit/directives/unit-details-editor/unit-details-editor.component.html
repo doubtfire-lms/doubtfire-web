@@ -24,9 +24,17 @@
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Teaching Period</mat-label>
       <mat-select placeholder="Select Teaching Period" [(ngModel)]="unit.teachingPeriod">
+        <mat-select-trigger>{{ unit.teachingPeriod?.name }}</mat-select-trigger>
         <mat-option [value]="undefined">None</mat-option>
         @for (period of teachingPeriods; track period) {
-          <mat-option [value]="period">{{ period.name }}</mat-option>
+          <mat-option [value]="period">
+            <span class="flex flex-col leading-tight">
+              <span>{{ period.name }}</span>
+              <span class="text-xs text-gray-500">
+                {{ period.startDate | date: 'd MMM y' }} – {{ period.endDate | date: 'd MMM y' }}
+              </span>
+            </span>
+          </mat-option>
         }
       </mat-select>
     </mat-form-field>
