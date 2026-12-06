@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-47](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-46...v11.1.0-47) (2026-12-06)
+
+
+### Features
+
+* reject oversized submission files before uploading ([f07ff7e](https://github.com/b0ink/doubtfire-deploy/commit/f07ff7e9021c22acb75c70a32e5623a6a3fd8e91))
+
 ## [11.1.0-46](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-45...v11.1.0-46) (2026-12-06)
 
 
