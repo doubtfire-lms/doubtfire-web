@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-45](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-44...v11.1.0-45) (2026-12-06)
+
+
+### Bug Fixes
+
+* polyfill Map.getOrInsertComputed for Safari 18 PDFs ([a04d162](https://github.com/b0ink/doubtfire-deploy/commit/a04d16263478923ee04ae2049c9382a51f366baa))
+
 ## [11.1.0-44](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-43...v11.1.0-44) (2026-12-06)
 
 
