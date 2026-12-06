@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-43](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-42...v11.1.0-43) (2026-12-06)
+
+
+### Features
+
+* show date ranges in unit teaching period options ([c66e414](https://github.com/b0ink/doubtfire-deploy/commit/c66e4141482b5bf2c46cc41a5dc1be6666661e4f))
+
+
+### Bug Fixes
+
+* bypass service worker for API requests ([#1840](https://github.com/b0ink/doubtfire-deploy/issues/1840)) ([2849df8](https://github.com/b0ink/doubtfire-deploy/commit/2849df8428337ee46e354a4263a45cc123b1fed7))
+* scope unit content site cache to each unit ([7483f98](https://github.com/b0ink/doubtfire-deploy/commit/7483f98b7fbadd444c7695f6cd62b209d2736a9b))
+* sort unit teaching periods by latest start date ([611b8f5](https://github.com/b0ink/doubtfire-deploy/commit/611b8f53c07c223c9f8c7bb5e70626b537cfc6d9))
+
 ## [11.1.0-42](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-41...v11.1.0-42) (2026-12-04)
 
 
