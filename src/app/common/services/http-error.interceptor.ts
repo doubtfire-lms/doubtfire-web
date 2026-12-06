@@ -157,12 +157,27 @@ export class HttpErrorInterceptor implements HttpInterceptor {
   }
 
   reportError(message: string, statusCode: number, request: HttpRequest<any>) {
+    // Authentication failures are handled by token refresh or sign-out.
+    if (statusCode === 419) {
+      return;
+    }
+
     const url = new URL(request.url, window.location.href);
     // Group requests to the same endpoint without exposing record IDs, file paths, or query values.
     const route = url.pathname
       .replace(/\/(?:\d+|[0-9a-f]{8}-[0-9a-f-]{27,}|[0-9a-f]{16,})(?=\/|$)/gi, '/:id')
       .replace(/\/files\/.*$/, '/files/:path');
     const method = request.method;
+
+    // Status 0 means no response (offline, sleep, cancelled), so keep it as context only.
+    if (statusCode === 0) {
+      Sentry.addBreadcrumb({
+        category: 'http',
+        level: 'warning',
+        message: `${method} ${route}: no response`,
+      });
+      return;
+    }
 
     Sentry.captureException(new HttpRequestError(`${method} ${route}: ${message}`, statusCode), {
       fingerprint: ['http-request-error', `${statusCode}`, method, url.host, route],

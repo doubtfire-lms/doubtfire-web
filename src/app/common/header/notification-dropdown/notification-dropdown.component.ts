@@ -47,7 +47,7 @@ export class NotificationDropdownComponent implements OnInit, OnDestroy {
       .getNotifications({state: 'unread', page: 1, perPage: 5})
       .subscribe({
         next: (page) => {
-          this.groups = page.groups;
+          this.groups = page.items;
           this.loading = false;
         },
         error: () => {

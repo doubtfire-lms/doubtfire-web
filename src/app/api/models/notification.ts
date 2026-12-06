@@ -1,3 +1,4 @@
+import type {Page, PageQuery} from './page';
 import type {TaskStatusEnum} from './task-status';
 
 export type NotificationKind =
@@ -123,20 +124,14 @@ export interface NotificationGroup {
   summary: string;
 }
 
-export interface NotificationPage {
-  groups: NotificationGroup[];
-  page: number;
-  perPage: number;
-  total: number;
+export interface NotificationPage extends Page<NotificationGroup> {
   unreadCount: number;
   unreadCountsByUnit: Record<number, number>;
 }
 
-export interface NotificationQuery {
+export interface NotificationQuery extends PageQuery {
   state?: NotificationState;
   unitId?: number;
   kinds?: NotificationKind[];
   query?: string;
-  page?: number;
-  perPage?: number;
 }

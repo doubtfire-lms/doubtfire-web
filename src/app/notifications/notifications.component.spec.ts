@@ -20,7 +20,7 @@ describe('NotificationsComponent', () => {
   const projects: BehaviorSubject<Project[]> = new BehaviorSubject([]);
   const getNotifications = vi.fn(() =>
     of({
-      groups: [],
+      items: [],
       page: 1,
       perPage: 25,
       total: 0,
@@ -39,6 +39,7 @@ describe('NotificationsComponent', () => {
           useValue: {
             startCountUpdates: vi.fn(),
             stopCountUpdates,
+            unreadCount$: of(0),
             unreadCountsByUnit$: of({3: 2}),
             getNotifications,
             markRead,
@@ -196,7 +197,7 @@ describe('NotificationsComponent', () => {
   });
 
   it('applies unit and read-state filters immediately', () => {
-    component.page = 3;
+    component.notificationsPage.query.page = 3;
     component.unitChanged(4);
     component.stateChanged('read');
 
@@ -225,6 +226,19 @@ describe('NotificationsComponent', () => {
       unitId: undefined,
       query: 'portfolio',
       page: 1,
+      perPage: 25,
+    });
+  });
+
+  it('loads the selected notification page', () => {
+    component.loadNotifications();
+    component.notificationsPage.onPage({pageIndex: 1, pageSize: 25, length: 50});
+
+    expect(getNotifications).toHaveBeenLastCalledWith({
+      state: 'all',
+      unitId: undefined,
+      query: '',
+      page: 2,
       perPage: 25,
     });
   });

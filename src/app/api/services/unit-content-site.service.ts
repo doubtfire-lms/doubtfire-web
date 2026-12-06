@@ -29,8 +29,16 @@ export class UnitContentSiteService extends CachedEntityService<UnitContentSite>
     );
   }
 
-  public getForUnit(unit: Unit): Observable<UnitContentSite[]> {
-    return this.query({unitId: unit.id}, {endpointFormat: this.collectionEndpointFormat});
+  public getForUnit(unit: Unit, refresh = false): Observable<UnitContentSite[]> {
+    const pathIds = {unitId: unit.id};
+    const options = {
+      endpointFormat: this.collectionEndpointFormat,
+      cache: unit.unitContentSiteCache,
+      sourceCache: unit.unitContentSiteCache,
+      onQueryCacheReturn: 'previousQuery' as const,
+    };
+
+    return refresh ? this.fetchAll(pathIds, options) : this.query(pathIds, options);
   }
 
   public archiveUrlForUnit(unit: Unit, site: UnitContentSite): string {
@@ -48,6 +56,7 @@ export class UnitContentSiteService extends CachedEntityService<UnitContentSite>
       {
         body: formData,
         endpointFormat: this.collectionEndpointFormat,
+        cache: unit.unitContentSiteCache,
       },
     );
   }
@@ -67,12 +76,13 @@ export class UnitContentSiteService extends CachedEntityService<UnitContentSite>
         body: formData,
         entity: site,
         endpointFormat: this.endpointFormat,
+        cache: unit.unitContentSiteCache,
       },
     );
   }
 
   public deleteForUnit(unit: Unit, site: UnitContentSite): Observable<boolean> {
-    return this.delete<boolean>({unitId: unit.id, id: site.id});
+    return this.delete<boolean>({unitId: unit.id, id: site.id}, {cache: unit.unitContentSiteCache});
   }
 
   public updateForUnit(
@@ -84,6 +94,7 @@ export class UnitContentSiteService extends CachedEntityService<UnitContentSite>
       {unitId: unit.id, id: site.id},
       {
         entity: site,
+        cache: unit.unitContentSiteCache,
         body: {
           name: changes.name,
           root_dir: changes.rootDir,

@@ -52,17 +52,17 @@ describe('NotificationService', () => {
     let summary: string;
 
     service.getNotifications({state: 'unread'}).subscribe((page) => {
-      summary = page.groups[0].summary;
+      summary = page.items[0].summary;
       expect(page.unreadCount).toBe(1);
-      expect(page.groups[0].projectId).toBe(42);
-      expect(page.groups[0].task?.projectId).toBe(42);
-      expect(page.groups[0].destination).toEqual({type: 'unit_inbox', unitId: 3});
-      expect(page.groups[0].latestAt).toBeInstanceOf(Date);
-      expect(page.groups[0].messageSubject).toBe('Important update');
-      expect(page.groups[0].messageBody).toBe('Full message');
-      expect(page.groups[0].weeklySummary?.receivedComments).toBe(3);
-      expect(page.groups[0].weeklySummary?.topTasks[0].reasonLabel).toBe('Due soon');
-      expect(page.groups[0].weeklySummary?.topTasks[0].status).toBe('fix_and_resubmit');
+      expect(page.items[0].projectId).toBe(42);
+      expect(page.items[0].task?.projectId).toBe(42);
+      expect(page.items[0].destination).toEqual({type: 'unit_inbox', unitId: 3});
+      expect(page.items[0].latestAt).toBeInstanceOf(Date);
+      expect(page.items[0].messageSubject).toBe('Important update');
+      expect(page.items[0].messageBody).toBe('Full message');
+      expect(page.items[0].weeklySummary?.receivedComments).toBe(3);
+      expect(page.items[0].weeklySummary?.topTasks[0].reasonLabel).toBe('Due soon');
+      expect(page.items[0].weeklySummary?.topTasks[0].status).toBe('fix_and_resubmit');
       expect(page.unreadCountsByUnit).toEqual({3: 1});
     });
 
@@ -70,6 +70,8 @@ describe('NotificationService', () => {
       (candidate) =>
         candidate.url.endsWith('/api/notifications') && candidate.params.get('state') === 'unread',
     );
+    expect(request.request.params.get('page')).toBe('1');
+    expect(request.request.params.get('per_page')).toBe('25');
     request.flush({
       groups: [
         {

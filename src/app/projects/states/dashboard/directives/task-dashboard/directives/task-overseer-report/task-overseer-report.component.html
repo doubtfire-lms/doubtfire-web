@@ -196,7 +196,7 @@
                             <div class="flex-1 px-3">Expected Output</div>
                           </div>
                         }
-                        <ngx-monaco-diff-editor
+                        <f-monaco-diff-editor
                           [modifiedModel]="{
                             language: 'plaintext',
                             code: result.expectedOutput,
@@ -206,20 +206,20 @@
                             language: 'plaintext',
                             code: result.stdout,
                           }"
-                        ></ngx-monaco-diff-editor>
+                        ></f-monaco-diff-editor>
                       }
                     } @else if (viewOutput === 'your_output') {
-                      <ngx-monaco-editor
+                      <f-monaco-editor
                         class="w-full pt-6"
                         [options]="editorOptions"
                         [(ngModel)]="result.stdout"
-                      ></ngx-monaco-editor>
+                      ></f-monaco-editor>
                     } @else if (viewOutput === 'expected_output') {
-                      <ngx-monaco-editor
+                      <f-monaco-editor
                         class="w-full pt-6"
                         [options]="editorOptions"
                         [(ngModel)]="result.expectedOutput"
-                      ></ngx-monaco-editor>
+                      ></f-monaco-editor>
                     }
                   } @else if (result.stdout) {
                     <pre

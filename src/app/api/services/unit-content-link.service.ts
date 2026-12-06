@@ -28,13 +28,13 @@ export class UnitContentLinkService extends CachedEntityService<UnitContentLink>
       'contextKey',
       {
         keys: 'site',
-        toEntityFn: (data, key) => {
+        toEntityFn: (data, key, link: UnitContentLink) => {
           const site = data[key] as {id: number};
           if (!site) {
             return undefined;
           }
 
-          return this.unitContentSiteService.cache.getOrCreate(
+          return link.unit.unitContentSiteCache.getOrCreate(
             site.id,
             this.unitContentSiteService,
             site,

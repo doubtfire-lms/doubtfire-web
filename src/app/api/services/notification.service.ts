@@ -8,7 +8,6 @@ import {
   Subscription,
   catchError,
   debounceTime,
-  map,
   merge,
   switchMap,
   tap,
@@ -25,15 +24,7 @@ import {
 } from '../models/notification';
 import {AuthenticationService} from './authentication.service';
 import {CableService} from './cable.service';
-
-interface NotificationPageResponse {
-  groups: Record<string, unknown>[];
-  page: number;
-  per_page: number;
-  total: number;
-  unread_count: number;
-  unread_counts_by_unit: Record<string, number>;
-}
+import {PaginatedResourceService} from './paginated-resource.service';
 
 export type NotificationCableEvent = 'unread_count_changed' | 'reconnected';
 
@@ -63,6 +54,7 @@ export class NotificationService implements OnDestroy {
     private httpClient: HttpClient,
     private authenticationService: AuthenticationService,
     private cable: CableService,
+    private readonly paginatedResources: PaginatedResourceService,
   ) {
     this.refreshSubscription = this.refreshRequests
       .pipe(
@@ -144,10 +136,7 @@ export class NotificationService implements OnDestroy {
   }
 
   public getNotifications(query: NotificationQuery = {}): Observable<NotificationPage> {
-    let params = new HttpParams()
-      .set('state', query.state ?? 'all')
-      .set('page', query.page ?? 1)
-      .set('per_page', query.perPage ?? 25);
+    let params = new HttpParams().set('state', query.state ?? 'all');
 
     if (query.unitId) {
       params = params.set('unit_id', query.unitId);
@@ -159,20 +148,27 @@ export class NotificationService implements OnDestroy {
       params = params.append('kinds[]', kind);
     }
 
-    return this.httpClient.get<NotificationPageResponse>(`${API_URL}/notifications`, {params}).pipe(
-      map((response) => ({
-        groups: response.groups.map((group) => this.mapGroup(group)),
-        page: response.page,
-        perPage: response.per_page,
-        total: response.total,
-        unreadCount: response.unread_count,
-        unreadCountsByUnit: this.mapUnreadCountsByUnit(response.unread_counts_by_unit),
-      })),
-      tap((page) => {
-        this.unreadCountSubject.next(page.unreadCount);
-        this.unreadCountsByUnitSubject.next(page.unreadCountsByUnit);
-      }),
-    );
+    return this.paginatedResources
+      .getPage<
+        NotificationGroup,
+        {unreadCount: number; unreadCountsByUnit: Record<number, number>}
+      >(`${API_URL}/notifications`, query, {
+        params,
+        itemsKey: 'groups',
+        mapItem: (json) => this.mapGroup(json as Record<string, unknown>),
+        mapMetadata: (response) => ({
+          unreadCount: response['unread_count'] as number,
+          unreadCountsByUnit: this.mapUnreadCountsByUnit(
+            response['unread_counts_by_unit'] as Record<string, number>,
+          ),
+        }),
+      })
+      .pipe(
+        tap((page) => {
+          this.unreadCountSubject.next(page.unreadCount);
+          this.unreadCountsByUnitSubject.next(page.unreadCountsByUnit);
+        }),
+      );
   }
 
   public markRead(notificationIds: number[]): Observable<{count: number}> {
