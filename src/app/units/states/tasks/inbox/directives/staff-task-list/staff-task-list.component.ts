@@ -13,6 +13,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import {MatDialog} from '@angular/material/dialog';
+import {MatSnackBar} from '@angular/material/snack-bar';
 import {ActivatedRoute, Router} from '@angular/router';
 import {Observable, Subject, Subscription, takeUntil} from 'rxjs';
 import {
@@ -40,6 +41,7 @@ import {SidekiqProgressModalService} from 'src/app/common/modals/sidekiq-progres
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
+import {InboxFallbackSnackbarComponent} from '../../inbox-fallback-snackbar.component';
 import {BatchFeedbackWorkflowDialogComponent} from './batch-feedback-workflow-dialog/batch-feedback-workflow-dialog.component';
 
 type StaffTaskListViewType = 'inbox' | 'explorer' | 'moderation' | 'overflow';
@@ -136,6 +138,7 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
       includeWithdrawn?: boolean,
     ) => Observable<Task[]>;
     selectedTask: Task | null;
+    preserveSelectedTask?: boolean;
     taskKey: unknown;
     onSelectedTaskChange: (task: Task | null) => void;
     taskDefMode: boolean;
@@ -230,6 +233,7 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
 
   constructor(
     private selectedTaskService: SelectedTaskService,
+    private snackBar: MatSnackBar,
     private alertService: AlertService,
     private fileDownloaderService: FileDownloaderService,
     public dialog: MatDialog,
@@ -615,6 +619,7 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
     // Clear selected task only when the active filters hide it.
     if (
       this.taskData.selectedTask &&
+      !this.taskData.preserveSelectedTask &&
       !filteredTasks?.some((task) => task?.hasTaskKey(this.taskData.selectedTask.taskKey()))
     ) {
       this.setSelectedTask(null);
@@ -774,17 +779,26 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
           if (
             this.viewType === 'inbox' &&
             !this.watchingTaskKey &&
+            !this.taskData.preserveSelectedTask &&
             requestedTaskKey &&
             !this.filteredTasks?.some((task) => task?.hasTaskKey(requestedTaskKey))
           ) {
-            void this.router.navigate(['/units', this.unit.id, 'tasks', 'definition'], {
-              queryParams: {
-                students: 'all',
-                studentId: requestedTaskKey.studentId,
-                taskDefAbbr: requestedTaskKey.taskDefAbbr,
-              },
-              replaceUrl: true,
-            });
+            void this.router
+              .navigate(['/units', this.unit.id, 'tasks', 'definition'], {
+                queryParams: {
+                  students: 'all',
+                  studentId: requestedTaskKey.studentId,
+                  taskDefAbbr: requestedTaskKey.taskDefAbbr,
+                },
+                replaceUrl: true,
+              })
+              .then((opened) => {
+                if (opened) {
+                  this.snackBar.openFromComponent(InboxFallbackSnackbarComponent, {
+                    data: {unitId: this.unit.id, taskKey: requestedTaskKey},
+                  });
+                }
+              });
             return;
           }
 

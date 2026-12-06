@@ -3,6 +3,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {NO_ERRORS_SCHEMA} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {MatDialog} from '@angular/material/dialog';
+import {MatSnackBar} from '@angular/material/snack-bar';
 import {ActivatedRoute, Router} from '@angular/router';
 import {of} from 'rxjs';
 import {Task, TaskStatusEnum, UserService} from 'src/app/api/models/doubtfire-model';
@@ -52,8 +53,9 @@ const hotkeysServiceStub = {
 const emptyProvider = {};
 const userServiceStub = {currentUser: {systemRole: 'Tutor', name: 'Tutor'}};
 const routerStub = {
-  navigate: vi.fn(),
+  navigate: vi.fn(() => Promise.resolve(true)),
 };
+const snackBarStub = {openFromComponent: vi.fn()};
 
 describe('StaffTaskListComponent', () => {
   let component: StaffTaskListComponent;
@@ -64,6 +66,7 @@ describe('StaffTaskListComponent', () => {
       declarations: [StaffTaskListComponent],
       providers: [
         {provide: SelectedTaskService, useValue: emptyProvider},
+        {provide: MatSnackBar, useValue: snackBarStub},
         {provide: AlertService, useValue: emptyProvider},
         {provide: FileDownloaderService, useValue: emptyProvider},
         {provide: MatDialog, useValue: emptyProvider},
@@ -84,6 +87,8 @@ describe('StaffTaskListComponent', () => {
 
   beforeEach(() => {
     routerStub.navigate.mockReset();
+    routerStub.navigate.mockResolvedValue(true);
+    snackBarStub.openFromComponent.mockReset();
     userServiceStub.currentUser = {systemRole: 'Tutor', name: 'Tutor'};
     fixture = TestBed.createComponent(StaffTaskListComponent);
     component = fixture.componentInstance;
@@ -93,7 +98,7 @@ describe('StaffTaskListComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('redirects an inbox permalink missing from the inbox to the all-students explorer', () => {
+  it('redirects an inbox permalink missing from the inbox to the all-students explorer', async () => {
     component.unit = {id: 20} as never;
     component.viewType = 'inbox';
     component.filters = {tutorialIdSelected: 'mine'};
@@ -115,6 +120,30 @@ describe('StaffTaskListComponent', () => {
       },
       replaceUrl: true,
     });
+    await Promise.resolve();
+    expect(snackBarStub.openFromComponent).toHaveBeenCalledWith(expect.any(Function), {
+      data: {unitId: 20, taskKey: {studentId: 6431, taskDefAbbr: 'P2'}},
+    });
+  });
+
+  it('keeps a returned explorer task open without redirecting again', () => {
+    const selectedTask = {taskKey: () => ({studentId: 6431, taskDefAbbr: 'P2'})} as Task;
+    component.unit = {id: 20} as never;
+    component.viewType = 'inbox';
+    component.filters = {tutorialIdSelected: 'all'};
+    component.taskData = {
+      source: () => of([]),
+      selectedTask,
+      preserveSelectedTask: true,
+      taskKey: selectedTask.taskKey(),
+      onSelectedTaskChange: () => {},
+      taskDefMode: false,
+    };
+
+    (component as unknown as {refreshData: () => void}).refreshData();
+
+    expect(component.taskData.selectedTask).toBe(selectedTask);
+    expect(routerStub.navigate).not.toHaveBeenCalled();
   });
 
   it('fetches the inbox of the staff member a convenor is viewing as', () => {
