@@ -7,6 +7,7 @@ import {AppInjector} from 'src/app/app-injector';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {GlobalStateService, ViewType} from 'src/app/projects/states/index/global-state.service';
+import {RETURN_TO_KEY, currentReturnTo, signInUrl} from 'src/app/sessions/return-to';
 
 /**
  * The format for the data returned from the auth api.
@@ -54,7 +55,7 @@ export class AuthenticationService {
   }
 
   private actionAuthFailed() {
-    this.signOut(false);
+    this.signOut(false, currentReturnTo());
   }
 
   /**
@@ -230,10 +231,13 @@ export class AuthenticationService {
     );
   }
 
-  public signOut(ssoSignOut = true): void {
+  public signOut(ssoSignOut = true, returnTo?: string): void {
     // This function is called after the token is deleted...
     const doSignOut = () => {
       sessionStorage.removeItem('ltiLaunch');
+      if (!returnTo) {
+        sessionStorage.removeItem(RETURN_TO_KEY);
+      }
       // Setup ability to auth again
       this.authComplete$.complete();
       this.authComplete$ = new AsyncSubject<boolean>();
@@ -254,7 +258,7 @@ export class AuthenticationService {
       if (ssoSignOut && this.doubtfireConstants.SignoutURL) {
         window.location.assign(this.doubtfireConstants.SignoutURL);
       } else {
-        this.angularRouter.navigateByUrl('/sign_in');
+        this.angularRouter.navigateByUrl(signInUrl(returnTo));
       }
     };
 
@@ -272,7 +276,11 @@ export class AuthenticationService {
   public timeoutAuthentication(): void {
     if (window.location.pathname !== '/timeout') {
       this.alertService.error('Authentication timed out', 6000);
-      setTimeout(() => this.angularRouter.navigateByUrl('/timeout'), 500);
+      const returnTo = currentReturnTo();
+      const timeoutUrl = returnTo
+        ? `/timeout?returnTo=${encodeURIComponent(returnTo)}`
+        : '/timeout';
+      setTimeout(() => this.angularRouter.navigateByUrl(timeoutUrl), 500);
     }
   }
 
