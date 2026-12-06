@@ -6,11 +6,13 @@ import {
   HttpHandler,
   HttpInterceptor,
   HttpRequest,
+  HttpResponse,
 } from '@angular/common/http';
 import {Injectable} from '@angular/core';
 import {BehaviorSubject, Observable, Subject, throwError} from 'rxjs';
-import {catchError, filter, finalize, switchMap, take} from 'rxjs/operators';
+import {catchError, filter, finalize, map, switchMap, take} from 'rxjs/operators';
 import {AuthenticationService, UserService} from 'src/app/api/models/doubtfire-model';
+import {extractWafSupportId} from './waf-response';
 
 @Injectable()
 export class HttpErrorInterceptor implements HttpInterceptor {
@@ -48,6 +50,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
     }
 
     return next.handle(request).pipe(
+      map((event) => this.rejectUnexpectedHtml(event, request)),
       catchError((error: HttpErrorResponse) => {
         if (this.isAuthError(error)) {
           if (this.isAccessTokenRequest(request)) {
@@ -74,7 +77,9 @@ export class HttpErrorInterceptor implements HttpInterceptor {
       return this.attemptRefresh$().pipe(
         switchMap(() => {
           this.refreshTokenSubject.next(this.userService.currentUser.authenticationToken);
-          return next.handle(this.injectToken(request));
+          return next
+            .handle(this.injectToken(request))
+            .pipe(map((event) => this.rejectUnexpectedHtml(event, request)));
         }),
         catchError((err: HttpErrorResponse) => {
           this.refreshTokenInProgress = false;
@@ -93,7 +98,11 @@ export class HttpErrorInterceptor implements HttpInterceptor {
     return this.refreshTokenSubject.pipe(
       filter((result) => result !== null),
       take(1),
-      switchMap(() => next.handle(this.injectToken(request))),
+      switchMap(() =>
+        next
+          .handle(this.injectToken(request))
+          .pipe(map((event) => this.rejectUnexpectedHtml(event, request))),
+      ),
       catchError((err: HttpErrorResponse) => {
         return throwError(() => this.extractErrorMessage(err, request));
       }),
@@ -120,7 +129,43 @@ export class HttpErrorInterceptor implements HttpInterceptor {
     return request.url.endsWith('/auth/access-token');
   }
 
+  private rejectUnexpectedHtml(event: HttpEvent<any>, request: HttpRequest<any>): HttpEvent<any> {
+    if (
+      event instanceof HttpResponse &&
+      request.responseType === 'json' &&
+      typeof event.body === 'string' &&
+      /^\s*(?:<!doctype\s+html\b|<html\b)/i.test(event.body)
+    ) {
+      throw new HttpErrorResponse({
+        error: {text: event.body},
+        headers: event.headers,
+        status: event.status,
+        statusText: event.statusText,
+        url: event.url ?? request.url,
+      });
+    }
+
+    return event;
+  }
+
   private extractErrorMessage(error: HttpErrorResponse, request: HttpRequest<any>) {
+    const responseText = error.error?.text;
+    if (
+      error.status >= 200 &&
+      error.status < 300 &&
+      request.responseType === 'json' &&
+      typeof responseText === 'string' &&
+      /^\s*(?:<!doctype\s+html\b|<html\b)/i.test(responseText)
+    ) {
+      const supportId = extractWafSupportId(responseText);
+      const message = supportId
+        ? `A network security service blocked the request. Support ID: ${supportId}. Please contact your tutor or support team.`
+        : 'The server returned an unexpected HTML response. Please try again or contact support.';
+      this.reportError(message, error.status, request);
+      console.error(message);
+      return message;
+    }
+
     let errorMessage: string;
     let logMessage: string = '';
     const fallbackMessage = error.status === 500 ? 'Internal Server Error' : 'Unknown error';
