@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/angular';
 import {HttpBackend, HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
 import {BehaviorSubject} from 'rxjs';
@@ -108,8 +109,14 @@ export class DoubtfireConstants {
   // publish update to ExternalName when get request finishes.
   private loadSettings() {
     this.http
-      .get<SettingsResponseFormat>(this.settingsUrl, {headers: {'ngsw-bypass': 'true'}})
+      .get<SettingsResponseFormat | null>(this.settingsUrl, {headers: {'ngsw-bypass': 'true'}})
       .subscribe((result) => {
+        if (result === null) {
+          Sentry.captureException(new Error('GET /api/settings produced a null response body'));
+          this.ExternalName.next('OnTrack');
+          return;
+        }
+
         this.ExternalName.next(result.externalName);
         this.IsOverseerEnabled.next(result.overseerEnabled);
         this.IsTiiEnabled.next(result.tiiEnabled);

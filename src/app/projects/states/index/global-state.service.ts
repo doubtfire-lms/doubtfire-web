@@ -347,7 +347,7 @@ export class GlobalStateService implements OnDestroy {
       next: (_unitRoles: UnitRole[]) => {
         // unit roles are now in the cache
 
-        this.projectService.query(undefined, {params: {include_in_active: false}}).subscribe({
+        this.projectService.query().subscribe({
           next: (_projects: Project[]) => {
             // projects updated in cache
 

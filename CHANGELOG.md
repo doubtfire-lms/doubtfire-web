@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-48](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-47...v11.1.0-48) (2026-12-07)
+
+
+### Features
+
+* restore requested route after sign-in ([#1842](https://github.com/b0ink/doubtfire-deploy/issues/1842)) ([a703a6a](https://github.com/b0ink/doubtfire-deploy/commit/a703a6a8988ad7759c3e51b2912c07d33674891a))
+
+
+### Bug Fixes
+
+* explain inbox fallback and preserve task on return ([#1843](https://github.com/b0ink/doubtfire-deploy/issues/1843)) ([13d4849](https://github.com/b0ink/doubtfire-deploy/commit/13d4849cc7e4aa4c6a938b16cd9db5e6164edc4a))
+* handle WAF HTML responses before entity mapping ([e809c9f](https://github.com/b0ink/doubtfire-deploy/commit/e809c9fc5ce81e7a44056807361b10599a2a4341))
+* keep users signed in when token refresh cannot reach the server ([#1839](https://github.com/b0ink/doubtfire-deploy/issues/1839)) ([bb6bcc7](https://github.com/b0ink/doubtfire-deploy/commit/bb6bcc72c6fa26a26fa9a64d1ef2aa877e98b6d3))
+* prevent incomplete projects from crashing the projects table ([f2cfec1](https://github.com/b0ink/doubtfire-deploy/commit/f2cfec12368e894fec02787a4a4da5d55eb90db2))
+
 ## [11.1.0-47](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-46...v11.1.0-47) (2026-12-06)
 
 
