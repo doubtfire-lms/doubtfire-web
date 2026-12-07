@@ -14,6 +14,7 @@ import {Project} from 'src/app/api/models/project';
 import {Unit} from 'src/app/api/models/unit';
 import {UnitRole} from 'src/app/api/models/unit-role';
 import {User} from 'src/app/api/models/user/user';
+import {ProjectService} from 'src/app/api/services/project.service';
 import {UnitRoleService} from 'src/app/api/services/unit-role.service';
 import {UnitService} from 'src/app/api/services/unit.service';
 import {AlertService} from 'src/app/common/services/alert.service';
@@ -74,6 +75,7 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
   constructor(
     private createUnitDialog: CreateNewUnitModal,
     private globalStateService: GlobalStateService,
+    private projectService: ProjectService,
     private unitRoleService: UnitRoleService,
     private unitService: UnitService,
     private route: ActivatedRoute,
@@ -119,9 +121,12 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
       this.title = 'View all your units';
 
       this.globalStateService.onLoad(() => {
-        this.globalStateService.currentUserProjects.values.subscribe(
-          (projects) => (this.dataSource.data = this.mapUnitOrProjectsToColumns(projects)),
-        );
+        this.projectService.fetchAll(undefined, {params: {include_inactive: true}}).subscribe({
+          next: (projects) => {
+            this.dataSource.data = this.mapUnitOrProjectsToColumns(projects);
+          },
+          error: () => this.alerts.error('Unable to load previous units.', 6000),
+        });
       });
     }
   }
