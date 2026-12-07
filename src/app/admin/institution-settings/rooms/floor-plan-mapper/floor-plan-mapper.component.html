@@ -49,32 +49,134 @@
       <section class="space-y-2">
         <h2 class="text-sm font-semibold tracking-wide text-slate-500 uppercase">Floor Details</h2>
         <div class="grid grid-cols-2 gap-2">
-          <label class="col-span-2 text-xs">
-            Campus
-            <select
-              class="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
+          <mat-form-field
+            appearance="outline"
+            floatLabel="always"
+            subscriptSizing="dynamic"
+            class="col-span-2"
+          >
+            <mat-label>Campus</mat-label>
+            <mat-select
               [disabled]="!campuses().length"
+              [placeholder]="campusPrompt()"
+              required
               [ngModel]="floor.campusId"
               (ngModelChange)="selectCampus($event)"
             >
-              <option disabled [ngValue]="undefined">{{ campusPrompt() }}</option>
               @for (campus of campuses(); track campus.id) {
-                <option [ngValue]="campus.id">{{ campus.name }}</option>
+                <mat-option [value]="campus.id">{{ campus.name }}</mat-option>
               }
-            </select>
-          </label>
-          <label class="text-xs">
-            Building
+            </mat-select>
+          </mat-form-field>
+          <div class="col-span-2">
+            <button
+              class="rounded border border-slate-300 px-3 py-2 text-sm"
+              type="button"
+              (click)="buildingInfoInput.click()"
+            >
+              Upload info.txt (optional)
+            </button>
+            <input
+              #buildingInfoInput
+              hidden
+              type="file"
+              accept=".txt,text/plain"
+              (change)="uploadBuildingInfo($event)"
+            />
+            <p class="text-xs text-slate-500" role="status">{{ infoMessage() }}</p>
+          </div>
+          @if (buildings().length) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+              <mat-label>Building</mat-label>
+              <mat-select
+                required
+                [ngModel]="selectedBuilding?.code ?? manualEntry"
+                (selectionChange)="selectBuilding($event.value === manualEntry ? '' : $event.value)"
+              >
+                <mat-option [value]="manualEntry">Enter building code manually</mat-option>
+                @for (building of buildings(); track building.code) {
+                  <mat-option [value]="building.code">
+                    {{ building.code }} · {{ building.full_name }}
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+          @if (!selectedBuilding) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+              <mat-label>Building code</mat-label>
+              <input
+                matInput
+                required
+                maxlength="100"
+                [ngModel]="floor.building"
+                [ngModelOptions]="{updateOn: 'blur'}"
+                (ngModelChange)="selectBuilding($event)"
+              />
+            </mat-form-field>
+          }
+          @if (selectedBuilding?.floors?.length || importedLevels.length) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+              <mat-label>Level</mat-label>
+              <mat-select
+                required
+                [ngModel]="listedLevel ?? manualEntry"
+                (selectionChange)="floor.level = $event.value === manualEntry ? '' : $event.value"
+              >
+                <mat-option [value]="manualEntry">Enter level manually</mat-option>
+                @for (level of selectedBuilding?.floors; track level.code) {
+                  <mat-option [value]="level.code">
+                    {{ level.code }}
+                    @if (level.display_name !== level.code) {
+                      · {{ level.display_name }}
+                    }
+                  </mat-option>
+                }
+                @for (code of additionalLevels; track code) {
+                  <mat-option [value]="code">{{ code }}</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          }
+          @if (!listedLevel) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+              <mat-label>Level code</mat-label>
+              <input
+                matInput
+                required
+                maxlength="50"
+                [(ngModel)]="floor.level"
+                [ngModelOptions]="{updateOn: 'blur'}"
+              />
+            </mat-form-field>
+          }
+          @if (buildingLookupMessage()) {
+            <p class="col-span-2 text-xs text-slate-500" role="status">
+              {{ buildingLookupMessage() }}
+            </p>
+          }
+          <label class="col-span-2 text-xs">
+            Full building name (optional)
             <input
               class="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
-              [(ngModel)]="floor.building"
+              maxlength="255"
+              [(ngModel)]="floor.fullName"
             />
           </label>
-          <label class="text-xs">
-            Level
+          <label class="col-span-2 text-xs">
+            Address line 1 (optional)
             <input
               class="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
-              [(ngModel)]="floor.level"
+              maxlength="255"
+              [(ngModel)]="floor.addressLine1"
+            />
+          </label>
+          <label class="col-span-2 text-xs">
+            Address line 2 (optional)
+            <input
+              class="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
+              maxlength="255"
+              [(ngModel)]="floor.addressLine2"
             />
           </label>
         </div>
@@ -327,21 +429,17 @@
             </div>
             @if (mode === 'tables' && selectedRoomId === room.id) {
               <div class="space-y-2 pt-2 text-xs">
-                <label class="block"
-                  >SVG layer
-                  <select
-                    class="w-full rounded border p-1"
-                    [ngModel]="edgeLayerId"
-                    (ngModelChange)="loadEdges($event)"
-                  >
-                    <option value="">Choose a layer</option>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-full">
+                  <mat-label>SVG layer</mat-label>
+                  <mat-select [ngModel]="edgeLayerId" (selectionChange)="loadEdges($event.value)">
+                    <mat-option value="">Choose a layer</mat-option>
                     @for (layer of floor.layers; track layer.id) {
                       @if (layer.visible && isSvgLayer(layer)) {
-                        <option [value]="layer.id">{{ layer.name }}</option>
+                        <mat-option [value]="layer.id">{{ layer.name }}</mat-option>
                       }
                     }
-                  </select>
-                </label>
+                  </mat-select>
+                </mat-form-field>
                 @if (edgeStatus()) {
                   <p role="status">{{ edgeStatus() }}</p>
                 }

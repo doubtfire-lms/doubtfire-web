@@ -13,9 +13,21 @@ interface RoomPreview {
   room_code: string;
 }
 
+export interface CampusBuilding {
+  code: string;
+  full_name: string;
+  address_line_1: string | null;
+  address_line_2: string | null;
+  floors: {code: string; display_name: string}[];
+}
+
 @Injectable({providedIn: 'root'})
 export class RoomPreviewService {
   private readonly http = inject(HttpClient);
+
+  listBuildings(campusId: number) {
+    return this.http.get<CampusBuilding[]>(`${API_URL}/campuses/${campusId}/buildings`);
+  }
 
   saveImageRoom(
     campusId: number,

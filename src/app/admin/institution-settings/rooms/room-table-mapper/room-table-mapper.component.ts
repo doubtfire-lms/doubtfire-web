@@ -1,6 +1,6 @@
 import {pointer} from 'd3';
 import {Component, DestroyRef, computed, inject, signal} from '@angular/core';
-import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -8,13 +8,14 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import {MatAutocompleteModule} from '@angular/material/autocomplete';
 import {MatButtonModule} from '@angular/material/button';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
-import {finalize} from 'rxjs';
+import {catchError, distinctUntilChanged, finalize, of, switchMap} from 'rxjs';
 import {Campus, CampusService} from 'src/app/api/models/doubtfire-model';
-import {RoomPreviewService} from 'src/app/api/services/room-preview.service';
+import {CampusBuilding, RoomPreviewService} from 'src/app/api/services/room-preview.service';
 
 interface RoomDraft {
   campus: Campus;
@@ -41,6 +42,7 @@ interface FloorPlan {
   selector: 'df-room-table-mapper',
   imports: [
     ReactiveFormsModule,
+    MatAutocompleteModule,
     MatButtonModule,
     MatFormFieldModule,
     MatInputModule,
@@ -71,6 +73,32 @@ export class RoomTableMapperComponent {
     }),
   });
 
+  protected readonly buildingStatus = signal('');
+  private readonly buildings = signal<CampusBuilding[]>([]);
+  private readonly buildingCode = toSignal(this.form.controls.building.valueChanges, {
+    initialValue: '',
+  });
+  private readonly levelCode = toSignal(this.form.controls.level.valueChanges, {initialValue: ''});
+  protected readonly buildingOptions = computed(() => {
+    const query = this.buildingCode().trim().toLowerCase();
+    return this.buildings().filter(
+      ({code, full_name}) =>
+        code.toLowerCase().includes(query) || full_name.toLowerCase().includes(query),
+    );
+  });
+  protected readonly levelOptions = computed(() => {
+    const code = this.buildingCode().trim().toLowerCase();
+    const building = this.buildings().find((item) => item.code.toLowerCase() === code);
+    const query = this.levelCode().trim().toLowerCase();
+    return (
+      building?.floors.filter(
+        (floor) =>
+          floor.code.toLowerCase().includes(query) ||
+          floor.display_name.toLowerCase().includes(query),
+      ) ?? []
+    );
+  });
+
   readonly tableRadiusFraction = 0.03;
   readonly plan = signal<FloorPlan | null>(null);
   readonly tables = signal<TableMarker[]>([]);
@@ -87,6 +115,32 @@ export class RoomTableMapperComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
+    this.form.controls.building.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => this.form.controls.level.reset());
+
+    this.form.controls.campus.valueChanges
+      .pipe(
+        distinctUntilChanged(),
+        switchMap((campus) => {
+          this.form.controls.building.reset();
+          this.form.controls.level.reset();
+          this.buildings.set([]);
+          this.buildingStatus.set('');
+          if (!campus) return of([]);
+          return this.previewService.listBuildings(campus.id).pipe(
+            catchError(() => {
+              this.buildingStatus.set(
+                'Unable to load saved buildings. Enter the building code and level manually.',
+              );
+              return of([]);
+            }),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((buildings) => this.buildings.set(buildings));
+
     inject(CampusService)
       .query()
       .pipe(takeUntilDestroyed())
@@ -115,7 +169,7 @@ export class RoomTableMapperComponent {
 
     this.saving.set(true);
     this.roomError.set('');
-    this.form.disable();
+    this.form.disable({emitEvent: false});
     this.previewService
       .saveImageRoom(
         campus.id,
@@ -131,7 +185,7 @@ export class RoomTableMapperComponent {
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           this.saving.set(false);
-          this.form.enable();
+          this.form.enable({emitEvent: false});
         }),
       )
       .subscribe({

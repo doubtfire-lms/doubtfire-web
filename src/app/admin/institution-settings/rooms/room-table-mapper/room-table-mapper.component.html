@@ -30,6 +30,9 @@
   @if (campusStatus()) {
     <p role="status">{{ campusStatus() }}</p>
   }
+  @if (buildingStatus()) {
+    <p role="status">{{ buildingStatus() }}</p>
+  }
 
   <form
     #roomForm="ngForm"
@@ -49,13 +52,46 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">
-      <mat-label>Building name</mat-label>
-      <input formControlName="building" matInput maxlength="100" required />
+      <mat-label>Building code</mat-label>
+      <input
+        formControlName="building"
+        matInput
+        maxlength="100"
+        required
+        [matAutocomplete]="buildingList"
+      />
+      <mat-autocomplete #buildingList="matAutocomplete">
+        @for (building of buildingOptions(); track building.code) {
+          <mat-option [value]="building.code">
+            {{ building.code }}
+            @if (building.full_name !== building.code) {
+              · {{ building.full_name }}
+            }
+          </mat-option>
+        }
+      </mat-autocomplete>
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">
       <mat-label>Level</mat-label>
-      <input formControlName="level" matInput maxlength="50" placeholder="G, 1, 2, B1" required />
+      <input
+        formControlName="level"
+        matInput
+        maxlength="50"
+        placeholder="G, 1, 2, B1"
+        required
+        [matAutocomplete]="levelList"
+      />
+      <mat-autocomplete #levelList="matAutocomplete">
+        @for (floor of levelOptions(); track floor.code) {
+          <mat-option [value]="floor.code">
+            {{ floor.code }}
+            @if (floor.display_name !== floor.code) {
+              · {{ floor.display_name }}
+            }
+          </mat-option>
+        }
+      </mat-autocomplete>
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">

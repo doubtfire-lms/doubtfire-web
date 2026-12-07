@@ -12,8 +12,12 @@ import {
 } from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
+import {MatFormFieldModule} from '@angular/material/form-field';
+import {MatInputModule} from '@angular/material/input';
+import {MatSelectModule} from '@angular/material/select';
+import {Subscription} from 'rxjs';
 import {Campus, CampusService} from 'src/app/api/models/doubtfire-model';
-import {RoomPreviewService} from 'src/app/api/services/room-preview.service';
+import {CampusBuilding, RoomPreviewService} from 'src/app/api/services/room-preview.service';
 import {SvgLayer, importSvgShapes} from './floor-plan-svg-import';
 
 interface Point {
@@ -56,6 +60,9 @@ interface FloorDraft {
   campus?: string;
   campusId?: number;
   building: string;
+  fullName?: string;
+  addressLine1?: string;
+  addressLine2?: string;
   level: string;
   layers: FloorLayer[];
   rooms: Room[];
@@ -70,7 +77,7 @@ const MAX_ZOOM = 256;
 @Component({
   selector: 'df-floor-plan-mapper',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, MatFormFieldModule, MatInputModule, MatSelectModule],
   templateUrl: './floor-plan-mapper.component.html',
 })
 export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
@@ -94,6 +101,14 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   readonly campuses = signal<Campus[]>([]);
   readonly campusPrompt = signal('Loading campuses…');
+  readonly manualEntry = Symbol('manual entry');
+  readonly buildings = signal<CampusBuilding[]>([]);
+  readonly buildingLookupMessage = signal('');
+  readonly infoMessage = signal('');
+  importedLevels: string[] = [];
+  private importedBuildingCode?: string;
+  private buildingLookup?: Subscription;
+  private infoRequest = 0;
   floor: FloorDraft = {version: 1, campus: '', building: '', level: '', layers: [], rooms: []};
   mode: EditorMode = 'pan';
   selectedLayerId = '';
@@ -280,9 +295,110 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
 
   selectCampus(id: number): void {
     const campus = this.campuses().find((item) => item.id === id);
-    if (campus) {
-      this.floor.campusId = campus.id;
-      this.floor.campus = campus.name;
+    if (!campus || id === this.floor.campusId) return;
+
+    this.buildingLookup?.unsubscribe();
+    if (this.floor.campusId != null) {
+      this.selectBuilding('', true);
+    }
+    this.buildings.set([]);
+    this.floor.campusId = campus.id;
+    this.floor.campus = campus.name;
+    this.buildingLookupMessage.set('Loading saved buildings…');
+    this.buildingLookup = this.previewService
+      .listBuildings(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (buildings) => {
+          this.buildings.set(buildings);
+          const saved = this.selectedBuilding;
+          if (saved) {
+            this.floor.fullName ??= saved.full_name;
+            this.floor.addressLine1 ??= saved.address_line_1 ?? undefined;
+            this.floor.addressLine2 ??= saved.address_line_2 ?? undefined;
+          }
+          this.buildingLookupMessage.set('');
+        },
+        error: () =>
+          this.buildingLookupMessage.set('Unable to load saved buildings. Enter a code manually.'),
+      });
+  }
+
+  get selectedBuilding(): CampusBuilding | undefined {
+    return this.buildings().find((building) => building.code === this.floor.building);
+  }
+
+  get additionalLevels(): string[] {
+    const saved = this.selectedBuilding?.floors ?? [];
+    return this.importedLevels.filter((code) => !saved.some((floor) => floor.code === code));
+  }
+
+  get listedLevel(): string | undefined {
+    const {level} = this.floor;
+    return this.importedLevels.includes(level) ||
+      this.selectedBuilding?.floors.some((floor) => floor.code === level)
+      ? level
+      : undefined;
+  }
+
+  selectBuilding(code: string, resetDetails = false): void {
+    const replaceDetails =
+      resetDetails || !!this.selectedBuilding || this.importedBuildingCode === this.floor.building;
+    this.infoRequest++;
+    this.infoMessage.set('');
+    this.floor.building = code;
+    const saved = this.selectedBuilding;
+    if (saved || replaceDetails) {
+      this.floor.fullName = saved?.full_name;
+      this.floor.addressLine1 = saved?.address_line_1 ?? undefined;
+      this.floor.addressLine2 = saved?.address_line_2 ?? undefined;
+      this.floor.level = '';
+    }
+    this.importedLevels = [];
+    this.importedBuildingCode = undefined;
+  }
+
+  async uploadBuildingInfo(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    const request = ++this.infoRequest;
+    try {
+      const content = await file.text();
+      if (request !== this.infoRequest) return;
+      const fields = new Map<string, string>();
+      for (const line of content.split(/\r?\n/)) {
+        const separator = line.indexOf(':');
+        if (separator >= 0) {
+          fields.set(
+            line.slice(0, separator).trim().toLowerCase(),
+            line.slice(separator + 1).trim(),
+          );
+        }
+      }
+      const code = fields.get('building code');
+      if (!code) {
+        this.infoMessage.set('The file needs a Building code field.');
+        return;
+      }
+      if (code !== this.floor.building) this.selectBuilding(code, !!this.floor.building);
+      this.importedBuildingCode = code;
+      this.floor.fullName = fields.get('full name') || this.floor.fullName;
+      this.floor.addressLine1 = fields.get('address 1') || this.floor.addressLine1;
+      this.floor.addressLine2 = fields.get('address 2') || this.floor.addressLine2;
+      const levels = (fields.get('floors') ?? '')
+        .split(',')
+        .map((level) => level.trim())
+        .filter(Boolean);
+      this.importedLevels = [...new Set(levels)];
+      if (!this.floor.level && this.importedLevels.length === 1)
+        this.floor.level = this.importedLevels[0];
+      this.infoMessage.set(`Loaded building ${code} from ${file.name}.`);
+    } catch {
+      if (request === this.infoRequest)
+        this.infoMessage.set('Unable to read the building information file.');
     }
   }
 
