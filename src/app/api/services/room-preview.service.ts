@@ -17,7 +17,12 @@ interface RoomPreview {
 export class RoomPreviewService {
   private readonly http = inject(HttpClient);
 
-  saveImageRoom(campusId: number, room: RoomPreview, image: File, tables: (Point & {label: string})[]) {
+  saveImageRoom(
+    campusId: number,
+    room: RoomPreview,
+    image: File,
+    tables: (Point & {label: string})[],
+  ) {
     const data = new FormData();
     data.append('building', room.building);
     data.append('level', room.level);

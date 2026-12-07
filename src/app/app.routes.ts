@@ -1,6 +1,7 @@
 import {Routes, UrlMatchResult, UrlSegment} from '@angular/router';
 import {EditProfileComponent} from './account/edit-profile/edit-profile.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
+import {FloorPlanMapperComponent} from './admin/institution-settings/rooms/floor-plan-mapper/floor-plan-mapper.component';
 import {FUnitsComponent} from './admin/states/units/units.component';
 import {FUsersComponent} from './admin/states/users/users.component';
 import {roleWhitelistGuard} from './common/guards/role-whitelist.guard';
@@ -27,7 +28,6 @@ import {TutorDiscussionComponent} from './projects/states/tutor-discussion/tutor
 import {TutorialsComponent} from './projects/states/tutorials/tutorials.component';
 import {SignInComponent} from './sessions/states/sign-in/sign-in.component';
 import {UnitAnalyticsComponent} from './units/states/analytics/unit-analytics-route.component';
-import {FloorPlanComponent} from './units/states/edit/directives/unit-room-management/floor-plan/floor-plan.component';
 import {UnitAdminStateComponent} from './units/states/edit/unit-admin-state.component';
 import {UnitGroupsComponent} from './units/states/groups/unit-groups/unit-groups.component';
 import {PortfoliosComponent} from './units/states/portfolios/portfolios.component';
@@ -72,7 +72,7 @@ function unitCodeContentRouteMatcher(segments: UrlSegment[]): UrlMatchResult | n
 export const routes: Routes = [
   {path: '', pathMatch: 'full', redirectTo: 'home'},
   {path: 'home', component: HomeComponent},
-  {path: 'floor-plan', component: FloorPlanComponent},
+  {path: 'floor-plan', component: FloorPlanMapperComponent},
   {path: 'sign_in', component: SignInComponent},
   {path: 'welcome', component: WelcomeComponent},
   {path: 'unauthorised', component: UnauthorisedComponent},

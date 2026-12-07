@@ -57,7 +57,7 @@
               [ngModel]="floor.campusId"
               (ngModelChange)="selectCampus($event)"
             >
-              <option [ngValue]="undefined" disabled>{{ campusPrompt() }}</option>
+              <option disabled [ngValue]="undefined">{{ campusPrompt() }}</option>
               @for (campus of campuses(); track campus.id) {
                 <option [ngValue]="campus.id">{{ campus.name }}</option>
               }
@@ -226,14 +226,14 @@
           <button
             class="rounded border border-slate-300 p-2 text-sm"
             type="button"
-            (click)="startPolygon()"
+            (click)="startOutline('polygon')"
           >
             Draw outline
           </button>
           <button
             class="rounded border border-slate-300 p-2 text-sm"
             type="button"
-            (click)="startRectangle()"
+            (click)="startOutline('rectangle')"
           >
             Crop rectangle
           </button>
@@ -350,23 +350,23 @@
                   >Table number
                   <input
                     class="w-full rounded border p-1"
-                    type="number"
                     min="1"
                     step="1"
+                    type="number"
                     [(ngModel)]="tableNumber"
                   />
                 </label>
                 <button
-                  type="button"
                   class="rounded bg-blue-700 px-2 py-1 text-white disabled:opacity-50"
+                  type="button"
                   [disabled]="!selectedEdges.size"
                   (click)="assignTable()"
                 >
                   Assign edges
                 </button>
                 <button
-                  type="button"
                   class="px-2 py-1"
+                  type="button"
                   [disabled]="!selectedEdges.size"
                   (click)="selectedEdges.clear()"
                 >
@@ -377,9 +377,9 @@
                     @if (editingTable === table) {
                       <input
                         #labelInput
+                        aria-label="Table label"
                         class="min-w-0 flex-1 rounded border p-1"
                         type="text"
-                        aria-label="Table label"
                         [value]="tableLabel(table)"
                         (keydown.enter)="renameTable(room, table, labelInput.value)"
                         (keydown.escape)="editingTable = undefined"
@@ -389,7 +389,9 @@
                       </button>
                       <button type="button" (click)="editingTable = undefined">Cancel</button>
                     } @else {
-                      <span class="min-w-0 flex-1 break-words">Table {{ tableLabel(table) }}</span>
+                      <span class="min-w-0 flex-1 wrap-break-word"
+                        >Table {{ tableLabel(table) }}</span
+                      >
                       <button
                         type="button"
                         [attr.aria-label]="'Rename table ' + tableLabel(table)"
@@ -398,8 +400,8 @@
                         Rename
                       </button>
                       <button
-                        type="button"
                         class="text-red-700"
+                        type="button"
                         [attr.aria-label]="'Remove table ' + tableLabel(table)"
                         (click)="removeTable(room, table)"
                       >
@@ -475,21 +477,21 @@
                     ) {
                       <g #edgeLayerGroup>
                         <svg
-                          [attr.x]="-layer.width / 2"
-                          [attr.y]="-layer.height / 2"
-                          [attr.width]="layer.width"
+                          fill="none"
                           [attr.height]="layer.height"
                           [attr.viewBox]="drawing.viewBox"
-                          fill="none"
+                          [attr.width]="layer.width"
+                          [attr.x]="-layer.width / 2"
+                          [attr.y]="-layer.height / 2"
                         >
                           @for (shape of drawing.shapes; track $index; let index = $index) {
                             <path
                               class="cursor-crosshair"
                               pointer-events="stroke"
                               vector-effect="non-scaling-stroke"
+                              [attr.d]="shape.path"
                               [attr.stroke]="assignedEdges.has(index) ? '#0f766e' : 'transparent'"
                               [attr.stroke-width]="(assignedEdges.has(index) ? 2 : 8) / zoom"
-                              [attr.d]="shape.path"
                               [attr.transform]="shape.transform"
                               (pointerdown)="toggleEdge(index, $event)"
                             />
@@ -498,8 +500,8 @@
                             @for (index of selectedEdges; track index) {
                               <path
                                 vector-effect="non-scaling-stroke"
-                                [attr.stroke-width]="3 / zoom"
                                 [attr.d]="drawing.shapes[index].path"
+                                [attr.stroke-width]="3 / zoom"
                                 [attr.transform]="drawing.shapes[index].transform"
                               />
                             }
@@ -510,13 +512,15 @@
                     @for (table of room.tables; track table) {
                       @if (table.layerId === layer.id) {
                         <text
-                          pointer-events="none"
-                          text-anchor="middle"
                           dominant-baseline="central"
                           fill="#134e4a"
-                          stroke="white"
-                          paint-order="stroke"
                           font-weight="bold"
+                          paint-order="stroke"
+                          pointer-events="none"
+                          stroke="white"
+                          text-anchor="middle"
+                          [attr.font-size]="14 / (zoom * layer.scale)"
+                          [attr.stroke-width]="2 / (zoom * layer.scale)"
                           [attr.transform]="
                             'translate(' +
                             table.anchor.x +
@@ -526,8 +530,6 @@
                             -layer.rotation +
                             ')'
                           "
-                          [attr.font-size]="14 / (zoom * layer.scale)"
-                          [attr.stroke-width]="2 / (zoom * layer.scale)"
                         >
                           {{ tableLabel(table) }}
                         </text>

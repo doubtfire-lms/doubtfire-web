@@ -68,12 +68,12 @@ const FLOOR_HEIGHT = (FLOOR_WIDTH * 59.3886880060309) / 123.249190160073;
 const MAX_ZOOM = 256;
 
 @Component({
-  selector: 'app-floor-plan',
+  selector: 'df-floor-plan-mapper',
   standalone: true,
   imports: [CommonModule, FormsModule],
-  templateUrl: './floor-plan.component.html',
+  templateUrl: './floor-plan-mapper.component.html',
 })
-export class FloorPlanComponent implements OnInit, AfterViewInit {
+export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
   @ViewChild('viewport') viewport!: ElementRef<HTMLDivElement>;
   @ViewChild('selectionOutline') selectionOutline?: ElementRef<SVGGElement>;
   @ViewChild('edgeLayerGroup') edgeLayerGroup?: ElementRef<SVGGElement>;
@@ -81,8 +81,8 @@ export class FloorPlanComponent implements OnInit, AfterViewInit {
   edgeLayerId = '';
   readonly edgeDrawing = signal<SvgLayer | null>(null);
   readonly edgeStatus = signal('');
-  selectedEdges = new Set<number>();
-  assignedEdges = new Set<number>();
+  selectedEdges: Set<number> = new Set();
+  assignedEdges: Set<number> = new Set();
   tableNumber: number | null = 1;
   editingTable?: RoomTable;
   private edgeRequest = 0;
@@ -122,11 +122,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit {
   }
 
   isSvgLayer(layer: FloorLayer): boolean {
-    return (
-      layer.source.startsWith('data:image/svg+xml') ||
-      /\.svg$/i.test(layer.name) ||
-      /\.svg$/i.test(layer.source)
-    );
+    return layer.source.startsWith('data:image/svg+xml');
   }
 
   startTables(room: Room): void {
@@ -134,8 +130,8 @@ export class FloorPlanComponent implements OnInit, AfterViewInit {
     this.viewRoom(room);
     this.mode = 'tables';
     this.tableNumber = this.nextTableNumber(room);
-    const layers = this.floor.layers.filter((layer) => layer.visible && this.isSvgLayer(layer));
-    void this.loadEdges((layers.find((layer) => layer.id === 'furniture') ?? layers[0])?.id ?? '');
+    const layer = this.floor.layers.find((item) => item.visible && this.isSvgLayer(item));
+    void this.loadEdges(layer?.id ?? '');
     this.message = 'Select the SVG edges that make up one table, then assign its number.';
   }
 
@@ -153,21 +149,30 @@ export class FloorPlanComponent implements OnInit, AfterViewInit {
     this.edgeStatus.set('Loading SVG edges…');
     try {
       const response = await fetch(layer.source);
-      if (!response.ok) throw new Error();
+      if (!response.ok) {
+        throw new Error();
+      }
       const drawing = importSvgShapes(await response.text());
-      if (request !== this.edgeRequest) return;
+      if (request !== this.edgeRequest) {
+        return;
+      }
       this.edgeDrawing.set(drawing);
       this.edgeStatus.set(drawing.shapes.length ? '' : 'This SVG contains no selectable edges.');
     } catch {
-      if (request === this.edgeRequest)
+      if (request === this.edgeRequest) {
         this.edgeStatus.set('Could not read the edges in this SVG layer.');
+      }
     }
   }
 
   toggleEdge(index: number, event: PointerEvent): void {
-    if (event.button !== 0 || event.altKey) return;
+    if (event.button !== 0 || event.altKey) {
+      return;
+    }
     event.stopPropagation();
-    if (this.assignedEdges.has(index)) return;
+    if (this.assignedEdges.has(index)) {
+      return;
+    }
     if (this.selectedEdges.has(index)) {
       this.selectedEdges.delete(index);
     } else {
@@ -184,7 +189,9 @@ export class FloorPlanComponent implements OnInit, AfterViewInit {
 
   private nextTableNumber(room: Room): number {
     let number = 1;
-    while (this.labelInUse(room, String(number))) number++;
+    while (this.labelInUse(room, String(number))) {
+      number++;
+    }
     return number;
   }
 
@@ -194,7 +201,9 @@ export class FloorPlanComponent implements OnInit, AfterViewInit {
     const outline = this.selectionOutline?.nativeElement;
     const layerMatrix = this.edgeLayerGroup?.nativeElement.getScreenCTM();
     const outlineMatrix = outline?.getScreenCTM();
-    if (!room || !outline || !layerMatrix || !outlineMatrix || !this.selectedEdges.size) return;
+    if (!room || !outline || !layerMatrix || !outlineMatrix || !this.selectedEdges.size) {
+      return;
+    }
     if (
       number === null ||
       !Number.isSafeInteger(number) ||
@@ -317,7 +326,9 @@ export class FloorPlanComponent implements OnInit, AfterViewInit {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     input.value = '';
-    if (files.length) this.showFloor();
+    if (files.length) {
+      this.showFloor();
+    }
     for (const file of files) {
       try {
         const svg = file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
@@ -403,9 +414,13 @@ export class FloorPlanComponent implements OnInit, AfterViewInit {
   removeLayer(layer: FloorLayer): void {
     this.floor.layers = this.floor.layers.filter((item) => item.id !== layer.id);
     for (const room of this.floor.rooms) {
-      if (room.tables) room.tables = room.tables.filter((table) => table.layerId !== layer.id);
+      if (room.tables) {
+        room.tables = room.tables.filter((table) => table.layerId !== layer.id);
+      }
     }
-    if (this.edgeLayerId === layer.id) void this.loadEdges('');
+    if (this.edgeLayerId === layer.id) {
+      void this.loadEdges('');
+    }
     this.selectedLayerId = this.floor.layers[0]?.id ?? '';
     this.message = `Removed ${layer.name}.`;
   }
@@ -421,20 +436,15 @@ export class FloorPlanComponent implements OnInit, AfterViewInit {
     this.message = 'Changed layer order.';
   }
 
-  startPolygon(): void {
-    this.mode = 'polygon';
+  startOutline(mode: 'polygon' | 'rectangle'): void {
+    this.mode = mode;
     this.draftPoints = [];
     this.draftRectangle = null;
     this.draftName = `Room ${this.floor.rooms.length + 1}`;
-    this.message = 'Click around the room. Click the first point again or press Finish room.';
-  }
-
-  startRectangle(): void {
-    this.mode = 'rectangle';
-    this.draftPoints = [];
-    this.draftRectangle = null;
-    this.draftName = `Room ${this.floor.rooms.length + 1}`;
-    this.message = 'Drag across a room to make a rectangular crop.';
+    this.message =
+      mode === 'polygon'
+        ? 'Click around the room. Click the first point again or press Finish room.'
+        : 'Drag across a room to make a rectangular crop.';
   }
 
   finishPolygon(): void {

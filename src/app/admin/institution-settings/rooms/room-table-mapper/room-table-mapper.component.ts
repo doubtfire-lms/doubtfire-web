@@ -1,16 +1,27 @@
 import {pointer} from 'd3';
-import Konva from 'konva';
+import {Component, DestroyRef, computed, inject, signal} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  computed,
-  effect,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+  FormControl,
+  FormGroup,
+  FormGroupDirective,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
+import {MatFormFieldModule} from '@angular/material/form-field';
+import {MatInputModule} from '@angular/material/input';
+import {MatSelectModule} from '@angular/material/select';
+import {finalize} from 'rxjs';
+import {Campus, CampusService} from 'src/app/api/models/doubtfire-model';
+import {RoomPreviewService} from 'src/app/api/services/room-preview.service';
+
+interface RoomDraft {
+  campus: Campus;
+  building: string;
+  level: string;
+  roomCode: string;
+}
 
 interface TableMarker {
   id: number;
@@ -22,17 +33,44 @@ interface TableMarker {
 interface FloorPlan {
   file: File;
   url: string;
-  image: HTMLImageElement;
   width: number;
   height: number;
 }
 
 @Component({
   selector: 'df-room-table-mapper',
-  imports: [MatButtonModule],
+  imports: [
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatSelectModule,
+  ],
   templateUrl: './room-table-mapper.component.html',
 })
 export class RoomTableMapperComponent {
+  private readonly previewService = inject(RoomPreviewService);
+  protected readonly saving = signal(false);
+  protected readonly roomError = signal('');
+  protected readonly campuses = signal<Campus[]>([]);
+  protected readonly rooms = signal<RoomDraft[]>([]);
+  protected readonly campusStatus = signal('Loading campuses…');
+  protected readonly form = new FormGroup({
+    campus: new FormControl<Campus | null>(null, Validators.required),
+    building: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)],
+    }),
+    level: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(50)],
+    }),
+    roomCode: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)],
+    }),
+  });
+
   readonly tableRadiusFraction = 0.03;
   readonly plan = signal<FloorPlan | null>(null);
   readonly tables = signal<TableMarker[]>([]);
@@ -48,66 +86,17 @@ export class RoomTableMapperComponent {
   readonly error = signal('');
   private readonly destroyRef = inject(DestroyRef);
 
-  private readonly preview = viewChild<ElementRef<HTMLDivElement>>('preview');
-
   constructor() {
-    effect((onCleanup) => {
-      const host = this.preview()?.nativeElement;
-      const plan = this.plan();
-      if (!host || !plan) {
-        return;
-      }
-
-      const stage = new Konva.Stage({container: host});
-      const layer = new Konva.Layer({listening: false});
-      stage.add(layer);
-      layer.add(new Konva.Image({image: plan.image, opacity: 0.25}));
-
-      const radius = plan.width * this.tableRadiusFraction;
-      this.tables().forEach((table) => {
-        const x = table.x * plan.width;
-        const y = table.y * plan.height;
-        layer.add(
-          new Konva.Circle({
-            x,
-            y,
-            radius,
-            fill: '#153c5c',
-            stroke: 'white',
-            strokeWidth: radius * 0.015,
-          }),
-        );
-        layer.add(
-          new Konva.Text({
-            x: x - radius,
-            y: y - radius,
-            width: 2 * radius,
-            height: 2 * radius,
-            text: table.label,
-            align: 'center',
-            verticalAlign: 'middle',
-            fontSize: this.labelSize(table.label, radius),
-            fontStyle: 'bold',
-            fill: 'white',
-          }),
-        );
+    inject(CampusService)
+      .query()
+      .pipe(takeUntilDestroyed())
+      .subscribe({
+        next: (campuses) => {
+          this.campuses.set(campuses);
+          this.campusStatus.set(campuses.length ? '' : 'Add a campus before adding a room.');
+        },
+        error: () => this.campusStatus.set('Unable to load campuses.'),
       });
-
-      const resize = () => {
-        const width = host.clientWidth;
-        const scale = width / plan.width;
-        stage.size({width, height: plan.height * scale});
-        layer.scale({x: scale, y: scale});
-        layer.draw();
-      };
-      resize();
-      const observer = new ResizeObserver(resize);
-      observer.observe(host);
-      onCleanup(() => {
-        observer.disconnect();
-        stage.destroy();
-      });
-    });
 
     this.destroyRef.onDestroy(() => {
       const plan = this.plan();
@@ -115,6 +104,48 @@ export class RoomTableMapperComponent {
         URL.revokeObjectURL(plan.url);
       }
     });
+  }
+
+  protected saveRoom(formDirective: FormGroupDirective): void {
+    const {campus, building, level, roomCode} = this.form.getRawValue();
+    const plan = this.plan();
+    if (this.form.invalid || !campus || !plan || this.loading() || this.saving()) {
+      return;
+    }
+
+    this.saving.set(true);
+    this.roomError.set('');
+    this.form.disable();
+    this.previewService
+      .saveImageRoom(
+        campus.id,
+        {
+          building,
+          level,
+          room_code: roomCode,
+        },
+        plan.file,
+        this.tables(),
+      )
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.saving.set(false);
+          this.form.enable();
+        }),
+      )
+      .subscribe({
+        next: (room) => {
+          this.rooms.update((rooms) => [
+            ...rooms,
+            {campus, building: room.building, level: room.level, roomCode: room.room_code},
+          ]);
+          formDirective.resetForm();
+          this.clearPlan();
+        },
+        error: (err) =>
+          this.roomError.set(err.error?.error ?? 'Unable to save the room and layout.'),
+      });
   }
 
   async selectPlan(input: HTMLInputElement): Promise<void> {
@@ -141,7 +172,7 @@ export class RoomTableMapperComponent {
         return;
       }
       const previous = this.plan();
-      this.plan.set({file, url, image, width: image.naturalWidth, height: image.naturalHeight});
+      this.plan.set({file, url, width: image.naturalWidth, height: image.naturalHeight});
       if (previous) {
         URL.revokeObjectURL(previous.url);
       }
@@ -163,7 +194,9 @@ export class RoomTableMapperComponent {
 
   clearPlan(): void {
     const plan = this.plan();
-    if (plan) URL.revokeObjectURL(plan.url);
+    if (plan) {
+      URL.revokeObjectURL(plan.url);
+    }
     this.plan.set(null);
     this.tables.set([]);
     this.selectTable(null);
