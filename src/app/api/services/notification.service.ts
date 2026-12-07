@@ -8,6 +8,7 @@ import {
   Subscription,
   catchError,
   debounceTime,
+  defer,
   exhaustMap,
   filter,
   fromEvent,
@@ -52,6 +53,8 @@ export class NotificationService implements OnDestroy {
   private waitingForAuthentication = false;
   private readonly refreshRequests: Subject<void> = new Subject();
   private readonly refreshSubscription: Subscription;
+  private nextCountRequestId = 0;
+  private lastAppliedCountRequestId = 0;
 
   public readonly unreadCount$ = this.unreadCountSubject.asObservable();
   public readonly unreadCountsByUnit$ = this.unreadCountsByUnitSubject.asObservable();
@@ -144,12 +147,23 @@ export class NotificationService implements OnDestroy {
   }
 
   private fetchUnreadCount(): Observable<NotificationCountResponse> {
-    return this.httpClient
-      .get<NotificationCountResponse>(`${API_URL}/notifications/unread_count`)
-      .pipe(
-        tap((response) => this.updateUnreadCounts(response)),
-        catchError(() => EMPTY),
-      );
+    return defer(() => {
+      const requestId = ++this.nextCountRequestId;
+      return this.httpClient
+        .get<NotificationCountResponse>(`${API_URL}/notifications/unread_count`)
+        .pipe(
+          tap((response) =>
+            this.updateUnreadCounts(
+              requestId,
+              response.count,
+              response.unread_counts_by_unit
+                ? this.mapUnreadCountsByUnit(response.unread_counts_by_unit)
+                : undefined,
+            ),
+          ),
+          catchError(() => EMPTY),
+        );
+    });
   }
 
   public stopCountUpdates(): void {
@@ -184,27 +198,29 @@ export class NotificationService implements OnDestroy {
       params = params.append('kinds[]', kind);
     }
 
-    return this.paginatedResources
-      .getPage<
-        NotificationGroup,
-        {unreadCount: number; unreadCountsByUnit: Record<number, number>}
-      >(`${API_URL}/notifications`, query, {
-        params,
-        itemsKey: 'groups',
-        mapItem: (json) => this.mapGroup(json as Record<string, unknown>),
-        mapMetadata: (response) => ({
-          unreadCount: response['unread_count'] as number,
-          unreadCountsByUnit: this.mapUnreadCountsByUnit(
-            response['unread_counts_by_unit'] as Record<string, number>,
-          ),
-        }),
-      })
-      .pipe(
-        tap((page) => {
-          this.unreadCountSubject.next(page.unreadCount);
-          this.unreadCountsByUnitSubject.next(page.unreadCountsByUnit);
-        }),
+    const page$ = this.paginatedResources.getPage<
+      NotificationGroup,
+      {unreadCount: number; unreadCountsByUnit: Record<number, number>}
+    >(`${API_URL}/notifications`, query, {
+      params,
+      itemsKey: 'groups',
+      mapItem: (json) => this.mapGroup(json as Record<string, unknown>),
+      mapMetadata: (response) => ({
+        unreadCount: response['unread_count'] as number,
+        unreadCountsByUnit: this.mapUnreadCountsByUnit(
+          response['unread_counts_by_unit'] as Record<string, number>,
+        ),
+      }),
+    });
+
+    return defer(() => {
+      const requestId = ++this.nextCountRequestId;
+      return page$.pipe(
+        tap((page) =>
+          this.updateUnreadCounts(requestId, page.unreadCount, page.unreadCountsByUnit),
+        ),
       );
+    });
   }
 
   public markRead(notificationIds: number[]): Observable<{count: number}> {
@@ -228,12 +244,19 @@ export class NotificationService implements OnDestroy {
     this.stopCountUpdates();
   }
 
-  private updateUnreadCounts(response: NotificationCountResponse): void {
-    this.unreadCountSubject.next(response.count);
-    if (response.unread_counts_by_unit) {
-      this.unreadCountsByUnitSubject.next(
-        this.mapUnreadCountsByUnit(response.unread_counts_by_unit),
-      );
+  private updateUnreadCounts(
+    requestId: number,
+    count: number,
+    countsByUnit?: Record<number, number>,
+  ): void {
+    // The initial load, fallback poll, socket refresh, and list page can overlap.
+    if (requestId < this.lastAppliedCountRequestId) {
+      return;
+    }
+    this.lastAppliedCountRequestId = requestId;
+    this.unreadCountSubject.next(count);
+    if (countsByUnit) {
+      this.unreadCountsByUnitSubject.next(countsByUnit);
     }
   }
 

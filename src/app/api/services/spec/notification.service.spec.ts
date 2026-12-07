@@ -217,6 +217,62 @@ describe('NotificationService', () => {
     vi.useRealTimers();
   });
 
+  it('keeps the newer count when the initial request finishes after a socket refresh', () => {
+    vi.useFakeTimers();
+    authenticated = true;
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
+
+    service.startCountUpdates();
+    const initialRequest = httpMock.expectOne((candidate) =>
+      candidate.url.endsWith('/notifications/unread_count'),
+    );
+
+    connectionChange?.(true);
+    vi.advanceTimersByTime(1_000);
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 5});
+    initialRequest.flush({count: 4});
+
+    expect(latestCount).toBe(5);
+    service.stopCountUpdates();
+    subscription.unsubscribe();
+    vi.useRealTimers();
+  });
+
+  it('keeps the newer count when an older notification page finishes last', () => {
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
+
+    service.getNotifications().subscribe();
+    const pageRequest = httpMock.expectOne((candidate) =>
+      candidate.url.endsWith('/api/notifications'),
+    );
+
+    authenticated = true;
+    service.startCountUpdates();
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 5});
+    pageRequest.flush({
+      groups: [],
+      page: 1,
+      per_page: 25,
+      total: 0,
+      unread_count: 4,
+      unread_counts_by_unit: {},
+    });
+
+    expect(latestCount).toBe(5);
+    service.stopCountUpdates();
+    subscription.unsubscribe();
+  });
+
   it('refetches the unread count after the socket reconnects', () => {
     vi.useFakeTimers();
     authenticated = true;
