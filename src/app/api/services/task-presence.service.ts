@@ -18,6 +18,7 @@ export interface TaskPresence {
 
 interface PresenceMessage {
   type: 'viewing' | 'typing' | 'stopped_typing' | 'left' | 'hello';
+  presence_id?: string;
   user?: {
     id: number;
     first_name: string;
@@ -45,8 +46,8 @@ class PresenceRoom {
   public readonly state$: BehaviorSubject<TaskPresence> = new BehaviorSubject(EMPTY_PRESENCE);
   public consumers = 0;
 
-  private readonly viewers: Map<number, Expiring> = new Map();
-  private readonly typers: Map<number, Expiring> = new Map();
+  private readonly viewers: Map<string, Expiring> = new Map();
+  private readonly typers: Map<string, Expiring> = new Map();
   private readonly subscription: CableSubscription;
   private readonly heartbeat: ReturnType<typeof setInterval>;
   private readonly sweeper: ReturnType<typeof setInterval>;
@@ -123,7 +124,8 @@ class PresenceRoom {
       return;
     }
 
-    const id = message.user.id;
+    // Older API servers omit presence_id during rolling deployments.
+    const id = message.presence_id ?? `user:${message.user.id}`;
     const entry =
       this.viewers.get(id)?.entry ??
       this.typers.get(id)?.entry ??
@@ -170,10 +172,18 @@ class PresenceRoom {
 
   private publish(): void {
     const state: TaskPresence = {
-      viewers: [...this.viewers.values()].map((item) => item.entry),
-      typers: [...this.typers.values()].map((item) => item.entry),
+      viewers: this.uniqueUsers(this.viewers),
+      typers: this.uniqueUsers(this.typers),
     };
     this.zone.run(() => this.state$.next(state));
+  }
+
+  private uniqueUsers(entries: Map<string, Expiring>): PresenceUser[] {
+    const users: Map<number, PresenceUser> = new Map();
+    for (const {entry} of entries.values()) {
+      users.set(entry.user.id, entry);
+    }
+    return [...users.values()];
   }
 
   // Reuse the loaded staff or student so the avatar has their email; unloaded group members get initials

@@ -126,6 +126,29 @@ describe('TaskPresenceService', () => {
     subscription.unsubscribe();
   });
 
+  it('keeps a user visible while another tab still watches the task', () => {
+    const subscription = watch();
+
+    mixin.received({type: 'viewing', presence_id: 'tab-1', user: tutor});
+    mixin.received({type: 'viewing', presence_id: 'tab-2', user: tutor});
+    mixin.received({type: 'typing', presence_id: 'tab-1', user: tutor});
+    mixin.received({type: 'typing', presence_id: 'tab-2', user: tutor});
+    expect(latest.viewers).toHaveLength(1);
+    expect(latest.typers).toHaveLength(1);
+
+    mixin.received({type: 'left', presence_id: 'tab-1', user: tutor});
+    expect(latest.viewers).toHaveLength(1);
+    expect(latest.typers).toHaveLength(1);
+
+    mixin.received({type: 'stopped_typing', presence_id: 'tab-2', user: tutor});
+    expect(latest.typers).toHaveLength(0);
+    expect(latest.viewers).toHaveLength(1);
+
+    mixin.received({type: 'left', presence_id: 'tab-2', user: tutor});
+    expect(latest.viewers).toHaveLength(0);
+    subscription.unsubscribe();
+  });
+
   it('reuses the loaded staff user so the avatar has their email', () => {
     const loadedTutor = {id: 7, email: 'tess@example.com'};
     const staffTask = {
