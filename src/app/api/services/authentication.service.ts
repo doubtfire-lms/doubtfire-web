@@ -1,4 +1,4 @@
-import {HttpClient} from '@angular/common/http';
+import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Injectable} from '@angular/core';
 import {Router} from '@angular/router';
 import {AsyncSubject, Observable, catchError, map, throwError} from 'rxjs';
@@ -8,6 +8,7 @@ import {AppInjector} from 'src/app/app-injector';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {GlobalStateService, ViewType} from 'src/app/projects/states/index/global-state.service';
+import {RETURN_TO_KEY, currentReturnTo, signInUrl} from 'src/app/sessions/return-to';
 
 /**
  * The format for the data returned from the auth api.
@@ -55,7 +56,7 @@ export class AuthenticationService {
   }
 
   private actionAuthFailed() {
-    this.signOut(false);
+    this.signOut(false, currentReturnTo());
   }
 
   /**
@@ -65,7 +66,7 @@ export class AuthenticationService {
    * @param loginResultCallback - Callback function to indicate success or failure of login.
    */
   public attemptLoginUsingRefreshToken(
-    loginResultCallback: (result: boolean) => void,
+    loginResultCallback: (result: boolean, transientFailure?: boolean) => void,
     firstTime: boolean = true,
   ): void {
     // Check we have indication of secure cookie in local storage
@@ -87,12 +88,22 @@ export class AuthenticationService {
           loginResultCallback(false);
         }
       },
-      error: (_error) => {
-        // Will occur on 404 when the refresh token cookie is not present
+      error: (error: unknown) => {
+        // Keep the session when the server could not answer; the refresh cookie may still be valid.
+        if (error instanceof HttpErrorResponse && this.isTransientFailure(error)) {
+          loginResultCallback(false, true);
+          return;
+        }
         this.actionAuthFailed();
         loginResultCallback(false);
       },
     });
+  }
+
+  private isTransientFailure(error: HttpErrorResponse): boolean {
+    return (
+      error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500
+    );
   }
 
   /**
@@ -243,10 +254,13 @@ export class AuthenticationService {
     );
   }
 
-  public signOut(ssoSignOut = true): void {
+  public signOut(ssoSignOut = true, returnTo?: string): void {
     // This function is called after the token is deleted...
     const doSignOut = () => {
       sessionStorage.removeItem('ltiLaunch');
+      if (!returnTo) {
+        sessionStorage.removeItem(RETURN_TO_KEY);
+      }
       // Setup ability to auth again
       this.authComplete$.complete();
       this.authComplete$ = new AsyncSubject<boolean>();
@@ -269,7 +283,7 @@ export class AuthenticationService {
       if (ssoSignOut && this.doubtfireConstants.SignoutURL) {
         window.location.assign(this.doubtfireConstants.SignoutURL);
       } else {
-        this.angularRouter.navigateByUrl('/sign_in');
+        this.angularRouter.navigateByUrl(signInUrl(returnTo));
       }
     };
 
@@ -287,7 +301,11 @@ export class AuthenticationService {
   public timeoutAuthentication(): void {
     if (window.location.pathname !== '/timeout') {
       this.alertService.error('Authentication timed out', 6000);
-      setTimeout(() => this.angularRouter.navigateByUrl('/timeout'), 500);
+      const returnTo = currentReturnTo();
+      const timeoutUrl = returnTo
+        ? `/timeout?returnTo=${encodeURIComponent(returnTo)}`
+        : '/timeout';
+      setTimeout(() => this.angularRouter.navigateByUrl(timeoutUrl), 500);
     }
   }
 

@@ -12,6 +12,7 @@ import {
 import {MatDialog} from '@angular/material/dialog';
 import {Observable} from 'rxjs';
 import {UploadEvent} from 'src/app/common/services/resumable-upload.service';
+import {extractWafSupportId} from 'src/app/common/services/waf-response';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {SubmissionRequestDeniedModalComponent} from 'src/app/tasks/modals/submission-request-denied-modal/submission-request-denied-modal.component';
 
@@ -359,7 +360,7 @@ export class FileUploaderComponent implements OnInit, OnChanges {
     setTimeout(() => {
       this.uploadingInfo.complete = true;
       const response = this.parseUploadResponse(status, responseBody);
-      const supportId = this.extractWafSupportId(response);
+      const supportId = extractWafSupportId(response);
 
       if (supportId) {
         this.uploadingInfo.success = false;
@@ -415,18 +416,6 @@ export class FileUploaderComponent implements OnInit, OnChanges {
     } catch {
       return responseBody;
     }
-  }
-
-  private extractWafSupportId(response: unknown): string | null {
-    if (
-      typeof response !== 'string' ||
-      !/Request Rejected/i.test(response) ||
-      !/requested URL was rejected/i.test(response)
-    ) {
-      return null;
-    }
-
-    return response.match(/Your support ID is\s*([^<\r\n]+)/i)?.[1]?.trim() || null;
   }
 
   private extractUploadError(response: unknown): string {

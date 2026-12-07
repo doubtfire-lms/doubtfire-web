@@ -182,9 +182,12 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
 
   mapUnitOrProjectsToColumns(unitOrProjects: readonly (Unit | Project | UnitRole)[]) {
     // copy the array of units/projects/unitRole and map each unit through the mapUnitSourceToColumn function
+    const completeSources = unitOrProjects.filter(
+      (unitOrProject) => !(unitOrProject instanceof Project) || !!unitOrProject.unit,
+    );
     const visibleUnits =
       this.mode === 'observer'
-        ? unitOrProjects.filter((unit) => {
+        ? completeSources.filter((unit) => {
             if (!(unit instanceof Unit)) {
               return false;
             }
@@ -193,7 +196,7 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
             );
             return !assignedRole || assignedRole.observerOnly;
           })
-        : unitOrProjects;
+        : completeSources;
     return [...visibleUnits].map((unitOrProject) => this.mapUnitSourceToColumn(unitOrProject));
   }
 

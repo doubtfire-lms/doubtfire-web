@@ -28,6 +28,11 @@ export class SelectedTaskService {
 
   private task$: BehaviorSubject<Task> = new BehaviorSubject(null);
   private taskEventsSub: Subscription;
+  private inboxReturn: {
+    unitId: number;
+    taskKey: {studentId: string | number; taskDefAbbr: string};
+    task: Task | null;
+  } | null = null;
   public currentPdfUrl$: BehaviorSubject<string> = new BehaviorSubject(null);
 
   public currentView$: BehaviorSubject<DashboardViews> = new BehaviorSubject(
@@ -137,5 +142,18 @@ export class SelectedTaskService {
 
   public get selectedTask(): Task {
     return this.task$.value;
+  }
+
+  public prepareInboxReturn(
+    unitId: number,
+    taskKey: {studentId: string | number; taskDefAbbr: string},
+  ): void {
+    this.inboxReturn = {unitId, taskKey, task: this.selectedTask};
+  }
+
+  public takeInboxReturn(unitId: number): typeof this.inboxReturn {
+    const result = this.inboxReturn;
+    this.inboxReturn = null;
+    return result?.unitId === unitId ? result : null;
   }
 }
