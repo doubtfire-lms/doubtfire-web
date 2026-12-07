@@ -87,14 +87,83 @@ describe('HttpErrorInterceptor', () => {
     const next = {
       handle: vi.fn().mockReturnValue(throwError(() => response)),
     } as unknown as HttpHandler;
-    const reportError = vi.spyOn(interceptor, 'throwError').mockImplementation(() => {});
+    const reportError = vi.spyOn(interceptor, 'reportError').mockImplementation(() => {});
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     let receivedError: unknown;
 
     interceptor.intercept(request, next).subscribe({error: (error) => (receivedError = error)});
 
     expect(receivedError).toBe('Internal Server Error');
-    expect(reportError).toHaveBeenCalledWith('Error Code: 500: Internal Server Error', 500);
+    expect(reportError).toHaveBeenCalledWith(
+      'Error Code: 500: Internal Server Error',
+      500,
+      request,
+    );
+    consoleError.mockRestore();
+  });
+
+  it('reports a WAF page with its support ID without exposing the HTML', () => {
+    const request = new HttpRequest('POST', '/api/projects/1/task_def_id/2/comments/', null);
+    const response = new HttpErrorResponse({
+      status: 200,
+      error: {
+        error: new SyntaxError('Unexpected token'),
+        text: '<html><head><title>Request Rejected</title></head><body>The requested URL was rejected. Your support ID is b4b53a74-94f5-49d3-9b1b-3a8ba045d199<br/></body></html>',
+      },
+    });
+    const next = {
+      handle: vi.fn().mockReturnValue(throwError(() => response)),
+    } as unknown as HttpHandler;
+    const reportError = vi.spyOn(interceptor, 'reportError').mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let receivedError: unknown;
+
+    interceptor.intercept(request, next).subscribe({error: (error) => (receivedError = error)});
+
+    expect(receivedError).toContain('Support ID: b4b53a74-94f5-49d3-9b1b-3a8ba045d199');
+    expect(receivedError).not.toContain('<html>');
+    expect(reportError).toHaveBeenCalledWith(receivedError, 200, request);
+    consoleError.mockRestore();
+  });
+
+  it('rejects a successful HTML body before an entity service can map it', () => {
+    const request = new HttpRequest('POST', '/api/projects/1/task_def_id/2/comments/', null);
+    const response = new HttpResponse({
+      status: 200,
+      body: '<html><head><title>Request Rejected</title></head><body>The requested URL was rejected. Your support ID is e1a7b5df-2fbe-42dc-940e-5bdb3b0a8816<br/></body></html>',
+    });
+    const next = {handle: vi.fn().mockReturnValue(of(response))} as unknown as HttpHandler;
+    const reportError = vi.spyOn(interceptor, 'reportError').mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let receivedError: unknown;
+
+    interceptor.intercept(request, next).subscribe({error: (error) => (receivedError = error)});
+
+    expect(receivedError).toContain('Support ID: e1a7b5df-2fbe-42dc-940e-5bdb3b0a8816');
+    expect(receivedError).not.toContain('<html>');
+    expect(reportError).toHaveBeenCalledWith(receivedError, 200, request);
+    consoleError.mockRestore();
+  });
+
+  it('reports unexpected HTML without claiming a WAF block', () => {
+    const request = new HttpRequest('POST', '/api/projects/1/task_def_id/2/comments/', null);
+    const response = new HttpErrorResponse({
+      status: 200,
+      error: {error: new SyntaxError('Unexpected token'), text: '<html>Other page</html>'},
+    });
+    const next = {
+      handle: vi.fn().mockReturnValue(throwError(() => response)),
+    } as unknown as HttpHandler;
+    const reportError = vi.spyOn(interceptor, 'reportError').mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let receivedError: unknown;
+
+    interceptor.intercept(request, next).subscribe({error: (error) => (receivedError = error)});
+
+    expect(receivedError).toBe(
+      'The server returned an unexpected HTML response. Please try again or contact support.',
+    );
+    expect(reportError).toHaveBeenCalledWith(receivedError, 200, request);
     consoleError.mockRestore();
   });
 });

@@ -13,7 +13,8 @@ type InstitutionSettingsTabKey =
   | 'teaching-periods'
   | 'learning-outcomes'
   | 'overseer-images'
-  | 'turnitin';
+  | 'turnitin'
+  | 'timetable';
 
 interface InstitutionSettingsTab {
   label: string;
@@ -69,6 +70,7 @@ export class InstitutionSettingsComponent implements OnInit, OnDestroy {
       {label: 'Learning Outcomes', routeSegment: 'learning-outcomes', enabled: true},
       {label: 'Overseer Images', routeSegment: 'overseer-images', enabled: this.overseerEnabled},
       {label: 'TurnItIn', routeSegment: 'turnitin', enabled: this.tiiEnabled},
+      {label: 'Timetable', routeSegment: 'timetable', enabled: true},
       {label: 'Statistics', routeSegment: 'statistics', enabled: true},
     ];
 

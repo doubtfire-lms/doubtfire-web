@@ -31,13 +31,27 @@
                 (dragover)="onDragOver($event)"
                 (drop)="onFileDropped($event, upload)"
               >
-                @if (!upload.display.error) {
+                @if (upload.display.tooLarge) {
+                  <span
+                    class="flex w-full! flex-col items-center justify-center text-base text-red-500!"
+                  >
+                    <mat-icon>block</mat-icon>
+                    <span>File is too large</span>
+                    <small class="w-full text-center"
+                      >Files must be {{ maxFileSizeMb }}MB or smaller. Try compressing it and select
+                      it again.</small
+                    >
+                  </span>
+                } @else if (!upload.display.error) {
                   <mat-icon>{{ upload.display.icon }}</mat-icon>
                   @if (dropSupported) {
                     <span class="text-center select-none">
                       Drop {{ upload.display.type }} file here <br /><small
                         >or click to select</small
                       >
+                      @if (maxFileSizeMb) {
+                        <br /><small>Max {{ maxFileSizeMb }}MB</small>
+                      }
                     </span>
                   } @else {
                     <span class="select-none">Click to select {{ upload.display.type }} file</span>

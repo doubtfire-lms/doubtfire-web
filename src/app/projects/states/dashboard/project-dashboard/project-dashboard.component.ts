@@ -10,12 +10,13 @@ import {
   OnInit,
   Output,
 } from '@angular/core';
-import {ActivatedRoute} from '@angular/router';
+import {ActivatedRoute, Router} from '@angular/router';
 import {BehaviorSubject, Observable, Subject, first, of, takeUntil} from 'rxjs';
 import {Project, TaskDefinition} from 'src/app/api/models/doubtfire-model';
 import {ProjectService} from 'src/app/api/services/project.service';
 import {UnitService} from 'src/app/api/services/unit.service';
 import {UserService} from 'src/app/api/services/user.service';
+import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {GlobalStateService, ViewType} from '../../index/global-state.service';
 
 @Component({
@@ -51,6 +52,8 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
   private readonly projectSubject: BehaviorSubject<Project> = new BehaviorSubject(null);
 
   private readonly destroy$: Subject<void> = new Subject();
+
+  private readonly plannerPromptCooldownMs = 10 * 60 * 1000; //10 minutes
   private projectReady = false;
 
   projectTasks = [];
@@ -61,7 +64,9 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     private unitService: UnitService,
     private globalStateService: GlobalStateService,
     private route: ActivatedRoute,
+    private router: Router,
     private breakpointObserver: BreakpointObserver,
+    private confirmationModalService: ConfirmationModalService,
   ) {}
 
   public readonly taskListCollapsedWidth = 75;
@@ -76,6 +81,8 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
   public commentsCollapsed = false;
 
   private readonly commentsBreakpoint = '(max-width: 999.98px)';
+
+  private forceTaskPlannerCheck = false;
 
   public get commentsPanelCollapsed(): boolean {
     return this.commentsCollapsed;
@@ -191,7 +198,15 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
           mappingCompleteCallback: (project: Project) => this.loadUnit(project),
         },
       )
-      .subscribe();
+      .subscribe({
+        error: () => {
+          const cachedProject = this.projectService.cache.get(projectId);
+          if (cachedProject && !cachedProject.unit) {
+            this.projectService.cache.delete(projectId);
+          }
+          this.router.navigate(['/home']);
+        },
+      });
   }
 
   private loadUnit(project: Project): void {
@@ -217,5 +232,40 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     this.projectReady = true;
     this.globalStateService.setView(ViewType.PROJECT, project);
     this.projectSubject.next(project);
+
+    const overdueTasks = project
+      .activeTasks()
+      .filter((t) => !t.inFinalState() && t.daysPastDueDate() > 0);
+
+    this.forceTaskPlannerCheck = overdueTasks.length >= 3;
+
+    if (
+      this.forceTaskPlannerCheck &&
+      project.unit?.allowFlexibleDates &&
+      this.currentUser.currentUser?.role === 'Student'
+    ) {
+      const storageKey = `planner_prompt_dismissed_${project.id}`;
+      const lastDismissed = Number(localStorage.getItem(storageKey) || 0);
+      const isCooldownActive = Date.now() - lastDismissed < this.plannerPromptCooldownMs;
+
+      if (!isCooldownActive) {
+        const recordDismissal = () => {
+          localStorage.setItem(storageKey, Date.now().toString());
+        };
+
+        this.confirmationModalService.show(
+          'Update your Task Planner',
+          `${overdueTasks.length} of your tasks are past their target dates. The Task Planner shows your tasks on a timeline and lets you adjust your planned dates. Open it to see what needs attention and decide what to work on next.`,
+          () => {
+            this.router.navigate(['/projects', project.id, 'plan']);
+          },
+          recordDismissal,
+          'Go to Task Planner',
+          'Dismiss',
+          false, // hideCancel
+          true, // disableClose
+        );
+      }
+    }
   }
 }

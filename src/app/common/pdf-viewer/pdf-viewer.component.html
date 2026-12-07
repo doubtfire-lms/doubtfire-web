@@ -61,11 +61,11 @@
       <pdf-viewer
         [external-link-target]="'blank'"
         [original-size]="false"
+        [page]="pageNumber"
         [render-text]="true"
         [show-all]="true"
         [src]="pdfBlobUrl"
         [zoom]="zoomValue"
-        [(page)]="pageNumber"
         (after-load-complete)="onLoaded($event)"
         (text-layer-rendered)="onTextLayerRendered()"
       ></pdf-viewer>

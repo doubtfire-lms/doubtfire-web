@@ -3,6 +3,7 @@ import {
   Component,
   Input,
   OnChanges,
+  OnDestroy,
   OnInit,
   SimpleChanges,
 } from '@angular/core';
@@ -25,7 +26,7 @@ import {AlertService} from 'src/app/common/services/alert.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
+export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, OnDestroy {
   @Input() taskDefinition: TaskDefinition;
   @Input() staffView: boolean;
   @Input() task: Task;
@@ -33,6 +34,8 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
   displayedColumns: string[] = ['task-definition', 'minimum-required-state', 'actions'];
 
   private prereqSub?: Subscription;
+  private fetchSub?: Subscription;
+  private searchSub?: Subscription;
 
   public dataSource: MatTableDataSource<TaskPrerequisite> = new MatTableDataSource();
 
@@ -72,16 +75,16 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
   }
 
   ngOnInit(): void {
-    this.searchCtrl.valueChanges.subscribe((value: string | TaskDefinition) => {
+    this.searchSub = this.searchCtrl.valueChanges.subscribe((value: string | TaskDefinition) => {
       const search = (typeof value === 'string' ? value : value?.name || '').toLowerCase();
       this.filterTaskDefs(search);
     });
+  }
 
-    this.prereqSub = this.taskDefinition.taskPrerequisitesCache.values.subscribe((values) => {
-      this.dataSource.data = values;
-    });
-
-    // this.fetchTaskPrerequisites();
+  ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
+    this.prereqSub?.unsubscribe();
+    this.fetchSub?.unsubscribe();
   }
 
   private mapPrerequisites(taskDefinition: TaskDefinition) {
@@ -102,6 +105,7 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
     ) {
       this.filterTaskDefs(this.searchCtrl.value ?? '');
       this.prereqSub?.unsubscribe();
+      this.fetchSub?.unsubscribe();
       this.prereqSub = this.taskDefinition.taskPrerequisitesCache.values.subscribe((values) => {
         this.dataSource.data = values;
       });
@@ -114,7 +118,7 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
     if (!taskDefinition.id) {
       return;
     }
-    this.taskPrerequisiteService
+    this.fetchSub = this.taskPrerequisiteService
       .query(
         {
           unitId: this.unit.id,

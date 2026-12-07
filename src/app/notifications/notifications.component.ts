@@ -1,9 +1,9 @@
 import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/core';
-import {PageEvent} from '@angular/material/paginator';
 import {ActivatedRoute} from '@angular/router';
 import {Subject, Subscription, combineLatest, debounceTime, distinctUntilChanged, map} from 'rxjs';
 import {
   NotificationGroup,
+  NotificationQuery,
   NotificationState,
   NotificationUnit,
 } from 'src/app/api/models/notification';
@@ -11,6 +11,7 @@ import {Task} from 'src/app/api/models/task';
 import {isUnitRunning} from 'src/app/api/models/unit';
 import {NotificationService} from 'src/app/api/services/notification.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {PagedList} from 'src/app/common/services/paged-list';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
 import {NotificationActionsService} from './notification-actions.service';
 
@@ -21,17 +22,12 @@ import {NotificationActionsService} from './notification-actions.service';
   standalone: false,
 })
 export class NotificationsComponent implements OnInit, OnDestroy {
-  public groups: NotificationGroup[] = [];
+  public readonly notificationsPage: PagedList<NotificationGroup, NotificationQuery>;
   public units: (NotificationUnit & {running: boolean; withdrawn: boolean})[] = [];
   public showPastUnits = false;
-  public loading = true;
-  public loadFailed = false;
   public state: NotificationState = 'all';
   public selectedUnitId: number | 'all' = 'all';
   public search = '';
-  public page = 1;
-  public perPage = 25;
-  public total = 0;
   public unreadCount = 0;
   public unreadCountsByUnit: Record<number, number> = {};
   public expandedNotificationId?: number;
@@ -47,7 +43,6 @@ export class NotificationsComponent implements OnInit, OnDestroy {
   private readonly subscriptions: Subscription[] = [];
   private readonly searchChanges: Subject<string> = new Subject();
   private focusTasksByProject: Map<number, Map<string, Task>> = new Map();
-  private notificationsSubscription?: Subscription;
 
   constructor(
     private notificationService: NotificationService,
@@ -55,11 +50,26 @@ export class NotificationsComponent implements OnInit, OnDestroy {
     private globalState: GlobalStateService,
     private alerts: AlertService,
     private route: ActivatedRoute,
-  ) {}
+  ) {
+    this.notificationsPage = new PagedList(
+      (query) => this.notificationService.getNotifications(query),
+      {state: 'all', unitId: undefined, query: '', page: 1, perPage: 25},
+      () => this.alerts.error('Unable to load notifications', 5000),
+      (page) => {
+        const expandedGroup = page.items.find((group) => this.isExpanded(group));
+        if (expandedGroup) {
+          this.markRead(expandedGroup);
+        }
+      },
+    );
+  }
 
   public ngOnInit(): void {
     this.notificationService.startCountPolling();
     this.subscriptions.push(
+      this.notificationService.unreadCount$.subscribe((count) => {
+        this.unreadCount = count;
+      }),
       this.notificationService.unreadCountsByUnit$.subscribe((counts) => {
         this.unreadCountsByUnit = counts;
       }),
@@ -119,7 +129,7 @@ export class NotificationsComponent implements OnInit, OnDestroy {
   }
 
   public ngOnDestroy(): void {
-    this.notificationsSubscription?.unsubscribe();
+    this.notificationsPage.destroy();
     for (const subscription of this.subscriptions) {
       subscription.unsubscribe();
     }
@@ -127,35 +137,7 @@ export class NotificationsComponent implements OnInit, OnDestroy {
   }
 
   public loadNotifications(): void {
-    this.notificationsSubscription?.unsubscribe();
-    this.loading = true;
-    this.loadFailed = false;
-    this.notificationsSubscription = this.notificationService
-      .getNotifications({
-        state: this.state,
-        unitId: this.unitIdFilter,
-        query: this.search.trim(),
-        page: this.page,
-        perPage: this.perPage,
-      })
-      .subscribe({
-        next: (result) => {
-          this.groups = result.groups;
-          this.total = result.total;
-          this.unreadCount = result.unreadCount;
-          this.loading = false;
-
-          const expandedGroup = this.groups.find((group) => this.isExpanded(group));
-          if (expandedGroup) {
-            this.markRead(expandedGroup);
-          }
-        },
-        error: () => {
-          this.loading = false;
-          this.loadFailed = true;
-          this.alerts.error('Unable to load notifications', 5000);
-        },
-      });
+    this.notificationsPage.reload();
   }
 
   public searchChanged(query: string): void {
@@ -198,14 +180,10 @@ export class NotificationsComponent implements OnInit, OnDestroy {
   }
 
   public applyFilters(): void {
-    this.page = 1;
-    this.loadNotifications();
-  }
-
-  public pageChanged(event: PageEvent): void {
-    this.page = event.pageIndex + 1;
-    this.perPage = event.pageSize;
-    this.loadNotifications();
+    this.notificationsPage.updateQuery(
+      {state: this.state, unitId: this.unitIdFilter, query: this.search.trim()},
+      true,
+    );
   }
 
   public open(group: NotificationGroup): void {

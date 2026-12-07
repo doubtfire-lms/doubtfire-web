@@ -2,7 +2,11 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import {NO_ERRORS_SCHEMA} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {ActivatedRoute} from '@angular/router';
+import {Project} from 'src/app/api/models/project';
+import {Unit} from 'src/app/api/models/unit';
+import {UnitRoleService} from 'src/app/api/services/unit-role.service';
 import {UnitService} from 'src/app/api/services/unit.service';
+import {AlertService} from 'src/app/common/services/alert.service';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
 import {CreateNewUnitModal} from '../../modals/create-new-unit-modal/create-new-unit-modal.component';
 import {FUnitsComponent} from './units.component';
@@ -19,8 +23,10 @@ describe('FUnitsComponent', () => {
       providers: [
         {provide: CreateNewUnitModal, useValue: emptyProvider},
         {provide: GlobalStateService, useValue: emptyProvider},
+        {provide: UnitRoleService, useValue: emptyProvider},
         {provide: UnitService, useValue: emptyProvider},
         {provide: ActivatedRoute, useValue: emptyProvider},
+        {provide: AlertService, useValue: emptyProvider},
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
@@ -35,5 +41,20 @@ describe('FUnitsComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('omits project stubs without a unit from the student table', () => {
+    component.mode = 'student';
+    const unit = new Unit();
+    unit.code = 'FIT1000';
+    unit.name = 'Example unit';
+    const project = new Project(unit);
+    project.id = 1;
+    const stub = new Project();
+    stub.id = 2;
+
+    expect(component.mapUnitOrProjectsToColumns([stub, project])).toEqual([
+      expect.objectContaining({id: 1, unit_code: 'FIT1000'}),
+    ]);
   });
 });
