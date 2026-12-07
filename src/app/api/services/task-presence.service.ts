@@ -48,49 +48,82 @@ class PresenceRoom {
 
   private readonly viewers: Map<string, Expiring> = new Map();
   private readonly typers: Map<string, Expiring> = new Map();
-  private readonly subscription: CableSubscription;
+  private subscription?: CableSubscription;
   private readonly heartbeat: ReturnType<typeof setInterval>;
   private readonly sweeper: ReturnType<typeof setInterval>;
   private lastTypingSentAt = 0;
   private readonly onVisibilityChange = (): void => {
     if (document.hidden) {
+      this.closeSubscription();
+      this.viewers.clear();
+      this.typers.clear();
+      this.publish();
       return;
     }
 
     this.sweep();
-    this.subscription.perform('viewing');
-    this.subscription.perform('hello');
+    this.openSubscription();
   };
 
   constructor(
-    cable: CableService,
+    private cable: CableService,
     private zone: NgZone,
     private myId: number,
     private task: Task,
   ) {
-    this.subscription = cable.subscribeTo(
-      {
-        channel: 'TaskPresenceChannel',
-        project_id: task.project.id,
-        task_definition_id: task.definition.id,
-      },
-      {
-        connected: () => {
-          this.subscription.perform('viewing');
-          this.subscription.perform('hello');
-        },
-        received: (message: PresenceMessage) => this.receive(message),
-      },
-    );
+    this.openSubscription();
 
     this.heartbeat = this.zone.runOutsideAngular(() =>
-      setInterval(() => this.subscription.perform('viewing'), HEARTBEAT_MS),
+      setInterval(() => {
+        if (!document.hidden) {
+          this.subscription?.perform('viewing');
+        }
+      }, HEARTBEAT_MS),
     );
     this.sweeper = this.zone.runOutsideAngular(() => setInterval(() => this.sweep(), SWEEP_MS));
     document.addEventListener('visibilitychange', this.onVisibilityChange);
   }
 
+  private openSubscription(): void {
+    if (document.hidden || this.subscription) {
+      return;
+    }
+
+    const subscription = this.cable.subscribeTo(
+      {
+        channel: 'TaskPresenceChannel',
+        project_id: this.task.project.id,
+        task_definition_id: this.task.definition.id,
+      },
+      {
+        connected: () => {
+          if (document.hidden || this.subscription !== subscription) {
+            return;
+          }
+          subscription.perform('viewing');
+          subscription.perform('hello');
+        },
+        received: (message: PresenceMessage) => {
+          if (!document.hidden && this.subscription === subscription) {
+            this.receive(message);
+          }
+        },
+      },
+    );
+    this.subscription = subscription;
+  }
+
+  private closeSubscription(): void {
+    const subscription = this.subscription;
+    this.subscription = undefined;
+    this.lastTypingSentAt = 0;
+    subscription?.unsubscribe();
+  }
+
   public typing(): void {
+    if (document.hidden || !this.subscription) {
+      return;
+    }
     const now = Date.now();
     if (now - this.lastTypingSentAt < TYPING_SEND_INTERVAL_MS) {
       return;
@@ -104,20 +137,22 @@ class PresenceRoom {
       return;
     }
     this.lastTypingSentAt = 0;
-    this.subscription.perform('stopped_typing');
+    if (!document.hidden) {
+      this.subscription?.perform('stopped_typing');
+    }
   }
 
   public close(): void {
     clearInterval(this.heartbeat);
     clearInterval(this.sweeper);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
-    this.subscription.unsubscribe();
+    this.closeSubscription();
     this.state$.complete();
   }
 
   private receive(message: PresenceMessage): void {
     if (message.type === 'hello') {
-      this.subscription.perform('viewing');
+      this.subscription?.perform('viewing');
       return;
     }
     if (!message.user || message.user.id === this.myId) {

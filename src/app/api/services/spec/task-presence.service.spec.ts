@@ -62,21 +62,54 @@ describe('TaskPresenceService', () => {
     subscription.unsubscribe();
   });
 
-  it('re-announces on return to a visible tab without a socket reconnect', () => {
+  it('waits to subscribe when the task is opened in a hidden tab', () => {
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     const subscription = watch();
 
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(perform).not.toHaveBeenCalled();
+    expect(subscribeTo).not.toHaveBeenCalled();
 
     hidden.mockReturnValue(false);
     document.dispatchEvent(new Event('visibilitychange'));
+    expect(subscribeTo).toHaveBeenCalledOnce();
+    mixin.connected({reconnected: false});
     expect(perform.mock.calls.map(([action]) => action)).toEqual(['viewing', 'hello']);
 
     subscription.unsubscribe();
     perform.mockClear();
     document.dispatchEvent(new Event('visibilitychange'));
     expect(perform).not.toHaveBeenCalled();
+    hidden.mockRestore();
+  });
+
+  it('leaves on hide and resumes presence only after resubscribing on return', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const subscription = watch();
+    const oldMixin = mixin;
+    oldMixin.connected({reconnected: false});
+    oldMixin.received({type: 'viewing', user: tutor});
+    expect(latest.viewers).toHaveLength(1);
+    perform.mockClear();
+
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(latest.viewers).toHaveLength(0);
+    vi.advanceTimersByTime(40_000);
+    oldMixin.received({type: 'hello'});
+    service.typing(task);
+    expect(perform).not.toHaveBeenCalled();
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(subscribeTo).toHaveBeenCalledTimes(2);
+    mixin.connected({reconnected: false});
+    oldMixin.received({type: 'hello'});
+    expect(perform.mock.calls.map(([action]) => action)).toEqual(['viewing', 'hello']);
+
+    vi.advanceTimersByTime(20_000);
+    expect(perform.mock.calls.map(([action]) => action)).toEqual(['viewing', 'hello', 'viewing']);
+    subscription.unsubscribe();
+    expect(unsubscribe).toHaveBeenCalledTimes(2);
     hidden.mockRestore();
   });
 
