@@ -22,19 +22,22 @@ export class TaskPresenceBannerComponent implements OnChanges, OnDestroy {
 
   public viewers: PresenceUser[] = [];
   public typers: PresenceUser[] = [];
-  private presenceSub: Subscription;
+  private presenceSub?: Subscription;
 
   constructor(private taskPresenceService: TaskPresenceService) {}
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.task) {
       this.presenceSub?.unsubscribe();
+      this.presenceSub = undefined;
       this.viewers = [];
       this.typers = [];
-      this.presenceSub = this.taskPresenceService.presenceFor(this.task).subscribe((presence) => {
-        this.viewers = presence.viewers;
-        this.typers = presence.typers;
-      });
+      if (this.task) {
+        this.presenceSub = this.taskPresenceService.presenceFor(this.task).subscribe((presence) => {
+          this.viewers = presence.viewers;
+          this.typers = presence.typers;
+        });
+      }
     }
   }
 

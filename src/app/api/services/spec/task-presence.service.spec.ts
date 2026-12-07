@@ -62,6 +62,24 @@ describe('TaskPresenceService', () => {
     subscription.unsubscribe();
   });
 
+  it('re-announces on return to a visible tab without a socket reconnect', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const subscription = watch();
+
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(perform).not.toHaveBeenCalled();
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(perform.mock.calls.map(([action]) => action)).toEqual(['viewing', 'hello']);
+
+    subscription.unsubscribe();
+    perform.mockClear();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(perform).not.toHaveBeenCalled();
+    hidden.mockRestore();
+  });
+
   it('shares one cable subscription and closes it with the last watcher', () => {
     const first = watch();
     const second = watch();

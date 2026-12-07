@@ -59,7 +59,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
 
   private taskStatusSub: Subscription;
   private commentAddedSub: Subscription;
-  private taskEventsSub: Subscription;
+  private taskEventsSub?: Subscription;
 
   constructor(
     private taskCommentService: TaskCommentService,
@@ -123,6 +123,8 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes.task) {
+      this.taskEventsSub?.unsubscribe();
+      this.taskEventsSub = undefined;
       this.loading = true;
       this.imagePreviewsReady = false;
       // Must have project for task to be mapped
@@ -142,7 +144,6 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   }
 
   private watchTaskEvents(task: Task): void {
-    this.taskEventsSub?.unsubscribe();
     this.taskEventsSub = this.taskEventsService.eventsFor(task).subscribe((event) => {
       if (event === 'comment_created' || event === 'reconnected') {
         this.fetchComments(task, false);

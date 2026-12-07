@@ -51,6 +51,15 @@ class PresenceRoom {
   private readonly heartbeat: ReturnType<typeof setInterval>;
   private readonly sweeper: ReturnType<typeof setInterval>;
   private lastTypingSentAt = 0;
+  private readonly onVisibilityChange = (): void => {
+    if (document.hidden) {
+      return;
+    }
+
+    this.sweep();
+    this.subscription.perform('viewing');
+    this.subscription.perform('hello');
+  };
 
   constructor(
     cable: CableService,
@@ -77,6 +86,7 @@ class PresenceRoom {
       setInterval(() => this.subscription.perform('viewing'), HEARTBEAT_MS),
     );
     this.sweeper = this.zone.runOutsideAngular(() => setInterval(() => this.sweep(), SWEEP_MS));
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
   }
 
   public typing(): void {
@@ -99,6 +109,7 @@ class PresenceRoom {
   public close(): void {
     clearInterval(this.heartbeat);
     clearInterval(this.sweeper);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.subscription.unsubscribe();
     this.state$.complete();
   }

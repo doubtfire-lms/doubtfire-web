@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {NO_ERRORS_SCHEMA, SimpleChange} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {EMPTY, Subject, of} from 'rxjs';
+import {EMPTY, Observable, Subject, of} from 'rxjs';
 import {
   Project,
   Task,
@@ -10,7 +10,7 @@ import {
   UserService,
 } from 'src/app/api/models/doubtfire-model';
 import {FeedbackTemplateService} from 'src/app/api/services/feedback-template.service';
-import {TaskEventsService} from 'src/app/api/services/task-events.service';
+import {TaskEvent, TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskPresenceService} from 'src/app/api/services/task-presence.service';
 import {CommentsModalService} from 'src/app/common/modals/comments-modal/comments-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
@@ -28,7 +28,7 @@ const feedbackTemplateServiceStub = {
   query: vi.fn(() => of([])),
 };
 const taskEventsServiceStub = {
-  eventsFor: vi.fn(() => EMPTY),
+  eventsFor: vi.fn((): Observable<TaskEvent> => EMPTY),
 };
 const emptyProvider = {};
 
@@ -88,6 +88,24 @@ describe('TaskCommentsViewerComponent', () => {
 
     taskStatusUpdated$.next(displayedTask);
     expect(fetchComments).toHaveBeenCalledWith(displayedTask, false);
+  });
+
+  it('stops listening to the old task when selection is cleared', () => {
+    const events: Subject<TaskEvent> = new Subject();
+    taskEventsServiceStub.eventsFor.mockReturnValueOnce(events);
+    const task = {project: {id: 20}, definition: {id: 7}} as Task;
+    const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
+
+    component.task = task;
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    fetchComments.mockClear();
+
+    component.task = null;
+    component.ngOnChanges({task: new SimpleChange(task, null, false)});
+    events.next('comment_created');
+
+    expect(events.observed).toBe(false);
+    expect(fetchComments).not.toHaveBeenCalled();
   });
 
   it('loads unit and task feedback templates for staff', () => {
