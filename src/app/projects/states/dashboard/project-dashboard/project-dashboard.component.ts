@@ -35,7 +35,6 @@ import {UnitService} from 'src/app/api/services/unit.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {GlobalStateService, ViewType} from '../../index/global-state.service';
-import {SelectedTaskService} from '../selected-task.service';
 
 @Component({
   selector: 'f-project-dashboard',
@@ -87,7 +86,6 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     private breakpointObserver: BreakpointObserver,
     private taskEventsService: TaskEventsService,
     private taskService: TaskService,
-    private selectedTaskService: SelectedTaskService,
     private confirmationModalService: ConfirmationModalService,
   ) {}
 
@@ -301,12 +299,13 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
       .pipe(
         map(({event, taskDefinitionId}) => {
           const task = project.findTaskForDefinition(taskDefinitionId);
-          const selected = this.selectedTaskService.selectedTask;
-          const isSelected =
-            selected?.project?.id === project.id && selected?.definition?.id === taskDefinitionId;
-          return {task, skip: event === 'comment_created' && isSelected};
+          const commentsInView =
+            this.selectedTaskDefinition$.value?.id === taskDefinitionId &&
+            !this.commentsPanelCollapsed &&
+            !document.hidden;
+          return {task, skip: event === 'comment_created' && commentsInView};
         }),
-        // The open comments viewer marks new comments read; refreshing too could race it back to unread
+        // The visible comments viewer marks new comments read; refreshing too could race it back to unread
         filter(({task, skip}) => !!task && !skip),
         groupBy(({task}) => task.definition.id),
         mergeMap((taskEvents) =>
