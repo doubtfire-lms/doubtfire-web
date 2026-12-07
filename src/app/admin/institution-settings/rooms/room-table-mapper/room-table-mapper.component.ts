@@ -20,6 +20,7 @@ interface TableMarker {
 }
 
 interface FloorPlan {
+  file: File;
   url: string;
   image: HTMLImageElement;
   width: number;
@@ -140,7 +141,7 @@ export class RoomTableMapperComponent {
         return;
       }
       const previous = this.plan();
-      this.plan.set({url, image, width: image.naturalWidth, height: image.naturalHeight});
+      this.plan.set({file, url, image, width: image.naturalWidth, height: image.naturalHeight});
       if (previous) {
         URL.revokeObjectURL(previous.url);
       }
@@ -158,6 +159,16 @@ export class RoomTableMapperComponent {
 
   labelSize(label: string, radius: number): number {
     return Math.min(radius, (1.8 * radius) / label.length);
+  }
+
+  clearPlan(): void {
+    const plan = this.plan();
+    if (plan) URL.revokeObjectURL(plan.url);
+    this.plan.set(null);
+    this.tables.set([]);
+    this.selectTable(null);
+    this.editing.set(false);
+    this.error.set('');
   }
 
   selectTable(id: number | null): void {

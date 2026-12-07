@@ -10,7 +10,6 @@ import {SuccessCloseComponent} from './common/success-close/success-close.compon
 import {TimeoutComponent} from './errors/states/timeout/timeout.component';
 import {UnauthorisedComponent} from './errors/states/unauthorised/unauthorised.component';
 import {AcceptEulaComponent} from './eula/accept-eula/accept-eula.component';
-import {FloorPlanComponent} from './units/states/edit/directives/unit-room-management/floor-plan/floor-plan.component';
 import {HomeComponent} from './home/states/home/home.component';
 import {LtiDashboardComponent} from './home/states/lti-dashboard/lti-dashboard.component';
 import {LtiUnitLinkComponent} from './home/states/lti-unit-link/lti-unit-link.component';
@@ -28,6 +27,7 @@ import {TutorDiscussionComponent} from './projects/states/tutor-discussion/tutor
 import {TutorialsComponent} from './projects/states/tutorials/tutorials.component';
 import {SignInComponent} from './sessions/states/sign-in/sign-in.component';
 import {UnitAnalyticsComponent} from './units/states/analytics/unit-analytics-route.component';
+import {FloorPlanComponent} from './units/states/edit/directives/unit-room-management/floor-plan/floor-plan.component';
 import {UnitAdminStateComponent} from './units/states/edit/unit-admin-state.component';
 import {UnitGroupsComponent} from './units/states/groups/unit-groups/unit-groups.component';
 import {PortfoliosComponent} from './units/states/portfolios/portfolios.component';

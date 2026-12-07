@@ -5,7 +5,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  OnDestroy,
   OnInit,
   ViewChild,
   inject,
@@ -14,7 +13,8 @@ import {
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {Campus, CampusService} from 'src/app/api/models/doubtfire-model';
-import {importSvgShapes, SvgLayer} from './floor-plan-svg-import';
+import {RoomPreviewService} from 'src/app/api/services/room-preview.service';
+import {SvgLayer, importSvgShapes} from './floor-plan-svg-import';
 
 interface Point {
   x: number;
@@ -63,8 +63,6 @@ interface FloorDraft {
 
 type EditorMode = 'pan' | 'polygon' | 'rectangle' | 'edit' | 'view' | 'tables';
 
-const STORAGE_KEY = 'ontrack.floor-plan.v1';
-const LEGACY_STORAGE_KEY = 'ontrack.floor-plan2.000940.LG.v1';
 const FLOOR_WIDTH = 1200;
 const FLOOR_HEIGHT = (FLOOR_WIDTH * 59.3886880060309) / 123.249190160073;
 const MAX_ZOOM = 256;
@@ -75,7 +73,7 @@ const MAX_ZOOM = 256;
   imports: [CommonModule, FormsModule],
   templateUrl: './floor-plan.component.html',
 })
-export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
+export class FloorPlanComponent implements OnInit, AfterViewInit {
   @ViewChild('viewport') viewport!: ElementRef<HTMLDivElement>;
   @ViewChild('selectionOutline') selectionOutline?: ElementRef<SVGGElement>;
   @ViewChild('edgeLayerGroup') edgeLayerGroup?: ElementRef<SVGGElement>;
@@ -109,7 +107,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
   message = 'Upload a whole-floor drawing to start mapping rooms.';
   private panDrag: {pointerId: number; x: number; y: number} | null = null;
   private vertexDrag: {pointerId: number; index: number} | null = null;
-  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly previewService = inject(RoomPreviewService);
 
   get selectedLayer(): FloorLayer | undefined {
     return this.floor.layers.find((layer) => layer.id === this.selectedLayerId);
@@ -161,7 +159,8 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
       this.edgeDrawing.set(drawing);
       this.edgeStatus.set(drawing.shapes.length ? '' : 'This SVG contains no selectable edges.');
     } catch {
-      if (request === this.edgeRequest) this.edgeStatus.set('Could not read the edges in this SVG layer.');
+      if (request === this.edgeRequest)
+        this.edgeStatus.set('Could not read the edges in this SVG layer.');
     }
   }
 
@@ -208,12 +207,17 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
     const bounds = outline.getBBox();
     const center = new DOMPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     const {x, y} = center.matrixTransform(outlineMatrix).matrixTransform(layerMatrix.inverse());
-    const table = {number, layerId: this.edgeLayerId, edges: [...this.selectedEdges], anchor: {x, y}};
+    const table = {
+      number,
+      layerId: this.edgeLayerId,
+      edges: [...this.selectedEdges],
+      anchor: {x, y},
+    };
     (room.tables ??= []).push(table);
     this.selectedEdges.clear();
     this.refreshAssignedEdges();
     this.tableNumber = this.nextTableNumber(room);
-    this.save(`Assigned table ${number}.`);
+    this.message = `Assigned table ${number}.`;
   }
 
   tableLabel(table: RoomTable): string {
@@ -221,7 +225,9 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private labelInUse(room: Room, label: string, except?: RoomTable): boolean {
-    return room.tables?.some((table) => table !== except && this.tableLabel(table) === label) ?? false;
+    return (
+      room.tables?.some((table) => table !== except && this.tableLabel(table) === label) ?? false
+    );
   }
 
   renameTable(room: Room, table: RoomTable, value: string): void {
@@ -233,14 +239,14 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
     table.label = label;
     this.editingTable = undefined;
     this.tableNumber = this.nextTableNumber(room);
-    this.save(`Renamed table to ${label}.`);
+    this.message = `Renamed table to ${label}.`;
   }
 
   removeTable(room: Room, table: RoomTable): void {
     room.tables = room.tables?.filter((item) => item !== table);
     this.refreshAssignedEdges();
     this.tableNumber = this.nextTableNumber(room);
-    this.save(`Removed assignment for table ${this.tableLabel(table)}.`);
+    this.message = `Removed assignment for table ${this.tableLabel(table)}.`;
   }
 
   setLayerVisibility(layer: FloorLayer, visible: boolean): void {
@@ -248,44 +254,19 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!visible && this.mode === 'tables' && this.edgeLayerId === layer.id) {
       void this.loadEdges('');
     }
-    this.scheduleSave();
   }
 
   ngOnInit(): void {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        if (this.isFloorDraft(parsed)) {
-          this.floor = {...parsed, campus: parsed.campus ?? ''};
-          for (const layer of this.floor.layers) {
-            if (layer.source.startsWith('/assets/floor-plan2/')) {
-              layer.source = layer.source.replace('/assets/floor-plan2/', '/assets/floor-plan/');
-            }
-          }
-          this.selectedLayerId = this.floor.layers[0]?.id ?? '';
-          this.message = 'Restored your floor and rooms from this browser.';
-        }
-      }
-    } catch {
-      this.message = 'Saved floor data could not be loaded.';
-    }
-    this.campusService.query().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (campuses) => {
-        this.campuses.set(campuses);
-        const savedCampus = this.floor.campusId === undefined
-          ? campuses.find((campus) => campus.name === this.floor.campus)
-          : campuses.find((campus) => campus.id === this.floor.campusId);
-        if (savedCampus) {
-          this.floor.campusId = savedCampus.id;
-          this.floor.campus = savedCampus.name;
-        } else {
-          this.floor.campusId = undefined;
-        }
-        this.campusPrompt.set(campuses.length ? 'Select a campus' : 'No campuses configured');
-      },
-      error: () => this.campusPrompt.set('Unable to load campuses'),
-    });
+    this.campusService
+      .query()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (campuses) => {
+          this.campuses.set(campuses);
+          this.campusPrompt.set(campuses.length ? 'Select a campus' : 'No campuses configured');
+        },
+        error: () => this.campusPrompt.set('Unable to load campuses'),
+      });
   }
 
   selectCampus(id: number): void {
@@ -293,7 +274,6 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
     if (campus) {
       this.floor.campusId = campus.id;
       this.floor.campus = campus.name;
-      this.scheduleSave();
     }
   }
 
@@ -301,76 +281,25 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
     requestAnimationFrame(() => this.fitFloor());
   }
 
-  ngOnDestroy(): void {
-    if (this.saveTimer) {
-      this.save();
+  checkRoom(room: Room): void {
+    const {campusId, building, level} = this.floor;
+    if (campusId == null || !building.trim() || !level.trim()) {
+      this.message = 'Choose a campus and enter the building and level to check this room.';
+      return;
     }
-  }
-
-  private isFloorDraft(value: unknown): value is FloorDraft {
-    if (!value || typeof value !== 'object') {
-      return false;
-    }
-    const draft = value as Partial<FloorDraft>;
-    return (
-      draft.version === 1 &&
-      (draft.campus === undefined || typeof draft.campus === 'string') &&
-      (draft.campusId === undefined || Number.isSafeInteger(draft.campusId)) &&
-      typeof draft.building === 'string' &&
-      typeof draft.level === 'string' &&
-      Array.isArray(draft.layers) &&
-      Array.isArray(draft.rooms) &&
-      draft.layers.every(
-        (layer) =>
-          typeof layer.id === 'string' &&
-          typeof layer.name === 'string' &&
-          typeof layer.source === 'string' &&
-          Number.isFinite(layer.width) &&
-          Number.isFinite(layer.height) &&
-          Number.isFinite(layer.rotation) &&
-          Number.isFinite(layer.scale) &&
-          Number.isFinite(layer.offsetX) &&
-          Number.isFinite(layer.offsetY) &&
-          Number.isFinite(layer.opacity) &&
-          typeof layer.visible === 'boolean',
-      ) &&
-      draft.rooms.every(
-        (room) =>
-          typeof room.id === 'string' &&
-          typeof room.name === 'string' &&
-          Array.isArray(room.points) &&
-          room.points.every((point: Point) => Number.isFinite(point.x) && Number.isFinite(point.y)) &&
-          (room.tables === undefined || (Array.isArray(room.tables) && room.tables.every((table: RoomTable) =>
-            Number.isSafeInteger(table.number) && table.number > 0 && typeof table.layerId === 'string' &&
-            (table.label === undefined || (typeof table.label === 'string' && table.label.trim().length > 0)) &&
-            Number.isFinite(table.anchor?.x) && Number.isFinite(table.anchor?.y) &&
-            Array.isArray(table.edges) && table.edges.length > 0 &&
-            table.edges.every((index) => Number.isSafeInteger(index) && index >= 0)))),
-      )
-    );
-  }
-
-  save(message = 'Saved to this browser.'): boolean {
-    if (this.saveTimer) {
-      clearTimeout(this.saveTimer);
-      this.saveTimer = null;
-    }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.floor));
-      this.message = message;
-      return true;
-    } catch {
-      this.message =
-        'Browser storage is full. Remove a large uploaded layer or download the floor data before leaving.';
-      return false;
-    }
-  }
-
-  scheduleSave(): void {
-    if (this.saveTimer) {
-      clearTimeout(this.saveTimer);
-    }
-    this.saveTimer = setTimeout(() => this.save(), 500);
+    this.previewService
+      .preview(campusId, {building, level, room_code: room.name, mask_points: room.points})
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (draft) => {
+          this.message = `Room ${draft.room_code} and its outline passed validation.`;
+          this.changeDetector.markForCheck();
+        },
+        error: (err) => {
+          this.message = err.error?.error ?? 'Unable to validate the room.';
+          this.changeDetector.markForCheck();
+        },
+      });
   }
 
   downloadJson(): void {
@@ -395,7 +324,9 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
         if (!svg && !file.type.startsWith('image/')) {
           throw new Error(`${file.name} is not an image or SVG.`);
         }
-        const source = await this.readDataUrl(svg ? file.slice(0, file.size, 'image/svg+xml') : file);
+        const source = await this.readDataUrl(
+          svg ? file.slice(0, file.size, 'image/svg+xml') : file,
+        );
         const aspect = svg ? this.svgAspect(await file.text()) : await this.imageAspect(source);
         const width = Math.min(FLOOR_WIDTH, FLOOR_HEIGHT * aspect);
         const layer: FloorLayer = {
@@ -413,7 +344,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
         };
         this.floor.layers.push(layer);
         this.selectedLayerId = layer.id;
-        this.save(`Added ${file.name} to the floor.`);
+        this.message = `Added ${file.name} to the floor.`;
       } catch (error) {
         this.message = error instanceof Error ? error.message : `Could not load ${file.name}.`;
       } finally {
@@ -466,7 +397,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
 
   rotateLayer(layer: FloorLayer, degrees: number): void {
     layer.rotation = (((layer.rotation + degrees) % 360) + 360) % 360;
-    this.save(`Rotated ${layer.name} to ${layer.rotation}°.`);
+    this.message = `Rotated ${layer.name} to ${layer.rotation}°.`;
   }
 
   removeLayer(layer: FloorLayer): void {
@@ -476,7 +407,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     if (this.edgeLayerId === layer.id) void this.loadEdges('');
     this.selectedLayerId = this.floor.layers[0]?.id ?? '';
-    this.save(`Removed ${layer.name}.`);
+    this.message = `Removed ${layer.name}.`;
   }
 
   moveLayer(layer: FloorLayer, direction: number): void {
@@ -487,7 +418,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     this.floor.layers.splice(index, 1);
     this.floor.layers.splice(next, 0, layer);
-    this.save('Changed layer order.');
+    this.message = 'Changed layer order.';
   }
 
   startPolygon(): void {
@@ -536,7 +467,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
     this.draftPoints = [];
     this.draftRectangle = null;
     this.mode = 'edit';
-    this.save(`Created ${room.name}. Drag its handles to refine the crop.`);
+    this.message = `Created ${room.name}. Drag its handles to refine the crop.`;
   }
 
   editRoom(room: Room): void {
@@ -565,7 +496,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
       this.selectedRoomId = '';
       this.mode = 'pan';
     }
-    this.save(`Deleted ${room.name}.`);
+    this.message = `Deleted ${room.name}.`;
   }
 
   pointsString(points: Point[]): string {
@@ -644,7 +575,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
   onPointerUp(event: PointerEvent): void {
     if (this.vertexDrag?.pointerId === event.pointerId) {
       this.vertexDrag = null;
-      this.save('Room boundary updated.');
+      this.message = 'Room boundary updated.';
     }
     if (this.draftRectangle) {
       const points = this.rectanglePoints();
@@ -672,7 +603,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
     event.stopPropagation();
     if (event.altKey && this.selectedRoom.points.length > 3) {
       this.selectedRoom.points.splice(index, 1);
-      this.save('Removed a boundary point.');
+      this.message = 'Removed a boundary point.';
       return;
     }
     this.vertexDrag = {pointerId: event.pointerId, index};
@@ -686,7 +617,7 @@ export class FloorPlanComponent implements OnInit, AfterViewInit, OnDestroy {
     event.preventDefault();
     event.stopPropagation();
     this.selectedRoom.points.splice(index + 1, 0, this.worldPoint(event));
-    this.save('Added a boundary point. Drag it to refine the mask.');
+    this.message = 'Added a boundary point. Drag it to refine the mask.';
   }
 
   onWheel(event: WheelEvent): void {

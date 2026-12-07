@@ -3,11 +3,16 @@
     class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3"
   >
     <div>
-      <h1 class="text-xl font-semibold">Floor crop manager</h1>
       <p class="text-sm text-slate-500">
-        @if (floor.campus) { {{ floor.campus }} · }
-        @if (floor.building) { {{ floor.building }} · }
-        @if (floor.level) { Level {{ floor.level }} · }
+        @if (floor.campus) {
+          {{ floor.campus }} ·
+        }
+        @if (floor.building) {
+          {{ floor.building }} ·
+        }
+        @if (floor.level) {
+          Level {{ floor.level }} ·
+        }
         {{ floor.layers.length }} {{ floor.layers.length === 1 ? 'layer' : 'layers' }} ·
         {{ floor.rooms.length }} {{ floor.rooms.length === 1 ? 'room' : 'rooms' }}
       </p>
@@ -33,13 +38,6 @@
         (click)="downloadJson()"
       >
         Download JSON
-      </button>
-      <button
-        class="rounded bg-blue-700 px-3 py-2 text-sm text-white"
-        type="button"
-        (click)="save()"
-      >
-        Save locally
       </button>
     </div>
   </header>
@@ -70,7 +68,6 @@
             <input
               class="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
               [(ngModel)]="floor.building"
-              (ngModelChange)="scheduleSave()"
             />
           </label>
           <label class="text-xs">
@@ -78,13 +75,10 @@
             <input
               class="mt-1 w-full rounded border border-slate-300 p-2 text-sm"
               [(ngModel)]="floor.level"
-              (ngModelChange)="scheduleSave()"
             />
           </label>
         </div>
-        <p class="text-xs text-slate-500">
-          Uploaded floor layers and edits are saved in this browser.
-        </p>
+        <p class="text-xs text-slate-500">Floor layers and edits are temporary.</p>
       </section>
 
       <section class="space-y-2 border-t border-slate-200 pt-4">
@@ -178,7 +172,6 @@
                 step="1"
                 type="range"
                 [(ngModel)]="layer.rotation"
-                (ngModelChange)="scheduleSave()"
               />
             </label>
             <label class="block"
@@ -190,7 +183,6 @@
                 step="0.01"
                 type="range"
                 [(ngModel)]="layer.scale"
-                (ngModelChange)="scheduleSave()"
               />
             </label>
             <label class="block"
@@ -202,7 +194,6 @@
                 step="0.05"
                 type="range"
                 [(ngModel)]="layer.opacity"
-                (ngModelChange)="scheduleSave()"
               />
             </label>
             <div class="grid grid-cols-2 gap-2">
@@ -213,7 +204,6 @@
                   step="1"
                   type="number"
                   [(ngModel)]="layer.offsetX"
-                  (ngModelChange)="scheduleSave()"
                 />
               </label>
               <label
@@ -223,7 +213,6 @@
                   step="1"
                   type="number"
                   [(ngModel)]="layer.offsetY"
-                  (ngModelChange)="scheduleSave()"
                 />
               </label>
             </div>
@@ -302,7 +291,6 @@
               aria-label="Room name"
               class="w-full rounded border border-slate-200 px-2 py-1 text-sm font-medium"
               [(ngModel)]="room.name"
-              (ngModelChange)="scheduleSave()"
             />
             <div class="flex gap-2 text-xs">
               <button
@@ -313,13 +301,24 @@
                 Edit mask
               </button>
               <button
+                class="rounded border border-slate-300 px-2 py-1"
+                type="button"
+                (click)="checkRoom(room)"
+              >
+                Check room and outline
+              </button>
+              <button
                 class="rounded bg-blue-700 px-2 py-1 text-white"
                 type="button"
                 (click)="viewRoom(room)"
               >
                 View room
               </button>
-              <button class="rounded border border-slate-300 px-2 py-1" type="button" (click)="startTables(room)">
+              <button
+                class="rounded border border-slate-300 px-2 py-1"
+                type="button"
+                (click)="startTables(room)"
+              >
                 Assign tables
               </button>
               <button class="ml-auto text-red-700" type="button" (click)="deleteRoom(room)">
@@ -328,8 +327,13 @@
             </div>
             @if (mode === 'tables' && selectedRoomId === room.id) {
               <div class="space-y-2 pt-2 text-xs">
-                <label class="block">SVG layer
-                  <select class="w-full rounded border p-1" [ngModel]="edgeLayerId" (ngModelChange)="loadEdges($event)">
+                <label class="block"
+                  >SVG layer
+                  <select
+                    class="w-full rounded border p-1"
+                    [ngModel]="edgeLayerId"
+                    (ngModelChange)="loadEdges($event)"
+                  >
                     <option value="">Choose a layer</option>
                     @for (layer of floor.layers; track layer.id) {
                       @if (layer.visible && isSvgLayer(layer)) {
@@ -338,13 +342,36 @@
                     }
                   </select>
                 </label>
-                @if (edgeStatus()) { <p role="status">{{ edgeStatus() }}</p> }
+                @if (edgeStatus()) {
+                  <p role="status">{{ edgeStatus() }}</p>
+                }
                 <p>Click edges to select or deselect them. {{ selectedEdges.size }} selected.</p>
-                <label class="block">Table number
-                  <input class="w-full rounded border p-1" type="number" min="1" step="1" [(ngModel)]="tableNumber" />
+                <label class="block"
+                  >Table number
+                  <input
+                    class="w-full rounded border p-1"
+                    type="number"
+                    min="1"
+                    step="1"
+                    [(ngModel)]="tableNumber"
+                  />
                 </label>
-                <button type="button" class="rounded bg-blue-700 px-2 py-1 text-white disabled:opacity-50" [disabled]="!selectedEdges.size" (click)="assignTable()">Assign edges</button>
-                <button type="button" class="px-2 py-1" [disabled]="!selectedEdges.size" (click)="selectedEdges.clear()">Clear selection</button>
+                <button
+                  type="button"
+                  class="rounded bg-blue-700 px-2 py-1 text-white disabled:opacity-50"
+                  [disabled]="!selectedEdges.size"
+                  (click)="assignTable()"
+                >
+                  Assign edges
+                </button>
+                <button
+                  type="button"
+                  class="px-2 py-1"
+                  [disabled]="!selectedEdges.size"
+                  (click)="selectedEdges.clear()"
+                >
+                  Clear selection
+                </button>
                 @for (table of room.tables; track table) {
                   <div class="flex items-center gap-2">
                     @if (editingTable === table) {
@@ -357,12 +384,27 @@
                         (keydown.enter)="renameTable(room, table, labelInput.value)"
                         (keydown.escape)="editingTable = undefined"
                       />
-                      <button type="button" (click)="renameTable(room, table, labelInput.value)">Save</button>
+                      <button type="button" (click)="renameTable(room, table, labelInput.value)">
+                        Save
+                      </button>
                       <button type="button" (click)="editingTable = undefined">Cancel</button>
                     } @else {
                       <span class="min-w-0 flex-1 break-words">Table {{ tableLabel(table) }}</span>
-                      <button type="button" [attr.aria-label]="'Rename table ' + tableLabel(table)" (click)="editingTable = table">Rename</button>
-                      <button type="button" class="text-red-700" [attr.aria-label]="'Remove table ' + tableLabel(table)" (click)="removeTable(room, table)">Remove</button>
+                      <button
+                        type="button"
+                        [attr.aria-label]="'Rename table ' + tableLabel(table)"
+                        (click)="editingTable = table"
+                      >
+                        Rename
+                      </button>
+                      <button
+                        type="button"
+                        class="text-red-700"
+                        [attr.aria-label]="'Remove table ' + tableLabel(table)"
+                        (click)="removeTable(room, table)"
+                      >
+                        Remove
+                      </button>
                     }
                   </div>
                 }
@@ -427,19 +469,39 @@
               @for (layer of floor.layers; track layer.id) {
                 @if (layer.visible) {
                   <g [attr.transform]="layerTransform(layer)">
-                    @if (mode === 'tables' && layer.id === edgeLayerId && edgeDrawing(); as drawing) {
+                    @if (
+                      mode === 'tables' && layer.id === edgeLayerId && edgeDrawing();
+                      as drawing
+                    ) {
                       <g #edgeLayerGroup>
-                        <svg [attr.x]="-layer.width / 2" [attr.y]="-layer.height / 2" [attr.width]="layer.width" [attr.height]="layer.height" [attr.viewBox]="drawing.viewBox" fill="none">
+                        <svg
+                          [attr.x]="-layer.width / 2"
+                          [attr.y]="-layer.height / 2"
+                          [attr.width]="layer.width"
+                          [attr.height]="layer.height"
+                          [attr.viewBox]="drawing.viewBox"
+                          fill="none"
+                        >
                           @for (shape of drawing.shapes; track $index; let index = $index) {
-                            <path class="cursor-crosshair" pointer-events="stroke" vector-effect="non-scaling-stroke"
+                            <path
+                              class="cursor-crosshair"
+                              pointer-events="stroke"
+                              vector-effect="non-scaling-stroke"
                               [attr.stroke]="assignedEdges.has(index) ? '#0f766e' : 'transparent'"
                               [attr.stroke-width]="(assignedEdges.has(index) ? 2 : 8) / zoom"
-                              [attr.d]="shape.path" [attr.transform]="shape.transform"
-                              (pointerdown)="toggleEdge(index, $event)" />
+                              [attr.d]="shape.path"
+                              [attr.transform]="shape.transform"
+                              (pointerdown)="toggleEdge(index, $event)"
+                            />
                           }
                           <g #selectionOutline pointer-events="none" stroke="#2563eb">
                             @for (index of selectedEdges; track index) {
-                              <path vector-effect="non-scaling-stroke" [attr.stroke-width]="3 / zoom" [attr.d]="drawing.shapes[index].path" [attr.transform]="drawing.shapes[index].transform" />
+                              <path
+                                vector-effect="non-scaling-stroke"
+                                [attr.stroke-width]="3 / zoom"
+                                [attr.d]="drawing.shapes[index].path"
+                                [attr.transform]="drawing.shapes[index].transform"
+                              />
                             }
                           </g>
                         </svg>
@@ -447,9 +509,28 @@
                     }
                     @for (table of room.tables; track table) {
                       @if (table.layerId === layer.id) {
-                        <text pointer-events="none" text-anchor="middle" dominant-baseline="central" fill="#134e4a" stroke="white" paint-order="stroke" font-weight="bold"
-                          [attr.transform]="'translate(' + table.anchor.x + ' ' + table.anchor.y + ') rotate(' + -layer.rotation + ')'"
-                          [attr.font-size]="14 / (zoom * layer.scale)" [attr.stroke-width]="2 / (zoom * layer.scale)">{{ tableLabel(table) }}</text>
+                        <text
+                          pointer-events="none"
+                          text-anchor="middle"
+                          dominant-baseline="central"
+                          fill="#134e4a"
+                          stroke="white"
+                          paint-order="stroke"
+                          font-weight="bold"
+                          [attr.transform]="
+                            'translate(' +
+                            table.anchor.x +
+                            ' ' +
+                            table.anchor.y +
+                            ') rotate(' +
+                            -layer.rotation +
+                            ')'
+                          "
+                          [attr.font-size]="14 / (zoom * layer.scale)"
+                          [attr.stroke-width]="2 / (zoom * layer.scale)"
+                        >
+                          {{ tableLabel(table) }}
+                        </text>
                       }
                     }
                   </g>

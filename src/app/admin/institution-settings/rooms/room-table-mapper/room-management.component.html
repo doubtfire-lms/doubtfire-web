@@ -27,11 +27,11 @@
 </div>
 
 <section aria-label="Single room mapper" class="px-4 pb-4" [hidden]="mapper() !== 'room'">
-  <p>Rooms added here are temporary and will be cleared when you leave the tab.</p>
 
   @if (rooms().length) {
     <div class="mb-4 overflow-x-auto">
-      <table aria-label="Rooms added in this tab" class="w-full table-fixed text-left">
+      <table class="w-full table-fixed text-left">
+        <caption class="text-left">Rooms saved in this session</caption>
         <thead>
           <tr class="border-b border-gray-300">
             <th class="p-3 font-medium" scope="col">Campus</th>
@@ -60,10 +60,11 @@
 
   <form
     #roomForm="ngForm"
-    aria-label="Add a room"
+    id="image-room-details"
+    aria-label="Room details"
     class="mt-4 flex flex-wrap items-center gap-4"
     [formGroup]="form"
-    (ngSubmit)="addRoom(roomForm)"
+    (ngSubmit)="saveRoom(roomForm, roomMapper)"
   >
     <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">
       <mat-label>Campus</mat-label>
@@ -89,15 +90,17 @@
       <input formControlName="roomCode" matInput maxlength="255" required />
     </mat-form-field>
 
-    <button
-      aria-label="Add room"
-      mat-icon-button
-      title="Add room"
-      type="submit"
-      [disabled]="form.invalid"
-    >
-      <mat-icon>add</mat-icon>
-    </button>
   </form>
-  <df-room-table-mapper></df-room-table-mapper>
+  <df-room-table-mapper #roomMapper [attr.inert]="saving() ? '' : null"></df-room-table-mapper>
+  <button
+    mat-flat-button
+    type="submit"
+    form="image-room-details"
+    [disabled]="form.invalid || !roomMapper.plan() || roomMapper.loading() || saving()"
+  >
+    {{ saving() ? 'Saving…' : 'Save room and layout' }}
+  </button>
+  @if (roomError()) {
+    <p role="alert">{{ roomError() }}</p>
+  }
 </section>

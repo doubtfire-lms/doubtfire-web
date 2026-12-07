@@ -59,7 +59,11 @@ export class InstitutionSettingsComponent implements OnInit, OnDestroy {
   public get tabs(): InstitutionSettingsTab[] {
     const tabs: InstitutionSettingsTab[] = [
       {label: 'Campuses', routeSegment: 'campuses', enabled: true},
-      {label: 'Rooms', routeSegment: 'rooms', enabled: this.userService.currentUser?.role === 'Admin'},
+      {
+        label: 'Rooms',
+        routeSegment: 'rooms',
+        enabled: this.userService.currentUser?.role === 'Admin',
+      },
       {label: 'Activities', routeSegment: 'activities', enabled: true},
       {label: 'Teaching Periods', routeSegment: 'teaching-periods', enabled: true},
       {label: 'Learning Outcomes', routeSegment: 'learning-outcomes', enabled: true},
