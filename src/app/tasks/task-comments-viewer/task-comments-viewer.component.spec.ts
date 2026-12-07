@@ -77,6 +77,50 @@ describe('TaskCommentsViewerComponent', () => {
     expect(scrollDown).toHaveBeenCalledOnce();
   });
 
+  it('defers the task-switch fetch until collapsed comments become visible', () => {
+    const task = {project: {id: 20}, definition: {id: 7}} as Task;
+    const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
+    component.commentsVisible = false;
+    component.task = task;
+
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    expect(fetchComments).not.toHaveBeenCalled();
+
+    component.commentsVisible = true;
+    component.ngOnChanges({commentsVisible: new SimpleChange(false, true, false)});
+    expect(fetchComments).toHaveBeenCalledOnce();
+    expect(fetchComments).toHaveBeenCalledWith(task, true, true);
+  });
+
+  it('fetches once on reopening after live events arrive while comments are collapsed', () => {
+    const events: Subject<TaskEvent> = new Subject();
+    taskEventsServiceStub.eventsFor.mockReturnValueOnce(events);
+    const task = {project: {id: 20}, definition: {id: 7}} as Task;
+    const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
+    component.task = task;
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    expect(fetchComments).toHaveBeenCalledWith(task, true, true);
+    fetchComments.mockClear();
+
+    component.commentsVisible = false;
+    component.ngOnChanges({commentsVisible: new SimpleChange(true, false, false)});
+    events.next('comment_created');
+    events.next('comment_created');
+    events.next('reconnected');
+    expect(fetchComments).not.toHaveBeenCalled();
+
+    component.commentsVisible = true;
+    component.ngOnChanges({commentsVisible: new SimpleChange(false, true, false)});
+    expect(fetchComments).toHaveBeenCalledOnce();
+    expect(fetchComments).toHaveBeenCalledWith(task, false, false);
+
+    component.commentsVisible = false;
+    component.ngOnChanges({commentsVisible: new SimpleChange(true, false, false)});
+    component.commentsVisible = true;
+    component.ngOnChanges({commentsVisible: new SimpleChange(false, true, false)});
+    expect(fetchComments).toHaveBeenCalledOnce();
+  });
+
   it('refreshes comments only when the displayed task status changes', () => {
     const displayedTask = {project: {id: 20}, definition: {id: 7}};
     const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
