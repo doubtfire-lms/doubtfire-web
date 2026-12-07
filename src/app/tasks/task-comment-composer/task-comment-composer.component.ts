@@ -230,6 +230,7 @@ export class TaskCommentComposerComponent implements AfterViewInit, DoCheck, OnC
   onComposerBlur(): void {
     this.rememberCaretPosition();
     this.$userIsTyping.next(false);
+    this.taskPresenceService.stoppedTyping(this.task);
   }
 
   private getDraftKey(task: Task): string {
