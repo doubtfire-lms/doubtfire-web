@@ -61,6 +61,17 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   private commentAddedSub: Subscription;
   private taskEventsSub?: Subscription;
   private pendingCommentsFetch: 'task_change' | 'event' | null = null;
+  private readonly onVisibilityChange = (): void => {
+    if (this.commentsInView) {
+      this.imagePreviewsReady = false;
+      this.fetchPendingComments();
+      this.scrollDown();
+    }
+  };
+
+  private get commentsInView(): boolean {
+    return this.commentsVisible && !document.hidden;
+  }
 
   constructor(
     private taskCommentService: TaskCommentService,
@@ -73,6 +84,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     private taskEventsService: TaskEventsService,
     private selectedTaskService: SelectedTaskService,
   ) {
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.commentAddedSub = this.taskCommentService.commentAdded$.subscribe((_tc: TaskComment) => {
       this.scrollDown();
     });
@@ -91,6 +103,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.taskStatusSub?.unsubscribe();
     this.commentAddedSub?.unsubscribe();
     this.taskEventsSub?.unsubscribe();
@@ -133,7 +146,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
       if (changes.task.currentValue?.project != null) {
         this.project = changes.task.currentValue.project;
         this.watchTaskEvents(this.task);
-        if (this.commentsVisible) {
+        if (this.commentsInView) {
           this.fetchComments(this.task, true, true);
         } else {
           this.pendingCommentsFetch = 'task_change';
@@ -145,17 +158,24 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
 
     if (changes.commentsVisible?.currentValue && !changes.commentsVisible.firstChange) {
       this.imagePreviewsReady = false;
-      if (this.pendingCommentsFetch && this.task?.project) {
-        const taskChanged = this.pendingCommentsFetch === 'task_change';
-        this.pendingCommentsFetch = null;
-        this.fetchComments(this.task, taskChanged, taskChanged);
+      if (this.commentsInView) {
+        this.fetchPendingComments();
+        this.scrollDown();
       }
-      this.scrollDown();
     }
   }
 
+  private fetchPendingComments(): void {
+    if (!this.commentsInView || !this.pendingCommentsFetch || !this.task?.project) {
+      return;
+    }
+    const taskChanged = this.pendingCommentsFetch === 'task_change';
+    this.pendingCommentsFetch = null;
+    this.fetchComments(this.task, taskChanged, taskChanged);
+  }
+
   private refreshCommentsForEvent(task: Task): void {
-    if (this.commentsVisible) {
+    if (this.commentsInView) {
       this.pendingCommentsFetch = null;
       this.fetchComments(task, false);
     } else if (this.pendingCommentsFetch !== 'task_change') {
@@ -177,6 +197,13 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   }
 
   fetchComments(task: Task, useCache: boolean = true, fetchAfterCache: boolean = false) {
+    if (!this.commentsInView) {
+      if (task === this.task && this.pendingCommentsFetch !== 'task_change') {
+        this.pendingCommentsFetch = useCache && fetchAfterCache ? 'task_change' : 'event';
+      }
+      return;
+    }
+
     if (!task.comments.length) {
       // If the cache is empty we know the query will attempt to fetch, so we can avoid fetching a second time
       useCache = false;

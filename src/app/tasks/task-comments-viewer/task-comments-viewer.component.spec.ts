@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {NO_ERRORS_SCHEMA, SimpleChange} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {EMPTY, Observable, Subject, of} from 'rxjs';
@@ -63,6 +63,10 @@ describe('TaskCommentsViewerComponent', () => {
     component = fixture.componentInstance;
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
@@ -118,6 +122,51 @@ describe('TaskCommentsViewerComponent', () => {
     component.ngOnChanges({commentsVisible: new SimpleChange(true, false, false)});
     component.commentsVisible = true;
     component.ngOnChanges({commentsVisible: new SimpleChange(false, true, false)});
+    expect(fetchComments).toHaveBeenCalledOnce();
+  });
+
+  it('defers the task-switch fetch until the browser tab is visible', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const task = {project: {id: 20}, definition: {id: 7}} as Task;
+    const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
+    component.task = task;
+
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    expect(fetchComments).not.toHaveBeenCalled();
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(fetchComments).toHaveBeenCalledOnce();
+    expect(fetchComments).toHaveBeenCalledWith(task, true, true);
+  });
+
+  it('defers live comments while hidden and drops the pending fetch if the viewer closes', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const events: Subject<TaskEvent> = new Subject();
+    taskEventsServiceStub.eventsFor.mockReturnValueOnce(events);
+    const task = {project: {id: 20}, definition: {id: 7}} as Task;
+    const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
+    component.task = task;
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    fetchComments.mockClear();
+
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    events.next('comment_created');
+    events.next('reconnected');
+    expect(fetchComments).not.toHaveBeenCalled();
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(fetchComments).toHaveBeenCalledOnce();
+    expect(fetchComments).toHaveBeenCalledWith(task, false, false);
+
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    events.next('comment_created');
+    component.ngOnDestroy();
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
     expect(fetchComments).toHaveBeenCalledOnce();
   });
 
