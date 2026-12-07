@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {TestBed} from '@angular/core/testing';
+import {BehaviorSubject} from 'rxjs';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {CABLE_CONSUMER_FACTORY, CableService} from '../cable.service';
 
@@ -17,6 +18,7 @@ describe('CableService', () => {
   let disconnect: ReturnType<typeof vi.fn>;
   let connect: ReturnType<typeof vi.fn>;
   let createConsumer: ReturnType<typeof vi.fn>;
+  let liveUpdates: BehaviorSubject<boolean | null>;
 
   beforeEach(() => {
     mixins = [];
@@ -28,11 +30,15 @@ describe('CableService', () => {
       return {unsubscribe};
     });
     createConsumer = vi.fn(() => ({subscriptions: {create}, connect, disconnect}));
+    liveUpdates = new BehaviorSubject<boolean | null>(true);
 
     TestBed.configureTestingModule({
       providers: [
         {provide: CABLE_CONSUMER_FACTORY, useValue: createConsumer},
-        {provide: DoubtfireConstants, useValue: {HOST_URL: 'http://localhost'}},
+        {
+          provide: DoubtfireConstants,
+          useValue: {HOST_URL: 'http://localhost', LiveUpdatesEnabled: liveUpdates},
+        },
       ],
     });
     service = TestBed.inject(CableService);
@@ -86,6 +92,19 @@ describe('CableService', () => {
     events().subscribe();
 
     expect(createConsumer.mock.calls[0][0]).toBe('http://localhost/cable');
+  });
+
+  it('waits for live updates to be enabled before opening a subscription', () => {
+    liveUpdates.next(false);
+    const subscription = events().subscribe();
+    expect(createConsumer).not.toHaveBeenCalled();
+
+    liveUpdates.next(true);
+    expect(create).toHaveBeenCalledOnce();
+
+    liveUpdates.next(false);
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    subscription.unsubscribe();
   });
 
   it('starts a fresh connection after disconnecting', () => {

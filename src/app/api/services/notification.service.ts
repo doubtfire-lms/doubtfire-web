@@ -8,9 +8,13 @@ import {
   Subscription,
   catchError,
   debounceTime,
+  exhaustMap,
+  filter,
+  fromEvent,
   merge,
   switchMap,
   tap,
+  timer,
 } from 'rxjs';
 import API_URL from 'src/app/config/constants/apiUrl';
 import {
@@ -35,6 +39,7 @@ interface NotificationCountResponse {
 
 // Collapses a burst of pings, e.g. a deadline job creating several notifications at once
 const REFRESH_DEBOUNCE_MS = 1_000;
+const FALLBACK_POLL_INTERVAL_MS = 5 * 60_000;
 
 @Injectable()
 export class NotificationService implements OnDestroy {
@@ -42,6 +47,7 @@ export class NotificationService implements OnDestroy {
   private readonly unreadCountsByUnitSubject: BehaviorSubject<Record<number, number>> =
     new BehaviorSubject<Record<number, number>>({});
   private countSubscription?: Subscription;
+  private fallbackCountSubscription?: Subscription;
   private countConsumers = 0;
   private waitingForAuthentication = false;
   private readonly refreshRequests: Subject<void> = new Subject();
@@ -91,8 +97,9 @@ export class NotificationService implements OnDestroy {
     });
   }
 
-  // Fetch once, then only when the server pings that this user's unread notifications changed
+  // Poll until the notification channel confirms, and resume if it disconnects.
   private beginCountUpdates(): void {
+    this.startFallbackPolling();
     this.countSubscription = merge(
       this.fetchUnreadCount(),
       this.unreadCountChanges().pipe(tap(() => this.refreshUnreadCount())),
@@ -105,7 +112,35 @@ export class NotificationService implements OnDestroy {
       {channel: 'NotificationChannel'},
       (data: {event: NotificationCableEvent}) => data.event,
       'reconnected' as NotificationCableEvent,
+      (connected) => {
+        if (connected) {
+          this.stopFallbackPolling();
+          this.refreshUnreadCount();
+        } else if (this.countConsumers > 0) {
+          this.startFallbackPolling();
+        }
+      },
     );
+  }
+
+  private startFallbackPolling(): void {
+    if (this.fallbackCountSubscription) {
+      return;
+    }
+    this.fallbackCountSubscription = merge(
+      timer(FALLBACK_POLL_INTERVAL_MS, FALLBACK_POLL_INTERVAL_MS),
+      fromEvent(document, 'visibilitychange'),
+    )
+      .pipe(
+        filter(() => !document.hidden),
+        exhaustMap(() => this.fetchUnreadCount()),
+      )
+      .subscribe();
+  }
+
+  private stopFallbackPolling(): void {
+    this.fallbackCountSubscription?.unsubscribe();
+    this.fallbackCountSubscription = undefined;
   }
 
   private fetchUnreadCount(): Observable<NotificationCountResponse> {
@@ -125,6 +160,7 @@ export class NotificationService implements OnDestroy {
 
     this.countSubscription?.unsubscribe();
     this.countSubscription = undefined;
+    this.stopFallbackPolling();
     // Any pending wait belongs to a sign in attempt that is no longer relevant -
     // the authentication service replaces its completion subject on sign out, so
     // the pending callback may never run.

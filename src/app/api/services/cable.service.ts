@@ -1,6 +1,6 @@
 import {BaseMixin, Consumer, Subscription, createConsumer} from '@rails/actioncable';
 import {Inject, Injectable, InjectionToken, NgZone, OnDestroy} from '@angular/core';
-import {EMPTY, Observable, share} from 'rxjs';
+import {EMPTY, Observable, distinctUntilChanged, share} from 'rxjs';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 
 export type ChannelIdentifier = {channel: string} & Record<string, string | number>;
@@ -94,6 +94,7 @@ export class CableService implements OnDestroy {
     identifier: ChannelIdentifier,
     toEvent: (data: M) => T,
     onReconnect?: T,
+    onConnectionChange?: (connected: boolean) => void,
   ): Observable<T> {
     if (this.suspended) {
       return EMPTY;
@@ -109,8 +110,21 @@ export class CableService implements OnDestroy {
       const emit = (event: T) => this.zone.run(() => subscriber.next(event));
       const subscription = this.subscribeTo(identifier, {
         connected: ({reconnected}) => {
+          if (onConnectionChange) {
+            this.zone.run(() => onConnectionChange(true));
+          }
           if (reconnected && onReconnect !== undefined) {
             emit(onReconnect);
+          }
+        },
+        disconnected: () => {
+          if (onConnectionChange) {
+            this.zone.run(() => onConnectionChange(false));
+          }
+        },
+        rejected: () => {
+          if (onConnectionChange) {
+            this.zone.run(() => onConnectionChange(false));
           }
         },
         received: (data: M) => emit(toEvent(data)),
@@ -128,7 +142,7 @@ export class CableService implements OnDestroy {
     return events$;
   }
 
-  // For channels that also send; outside the zone so pings and reconnect timers skip change detection
+  // Wait for the API setting before opening any channel, including presence channels.
   public subscribeTo(identifier: ChannelIdentifier, mixin: BaseMixin): Subscription {
     if (this.suspended) {
       return {
@@ -139,9 +153,33 @@ export class CableService implements OnDestroy {
       } as Subscription;
     }
 
-    return this.zone.runOutsideAngular(() =>
-      this.getConsumer().subscriptions.create(identifier, mixin),
-    );
+    let active: Subscription | undefined;
+    const settingSubscription = this.constants.LiveUpdatesEnabled.pipe(
+      distinctUntilChanged(),
+    ).subscribe((enabled) => {
+      if (enabled === true && !active) {
+        active = this.zone.runOutsideAngular(() =>
+          this.getConsumer().subscriptions.create(identifier, mixin),
+        );
+      } else if (enabled !== true && active) {
+        active.unsubscribe();
+        active = undefined;
+        mixin.disconnected?.({willAttemptReconnect: false});
+      }
+    });
+
+    const proxy = {
+      identifier: JSON.stringify(identifier),
+      perform: (action: string, data?: object) => active?.perform(action, data) ?? false,
+      send: (data: unknown) => active?.send(data) ?? false,
+      unsubscribe: () => {
+        settingSubscription.unsubscribe();
+        active?.unsubscribe();
+        active = undefined;
+        return proxy;
+      },
+    };
+    return proxy as Subscription;
   }
 
   public disconnect(): void {

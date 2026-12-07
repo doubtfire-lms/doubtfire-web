@@ -13,6 +13,7 @@ interface SettingsResponseFormat {
   tiiEnabled: boolean;
   d2lEnabled: boolean;
   ltiEnabled: boolean;
+  liveUpdates?: boolean;
   maxSubmissionFileSize: number;
 }
 
@@ -59,6 +60,11 @@ export class DoubtfireConstants {
    * Whether or not LTI is enabled, which enables the unit LMS tab.
    */
   public IsLtiEnabled: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+
+  // Null until settings arrive; missing settings leave Cable disabled.
+  public LiveUpdatesEnabled: BehaviorSubject<boolean | null> = new BehaviorSubject<boolean | null>(
+    null,
+  );
 
   /**
    * Details on the logo
@@ -109,6 +115,7 @@ export class DoubtfireConstants {
         this.IsTiiEnabled.next(result.tiiEnabled);
         this.IsD2LEnabled.next(result.d2lEnabled);
         this.IsLtiEnabled.next(result.ltiEnabled === true);
+        this.LiveUpdatesEnabled.next(result.liveUpdates === true);
         this.MaxSubmissionFileSize.next(result.maxSubmissionFileSize ?? null);
 
         this.LogoSettings.next({
