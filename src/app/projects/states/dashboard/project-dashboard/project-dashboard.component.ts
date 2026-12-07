@@ -11,7 +11,22 @@ import {
   Output,
 } from '@angular/core';
 import {ActivatedRoute, Router} from '@angular/router';
-import {BehaviorSubject, Observable, Subject, Subscription, first, of, takeUntil} from 'rxjs';
+import {
+  BehaviorSubject,
+  EMPTY,
+  Observable,
+  Subject,
+  Subscription,
+  catchError,
+  filter,
+  first,
+  groupBy,
+  map,
+  mergeMap,
+  of,
+  switchMap,
+  takeUntil,
+} from 'rxjs';
 import {Project, TaskDefinition} from 'src/app/api/models/doubtfire-model';
 import {ProjectService} from 'src/app/api/services/project.service';
 import {TaskEventsService} from 'src/app/api/services/task-events.service';
@@ -283,16 +298,30 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     this.projectEventsSub?.unsubscribe();
     this.projectEventsSub = this.taskEventsService
       .projectEventsFor(project)
-      .subscribe(({event, taskDefinitionId}) => {
-        const task = project.findTaskForDefinition(taskDefinitionId);
-        const selected = this.selectedTaskService.selectedTask;
-        const isSelected =
-          selected?.project?.id === project.id && selected?.definition?.id === taskDefinitionId;
+      .pipe(
+        map(({event, taskDefinitionId}) => {
+          const task = project.findTaskForDefinition(taskDefinitionId);
+          const selected = this.selectedTaskService.selectedTask;
+          const isSelected =
+            selected?.project?.id === project.id && selected?.definition?.id === taskDefinitionId;
+          return {task, skip: event === 'comment_created' && isSelected};
+        }),
         // The open comments viewer marks new comments read; refreshing too could race it back to unread
-        if (!task || (event === 'comment_created' && isSelected)) {
-          return;
-        }
-        this.taskService.refreshTask(task).subscribe();
-      });
+        filter(({task, skip}) => !!task && !skip),
+        groupBy(({task}) => task.definition.id),
+        mergeMap((taskEvents) =>
+          taskEvents.pipe(
+            switchMap(({task}) =>
+              this.taskService.refreshTask(task).pipe(
+                catchError((error) => {
+                  console.error('Failed to refresh task after project event', error);
+                  return EMPTY;
+                }),
+              ),
+            ),
+          ),
+        ),
+      )
+      .subscribe();
   }
 }
