@@ -24,7 +24,6 @@ import {ExtensionComment} from 'src/app/api/models/task-comment/extension-commen
 import {SubmissionComment} from 'src/app/api/models/task-comment/submission-comment';
 import {FeedbackTemplateService} from 'src/app/api/services/feedback-template.service';
 import {TaskEventsService} from 'src/app/api/services/task-events.service';
-import {PresenceUser, TaskPresenceService} from 'src/app/api/services/task-presence.service';
 import {CommentsModalService} from 'src/app/common/modals/comments-modal/comments-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
@@ -61,9 +60,6 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   private taskStatusSub: Subscription;
   private commentAddedSub: Subscription;
   private taskEventsSub: Subscription;
-  private presenceSub: Subscription;
-
-  public typers: PresenceUser[] = [];
 
   constructor(
     private taskCommentService: TaskCommentService,
@@ -75,7 +71,6 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     private alerts: AlertService,
     private taskEventsService: TaskEventsService,
     private selectedTaskService: SelectedTaskService,
-    private taskPresenceService: TaskPresenceService,
   ) {
     this.commentAddedSub = this.taskCommentService.commentAdded$.subscribe((_tc: TaskComment) => {
       this.scrollDown();
@@ -98,7 +93,6 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     this.taskStatusSub?.unsubscribe();
     this.commentAddedSub?.unsubscribe();
     this.taskEventsSub?.unsubscribe();
-    this.presenceSub?.unsubscribe();
   }
 
   public asAssessmentComment(comment: TaskComment): TaskAssessmentComment | null {
@@ -135,7 +129,6 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
       if (changes.task.currentValue?.project != null) {
         this.project = changes.task.currentValue.project;
         this.watchTaskEvents(this.task);
-        this.watchPresence(this.task);
         this.fetchComments(this.task, true, true);
       } else {
         this.loading = false;
@@ -159,15 +152,6 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
       } else if (event !== 'comment_created' && this.selectedTaskService.selectedTask !== task) {
         task.getSubmissionDetails().subscribe();
       }
-    });
-  }
-
-  // Staff see who else is typing; students only announce themselves
-  private watchPresence(task: Task): void {
-    this.presenceSub?.unsubscribe();
-    this.typers = [];
-    this.presenceSub = this.taskPresenceService.presenceFor(task).subscribe((presence) => {
-      this.typers = presence.typers;
     });
   }
 

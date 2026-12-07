@@ -333,27 +333,13 @@
     }
   </div>
   <!--/comment-list-->
-  @if (typers.length) {
-    <output class="flex flex-col gap-1 px-3 pb-1">
-      @for (typer of typers; track typer.user.id) {
-        <span class="flex items-end gap-1">
-          <span class="sr-only">{{ typer.user.name }} is typing</span>
-          <user-icon
-            matTooltipPosition="left"
-            [matTooltip]="typer.user.name + ' is typing'"
-            [size]="28"
-            [user]="typer.user"
-          ></user-icon>
-          <img
-            alt=""
-            class="h-7 w-12 rounded-2xl bg-gray-100 px-1"
-            src="/assets/images/typing.svg"
-          />
-        </span>
-      }
-    </output>
-  }
-  <div class="comments-footer" id="commentComposerFoter">
+  <div class="comments-footer relative" id="commentComposerFoter">
+    <f-task-presence-banner
+      class="pointer-events-none absolute inset-x-0 bottom-full z-10 flex justify-center px-3 pb-2"
+      mode="typing"
+      [task]="task"
+    >
+    </f-task-presence-banner>
     <task-comment-composer
       [sharedData]="sharedCommentComposerData"
       [task]="task"
