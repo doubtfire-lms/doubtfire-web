@@ -127,7 +127,9 @@ export class RoomTableMapperComponent {
           this.form.controls.level.reset();
           this.buildings.set([]);
           this.buildingStatus.set('');
-          if (!campus) return of([]);
+          if (!campus) {
+            return of([]);
+          }
           return this.previewService.listBuildings(campus.id).pipe(
             catchError(() => {
               this.buildingStatus.set(

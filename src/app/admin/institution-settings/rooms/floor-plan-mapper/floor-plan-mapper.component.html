@@ -51,16 +51,16 @@
         <div class="grid grid-cols-2 gap-2">
           <mat-form-field
             appearance="outline"
+            class="col-span-2"
             floatLabel="always"
             subscriptSizing="dynamic"
-            class="col-span-2"
           >
             <mat-label>Campus</mat-label>
             <mat-select
-              [disabled]="!campuses().length"
-              [placeholder]="campusPrompt()"
               required
+              [disabled]="!campuses().length"
               [ngModel]="floor.campusId"
+              [placeholder]="campusPrompt()"
               (ngModelChange)="selectCampus($event)"
             >
               @for (campus of campuses(); track campus.id) {
@@ -78,15 +78,15 @@
             </button>
             <input
               #buildingInfoInput
+              accept=".txt,text/plain"
               hidden
               type="file"
-              accept=".txt,text/plain"
               (change)="uploadBuildingInfo($event)"
             />
             <p class="text-xs text-slate-500" role="status">{{ infoMessage() }}</p>
           </div>
           @if (buildings().length) {
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+            <mat-form-field appearance="outline" class="col-span-2" subscriptSizing="dynamic">
               <mat-label>Building</mat-label>
               <mat-select
                 required
@@ -103,12 +103,12 @@
             </mat-form-field>
           }
           @if (!selectedBuilding) {
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+            <mat-form-field appearance="outline" class="col-span-2" subscriptSizing="dynamic">
               <mat-label>Building code</mat-label>
               <input
                 matInput
-                required
                 maxlength="100"
+                required
                 [ngModel]="floor.building"
                 [ngModelOptions]="{updateOn: 'blur'}"
                 (ngModelChange)="selectBuilding($event)"
@@ -116,7 +116,7 @@
             </mat-form-field>
           }
           @if (selectedBuilding?.floors?.length || importedLevels.length) {
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+            <mat-form-field appearance="outline" class="col-span-2" subscriptSizing="dynamic">
               <mat-label>Level</mat-label>
               <mat-select
                 required
@@ -139,14 +139,14 @@
             </mat-form-field>
           }
           @if (!listedLevel) {
-            <mat-form-field appearance="outline" subscriptSizing="dynamic" class="col-span-2">
+            <mat-form-field appearance="outline" class="col-span-2" subscriptSizing="dynamic">
               <mat-label>Level code</mat-label>
               <input
                 matInput
-                required
                 maxlength="50"
-                [(ngModel)]="floor.level"
+                required
                 [ngModelOptions]="{updateOn: 'blur'}"
+                [(ngModel)]="floor.level"
               />
             </mat-form-field>
           }
@@ -429,7 +429,7 @@
             </div>
             @if (mode === 'tables' && selectedRoomId === room.id) {
               <div class="space-y-2 pt-2 text-xs">
-                <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-full">
+                <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
                   <mat-label>SVG layer</mat-label>
                   <mat-select [ngModel]="edgeLayerId" (selectionChange)="loadEdges($event.value)">
                     <mat-option value="">Choose a layer</mat-option>

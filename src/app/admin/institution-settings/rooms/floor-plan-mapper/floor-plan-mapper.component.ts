@@ -295,7 +295,9 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
 
   selectCampus(id: number): void {
     const campus = this.campuses().find((item) => item.id === id);
-    if (!campus || id === this.floor.campusId) return;
+    if (!campus || id === this.floor.campusId) {
+      return;
+    }
 
     this.buildingLookup?.unsubscribe();
     if (this.floor.campusId != null) {
@@ -362,13 +364,17 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     const request = ++this.infoRequest;
     try {
       const content = await file.text();
-      if (request !== this.infoRequest) return;
-      const fields = new Map<string, string>();
+      if (request !== this.infoRequest) {
+        return;
+      }
+      const fields: Map<string, string> = new Map();
       for (const line of content.split(/\r?\n/)) {
         const separator = line.indexOf(':');
         if (separator >= 0) {
@@ -383,7 +389,9 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
         this.infoMessage.set('The file needs a Building code field.');
         return;
       }
-      if (code !== this.floor.building) this.selectBuilding(code, !!this.floor.building);
+      if (code !== this.floor.building) {
+        this.selectBuilding(code, !!this.floor.building);
+      }
       this.importedBuildingCode = code;
       this.floor.fullName = fields.get('full name') || this.floor.fullName;
       this.floor.addressLine1 = fields.get('address 1') || this.floor.addressLine1;
@@ -393,12 +401,14 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
         .map((level) => level.trim())
         .filter(Boolean);
       this.importedLevels = [...new Set(levels)];
-      if (!this.floor.level && this.importedLevels.length === 1)
+      if (!this.floor.level && this.importedLevels.length === 1) {
         this.floor.level = this.importedLevels[0];
+      }
       this.infoMessage.set(`Loaded building ${code} from ${file.name}.`);
     } catch {
-      if (request === this.infoRequest)
+      if (request === this.infoRequest) {
         this.infoMessage.set('Unable to read the building information file.');
+      }
     }
   }
 
