@@ -37,8 +37,8 @@ export interface SavedRoomTables {
 export interface CampusBuilding {
   code: string;
   full_name: string;
-  address_line_1: string | null;
-  address_line_2: string | null;
+  address_line1: string | null;
+  address_line2: string | null;
   floors: {code: string; display_name: string}[];
 }
 

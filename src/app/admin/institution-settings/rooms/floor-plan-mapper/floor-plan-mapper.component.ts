@@ -316,8 +316,8 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
           const saved = this.selectedBuilding;
           if (saved) {
             this.floor.fullName ??= saved.full_name;
-            this.floor.addressLine1 ??= saved.address_line_1 ?? undefined;
-            this.floor.addressLine2 ??= saved.address_line_2 ?? undefined;
+            this.floor.addressLine1 ??= saved.address_line1 ?? undefined;
+            this.floor.addressLine2 ??= saved.address_line2 ?? undefined;
           }
           this.buildingLookupMessage.set('');
         },
@@ -352,8 +352,8 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
     const saved = this.selectedBuilding;
     if (saved || replaceDetails) {
       this.floor.fullName = saved?.full_name;
-      this.floor.addressLine1 = saved?.address_line_1 ?? undefined;
-      this.floor.addressLine2 = saved?.address_line_2 ?? undefined;
+      this.floor.addressLine1 = saved?.address_line1 ?? undefined;
+      this.floor.addressLine2 = saved?.address_line2 ?? undefined;
       this.floor.level = '';
     }
     this.importedLevels = [];
