@@ -1,6 +1,6 @@
 import {BaseMixin, Consumer, Subscription, createConsumer} from '@rails/actioncable';
 import {Inject, Injectable, InjectionToken, NgZone, OnDestroy} from '@angular/core';
-import {EMPTY, Observable, distinctUntilChanged, share} from 'rxjs';
+import {BehaviorSubject, EMPTY, Observable, distinctUntilChanged, share} from 'rxjs';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 
 export type ChannelIdentifier = {channel: string} & Record<string, string | number>;
@@ -17,6 +17,12 @@ export class CableService implements OnDestroy {
   private readonly IDENTITY_KEY = 'ontrack_cable_identity';
   private consumer: Consumer;
   private readonly channels: Map<string, Observable<unknown>> = new Map();
+  private activeTaskSubscriptions = 0;
+  private readonly taskConnectionDemandSubject = new BehaviorSubject(false);
+  public readonly taskConnectionDemand$ = this.taskConnectionDemandSubject.asObservable();
+  public get taskConnectionDemand(): boolean {
+    return this.taskConnectionDemandSubject.value;
+  }
   private userId: number | null = null;
   private suspended = false;
   private readonly onIdentityChange = (event: StorageEvent): void => {
@@ -35,6 +41,7 @@ export class CableService implements OnDestroy {
       } else {
         this.reconnect();
       }
+      this.updateTaskConnectionDemand();
     } catch {
       // Another script may write invalid storage data; keep the current connection.
     }
@@ -51,6 +58,7 @@ export class CableService implements OnDestroy {
   public ngOnDestroy(): void {
     window.removeEventListener('storage', this.onIdentityChange);
     this.disconnect();
+    this.taskConnectionDemandSubject.complete();
   }
 
   public setUser(userId: number, tokenChanged: boolean): void {
@@ -64,6 +72,7 @@ export class CableService implements OnDestroy {
 
     this.userId = userId;
     this.suspended = false;
+    this.updateTaskConnectionDemand();
     this.announceIdentity();
   }
 
@@ -154,6 +163,15 @@ export class CableService implements OnDestroy {
     }
 
     let active: Subscription | undefined;
+    const taskChannel = ['TaskChannel', 'ProjectChannel', 'TaskPresenceChannel'].includes(
+      identifier.channel,
+    );
+    const updateActiveTaskSubscriptions = (change: number): void => {
+      if (taskChannel) {
+        this.activeTaskSubscriptions += change;
+        this.updateTaskConnectionDemand();
+      }
+    };
     const settingSubscription = this.constants.LiveUpdatesEnabled.pipe(
       distinctUntilChanged(),
     ).subscribe((enabled) => {
@@ -161,9 +179,11 @@ export class CableService implements OnDestroy {
         active = this.zone.runOutsideAngular(() =>
           this.getConsumer().subscriptions.create(identifier, mixin),
         );
+        updateActiveTaskSubscriptions(1);
       } else if (enabled !== true && active) {
         active.unsubscribe();
         active = undefined;
+        updateActiveTaskSubscriptions(-1);
         mixin.disconnected?.({willAttemptReconnect: false});
       }
     });
@@ -174,7 +194,10 @@ export class CableService implements OnDestroy {
       send: (data: unknown) => active?.send(data) ?? false,
       unsubscribe: () => {
         settingSubscription.unsubscribe();
-        active?.unsubscribe();
+        if (active) {
+          active.unsubscribe();
+          updateActiveTaskSubscriptions(-1);
+        }
         active = undefined;
         return proxy;
       },
@@ -192,7 +215,15 @@ export class CableService implements OnDestroy {
     this.disconnect();
     this.userId = null;
     this.suspended = false;
+    this.updateTaskConnectionDemand();
     this.announceIdentity();
+  }
+
+  private updateTaskConnectionDemand(): void {
+    const demand = this.userId !== null && !this.suspended && this.activeTaskSubscriptions > 0;
+    if (demand !== this.taskConnectionDemandSubject.value) {
+      this.taskConnectionDemandSubject.next(demand);
+    }
   }
 
   private getConsumer(): Consumer {

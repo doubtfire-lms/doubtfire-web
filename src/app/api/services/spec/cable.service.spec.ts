@@ -107,6 +107,38 @@ describe('CableService', () => {
     subscription.unsubscribe();
   });
 
+  it('requests token upkeep only for active task or project channels', () => {
+    service.setUser(7, false);
+    const notification = service
+      .channelEvents({channel: 'NotificationChannel'}, (data) => data)
+      .subscribe();
+    expect(service.taskConnectionDemand).toBe(false);
+
+    const task = service.channelEvents({channel: 'TaskChannel'}, (data) => data).subscribe();
+    const project = service.channelEvents({channel: 'ProjectChannel'}, (data) => data).subscribe();
+    expect(service.taskConnectionDemand).toBe(true);
+
+    task.unsubscribe();
+    expect(service.taskConnectionDemand).toBe(true);
+    project.unsubscribe();
+    expect(service.taskConnectionDemand).toBe(false);
+    notification.unsubscribe();
+  });
+
+  it('stops requesting token upkeep when live updates are disabled', () => {
+    service.setUser(7, false);
+    const presence = service.subscribeTo({channel: 'TaskPresenceChannel'}, {});
+    expect(service.taskConnectionDemand).toBe(true);
+
+    liveUpdates.next(false);
+    expect(service.taskConnectionDemand).toBe(false);
+
+    liveUpdates.next(true);
+    expect(service.taskConnectionDemand).toBe(true);
+    presence.unsubscribe();
+    expect(service.taskConnectionDemand).toBe(false);
+  });
+
   it('starts a fresh connection after disconnecting', () => {
     events().subscribe();
     service.disconnect();
