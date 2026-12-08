@@ -1,13 +1,23 @@
-import {ChangeDetectionStrategy, Component, Inject, OnInit, ViewChild} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Inject,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialog, MatDialogRef} from '@angular/material/dialog';
+import {Subscription} from 'rxjs';
 import {MemberContribution} from 'src/app/api/models/groups/group';
 import {Task} from 'src/app/api/models/task';
 import {TaskStatusEnum} from 'src/app/api/models/task-status';
 import {ProjectService} from 'src/app/api/services/project.service';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskService} from 'src/app/api/services/task.service';
 import {FileUploaderComponent} from 'src/app/common/file-uploader/file-uploader.component';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {EmojiService} from 'src/app/common/services/emoji.service';
+import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {PrivacyPolicy} from 'src/app/config/privacy-policy/privacy-policy';
 import {SubmissionRequestDeniedModalComponent} from '../submission-request-denied-modal/submission-request-denied-modal.component';
 
@@ -61,7 +71,7 @@ export type UploadSubmissionModalResult =
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class UploadSubmissionModalComponent implements OnInit {
+export class UploadSubmissionModalComponent implements OnInit, OnDestroy {
   @ViewChild(FileUploaderComponent) private fileUploader?: FileUploaderComponent;
 
   public readonly minCommentLength = 25;
@@ -93,17 +103,25 @@ export class UploadSubmissionModalComponent implements OnInit {
   private uploadResponse: UploadSubmissionResponse | null = null;
   private uploadRequestedAt: Date | null = null;
   private startUpload?: () => void;
+  private taskEventsSub?: Subscription;
+  private receivedSubmissionProcessed = false;
 
   constructor(
     @Inject(MAT_DIALOG_DATA) public data: UploadSubmissionModalData,
     private dialogRef: MatDialogRef<UploadSubmissionModalComponent, UploadSubmissionModalResult>,
     private dialog: MatDialog,
     private taskService: TaskService,
+    private taskEventsService: TaskEventsService,
     private projectService: ProjectService,
     private privacyPolicyService: PrivacyPolicy,
     private alertService: AlertService,
     private emojiService: EmojiService,
+    private constants: DoubtfireConstants,
   ) {}
+
+  public get maxFileSize(): number | null {
+    return this.constants.MaxSubmissionFileSize.value;
+  }
 
   ngOnInit(): void {
     this.submissionTypeOptions = this.buildSubmissionTypeOptions();
@@ -114,6 +132,10 @@ export class UploadSubmissionModalComponent implements OnInit {
         : this.task.status;
 
     this.resetUploadState();
+  }
+
+  ngOnDestroy(): void {
+    this.taskEventsSub?.unsubscribe();
   }
 
   public get isUploading(): boolean {
@@ -313,9 +335,13 @@ export class UploadSubmissionModalComponent implements OnInit {
     }
 
     const response = this.uploadResponse;
+    // Keep listening after the dialog closes, until the delayed fallback decision.
+    const taskEventsSub = this.taskEventsSub;
+    this.taskEventsSub = undefined;
     this.dialogRef.close({value: this.task});
 
     window.setTimeout(() => {
+      taskEventsSub?.unsubscribe();
       if (this.data.isTestSubmission) {
         return;
       }
@@ -326,7 +352,11 @@ export class UploadSubmissionModalComponent implements OnInit {
           : response.status;
 
       this.task.updateFromJson(response, this.taskService.mapping);
-      this.task.processTaskStatusChange(expectedStatus as TaskStatusEnum, this.alertService);
+      this.task.processTaskStatusChange(
+        expectedStatus as TaskStatusEnum,
+        this.alertService,
+        !this.receivedSubmissionProcessed,
+      );
     }, 1500);
   };
 
@@ -339,6 +369,15 @@ export class UploadSubmissionModalComponent implements OnInit {
     this.uploadStarted = true;
     this.currentStage = 'details';
     this.uploadRequestedAt = new Date();
+    this.receivedSubmissionProcessed = false;
+    this.taskEventsSub?.unsubscribe();
+    if (!this.data.isTestSubmission) {
+      this.taskEventsSub = this.taskEventsService.eventsFor(this.task).subscribe((event) => {
+        if (event === 'submission_processed') {
+          this.receivedSubmissionProcessed = true;
+        }
+      });
+    }
     this.startUpload?.();
   }
 

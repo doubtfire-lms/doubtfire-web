@@ -114,10 +114,20 @@ export class TutorDiscussionComponent implements AfterViewInit, OnDestroy {
   ) {}
 
   public ngOnDestroy(): void {
+    this.document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.document.documentElement.classList.remove(this.pageScrollLockClass);
     this.stopQrScanner();
     this.restoreViewportZoom();
   }
+
+  // iOS aborts a backgrounded camera stream, so release it and restart on return
+  private onVisibilityChange = (): void => {
+    if (this.document.hidden) {
+      void this.stopQrScanner();
+    } else if (this.scanningQr && !this.loadingStudentData && !this.html5Qrcode) {
+      void this.startCameraScan();
+    }
+  };
 
   onTabChange(event: MatTabChangeEvent): void {
     if (event.index === 0) {
@@ -142,6 +152,8 @@ export class TutorDiscussionComponent implements AfterViewInit, OnDestroy {
   }
 
   public ngAfterViewInit(): void {
+    this.document.addEventListener('visibilitychange', this.onVisibilityChange);
+
     if (this.isTutorDiscussionRoute) {
       this.document.defaultView?.scrollTo(0, 0);
       this.document.documentElement.classList.add(this.pageScrollLockClass);

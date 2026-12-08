@@ -355,8 +355,8 @@
       </button>
       <f-project-progress-bar
         [matTooltip]="
-          selectedTask?.project?.taskStats?.length > 4
-            ? selectedTask.project.taskStats[4].value +
+          selectedTask?.project?.progressStats?.complete !== undefined
+            ? selectedTask.project.progressStats.complete +
               '% progress towards ' +
               selectedTask.project.targetGradeWord
             : 'Progress unavailable'

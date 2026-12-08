@@ -12,6 +12,7 @@ import {
 import {MatDialog} from '@angular/material/dialog';
 import {Observable} from 'rxjs';
 import {UploadEvent} from 'src/app/common/services/resumable-upload.service';
+import {extractWafSupportId} from 'src/app/common/services/waf-response';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {SubmissionRequestDeniedModalComponent} from 'src/app/tasks/modals/submission-request-denied-modal/submission-request-denied-modal.component';
 
@@ -27,6 +28,7 @@ interface UploadDisplay {
   icon: string;
   type: string;
   error: boolean;
+  tooLarge: boolean;
 }
 interface UploadZone {
   name: string;
@@ -94,6 +96,8 @@ export class FileUploaderComponent implements OnInit, OnChanges {
   @Input() url: string;
   @Input() method = 'POST';
   @Input() payload?: unknown;
+  // Per-file limit in bytes; larger files are rejected before upload.
+  @Input() maxFileSize?: number | null;
   // Replaces the single POST to url, e.g. to upload in chunks. Receives the chosen files by zone name.
   @Input() uploader?: (files: Record<string, File>) => Observable<UploadEvent>;
 
@@ -198,8 +202,22 @@ export class FileUploaderComponent implements OnInit, OnChanges {
   }
 
   private setUploadFile(upload: UploadZone, file: File) {
+    if (this.maxFileSize && file.size > this.maxFileSize) {
+      upload.model = null;
+      upload.display.tooLarge = true;
+      setTimeout(() => {
+        upload.display.tooLarge = false;
+      }, 5000);
+      this.updateReadyState(this.readyToUpload());
+      return;
+    }
+    upload.display.tooLarge = false;
     upload.model = [file];
     this.validateFiles();
+  }
+
+  get maxFileSizeMb(): number | null {
+    return this.maxFileSize ? Math.floor(this.maxFileSize / 1_000_000) : null;
   }
 
   validateFiles() {
@@ -342,7 +360,7 @@ export class FileUploaderComponent implements OnInit, OnChanges {
     setTimeout(() => {
       this.uploadingInfo.complete = true;
       const response = this.parseUploadResponse(status, responseBody);
-      const supportId = this.extractWafSupportId(response);
+      const supportId = extractWafSupportId(response);
 
       if (supportId) {
         this.uploadingInfo.success = false;
@@ -400,18 +418,6 @@ export class FileUploaderComponent implements OnInit, OnChanges {
     }
   }
 
-  private extractWafSupportId(response: unknown): string | null {
-    if (
-      typeof response !== 'string' ||
-      !/Request Rejected/i.test(response) ||
-      !/requested URL was rejected/i.test(response)
-    ) {
-      return null;
-    }
-
-    return response.match(/Your support ID is\s*([^<\r\n]+)/i)?.[1]?.trim() || null;
-  }
-
   private extractUploadError(response: unknown): string {
     if (typeof response === 'string') {
       return response;
@@ -454,6 +460,7 @@ export class FileUploaderComponent implements OnInit, OnChanges {
           icon: typeData.icon,
           type: typeData.name,
           error: false,
+          tooLarge: false,
         },
       };
     });

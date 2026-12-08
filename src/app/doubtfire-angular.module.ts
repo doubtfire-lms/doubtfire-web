@@ -22,10 +22,8 @@ import {
 import {DateAdapter as CalendarDateAdapter, CalendarModule} from 'angular-calendar';
 import {adapterFactory} from 'angular-calendar/date-adapters/date-fns';
 import {enAU} from 'date-fns/locale';
-import {PdfViewerModule} from 'ng2-pdf-viewer';
+import {PdfViewerComponent} from 'ng2-pdf-viewer';
 import {FlexLayoutModule} from 'ng-flex-layout';
-// TODO: replace back to original ngx-monaco-editor-v2 once it supports angular 22
-import {MonacoEditorModule} from 'ngx-monaco-editor-v2-alternative';
 import {NgxSkeletonLoaderModule} from 'ngx-skeleton-loader';
 import {environment} from 'src/environments/environment';
 // import {GradeTaskModalComponent} from './tasks/modals/grade-task-modal/grade-task-modal.component';
@@ -34,7 +32,7 @@ import {ClipboardModule} from '@angular/cdk/clipboard';
 import {DragDropModule} from '@angular/cdk/drag-drop';
 import {ScrollingModule} from '@angular/cdk/scrolling';
 import {HTTP_INTERCEPTORS, HttpClientModule} from '@angular/common/http';
-import {APP_INITIALIZER, ErrorHandler, Injector, NgModule} from '@angular/core';
+import {APP_INITIALIZER, ErrorHandler, Injector, NgModule, SimpleChanges} from '@angular/core';
 import {FormsModule, ReactiveFormsModule} from '@angular/forms';
 import {DateFnsAdapter} from '@angular/material-date-fns-adapter';
 import {MatAutocompleteModule} from '@angular/material/autocomplete';
@@ -106,6 +104,7 @@ import {CampusListComponent} from './admin/institution-settings/campuses/campus-
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
 import {OverseerImageListComponent} from './admin/institution-settings/overseer-images/overseer-image-list.component';
 import {StatisticsComponent} from './admin/institution-settings/statistics/statistics.component';
+import {TimetableComponent} from './admin/institution-settings/timetable/timetable.component';
 import {CreateNewUnitModalContentComponent} from './admin/modals/create-new-unit-modal/create-new-unit-modal-content.component';
 import {CreateNewUnitModal} from './admin/modals/create-new-unit-modal/create-new-unit-modal.component';
 import {FrameworkEditorComponent} from './admin/states/competencies/framework-editor.component';
@@ -225,6 +224,10 @@ import {SpecConModalService} from './common/modals/spec-con-modal/spec-con-modal
 import {SubmissionAccessModalComponent} from './common/modals/submission-access-modal/submission-access-modal.component';
 import {TaskAssessmentModalComponent} from './common/modals/task-assessment-modal/task-assessment-modal.component';
 import {TutorNotesModalComponent} from './common/modals/tutor-notes-modal/tutor-notes-modal.component';
+import {
+  MonacoDiffEditorComponent,
+  MonacoEditorComponent,
+} from './common/monaco-editor/monaco-editor.component';
 import {NotebookViewerComponent} from './common/notebook-viewer/notebook-viewer.component';
 import {ObjectSelectComponent} from './common/obect-select/object-select.component';
 import {PdfViewerPanelComponent} from './common/pdf-viewer-panel/pdf-viewer-panel.component';
@@ -343,6 +346,7 @@ import {ScormExtensionCommentComponent} from './tasks/task-comments-viewer/scorm
 import {SubmissionCommentComponent} from './tasks/task-comments-viewer/submission-comment/submission-comment.component';
 import {TaskAssessmentCommentComponent} from './tasks/task-comments-viewer/task-assessment-comment/task-assessment-comment.component';
 import {TaskCommentsViewerComponent} from './tasks/task-comments-viewer/task-comments-viewer.component';
+import {TaskPresenceBannerComponent} from './tasks/task-presence-banner/task-presence-banner.component';
 import {UnitStudentEnrolmentModalComponent} from './units/modals/unit-student-enrolment-modal/unit-student-enrolment-modal.component';
 import {UnitTutorialModalComponent} from './units/modals/unit-tutorial-modal/unit-tutorial-modal.component';
 import {AnalyticsTutorTimesComponent} from './units/states/analytics/directives/analytics-tutor-times/analytics-tutor-times.component';
@@ -416,6 +420,8 @@ import {StaffTaskListComponent} from './units/states/tasks/inbox/directives/staf
 import {TaskClaimComponent} from './units/states/tasks/inbox/directives/task-claim/task-claim.component';
 import {InboxComponent} from './units/states/tasks/inbox/inbox.component';
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
+import {StaffGrantExtensionFormComponent} from './units/states/tasks/staff-grant-extension/grant-extension-form/grant-extension-form.component';
+import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
 import {FTaskDetailsViewComponent} from './units/task-viewer/directives/task-details-view/task-details-view.component';
 import {FTaskSheetViewComponent} from './units/task-viewer/directives/task-sheet-view/task-sheet-view.component';
 import {FUnitTaskListComponent} from './units/task-viewer/directives/unit-task-list/unit-task-list.component';
@@ -425,6 +431,15 @@ import {ProgressBurndownChartComponent} from './visualisations/progress-burndown
 import {TaskStatusPieChartComponent} from './visualisations/task-status-pie-chart/task-status-pie-chart.component';
 import {TaskVisualisationComponent} from './visualisations/task-visualisation/task-visualisation.component';
 import {WelcomeComponent} from './welcome/welcome.component';
+
+// ng2-pdf-viewer: src changes before its deferred initialize() hit an undefined eventBus; init reloads src anyway.
+const pdfViewerOnChanges = PdfViewerComponent.prototype.ngOnChanges;
+PdfViewerComponent.prototype.ngOnChanges = function (changes: SimpleChanges) {
+  if (!(this as unknown as {isInitialized: boolean}).isInitialized) {
+    return;
+  }
+  pdfViewerOnChanges.call(this, changes);
+};
 
 // See https://stackoverflow.com/questions/55721254/how-to-change-mat-datepicker-date-format-to-dd-mm-yyyy-in-simplest-way/58189036#58189036
 const MY_DATE_FORMAT = {
@@ -531,6 +546,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     DiscussedInClassReasonModalComponent,
     InstitutionSettingsComponent,
     StatisticsComponent,
+    TimetableComponent,
     ProjectPlanComponent,
     SuccessCloseComponent,
     HomeComponent,
@@ -560,6 +576,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     TaskDescriptionCardComponent,
     StatusIconComponent,
     TaskCommentsViewerComponent,
+    TaskPresenceBannerComponent,
     UserIconComponent,
     AudioPlayerComponent,
     ProjectProgressDashboardComponent,
@@ -677,6 +694,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     PortfolioIncludedTasksComponent,
     PortfolioReviewStepComponent,
     OverseerScriptEditorModalComponent,
+    StaffGrantExtensionComponent,
     UploadGradesComponent,
     DiscussionPromptsComponent,
     TaskDefinitionDiscussionPromptsComponent,
@@ -913,7 +931,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     NumberCardComponent,
     PieChartComponent,
     SankeyComponent,
-    PdfViewerModule,
+    PdfViewerComponent,
+    StaffGrantExtensionFormComponent,
     ServiceWorkerModule.register('ngsw-worker.js', {
       enabled: environment.production,
       registrationStrategy: () => interval(6000).pipe(take(1)),
@@ -921,7 +940,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     CalendarModule.forRoot({provide: CalendarDateAdapter, useFactory: adapterFactory}),
     CodeEditorModule.forRoot({baseUrl: '/assets/monaco/min'}),
     NgxGanttModule,
-    MonacoEditorModule.forRoot(),
+    MonacoEditorComponent,
+    MonacoDiffEditorComponent,
     MatChipListbox,
     NgxSkeletonLoaderModule,
   ],

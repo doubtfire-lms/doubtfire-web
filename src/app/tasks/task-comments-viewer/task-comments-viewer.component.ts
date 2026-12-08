@@ -23,9 +23,11 @@ import {
 import {ExtensionComment} from 'src/app/api/models/task-comment/extension-comment';
 import {SubmissionComment} from 'src/app/api/models/task-comment/submission-comment';
 import {FeedbackTemplateService} from 'src/app/api/services/feedback-template.service';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {CommentsModalService} from 'src/app/common/modals/comments-modal/comments-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
+import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
 import {TaskCommentComposerData} from '../task-comment-composer/task-comment-composer.component';
 import {TaskAssessmentComment} from './task-assessment-comment/task-assessment-comment.component';
 
@@ -43,6 +45,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   lastComment: TaskComment;
   @Input() project: Project;
   loading: boolean = true;
+  imagePreviewsReady = false;
 
   sharedCommentComposerData: TaskCommentComposerData = {
     originalComment: null,
@@ -56,6 +59,21 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
 
   private taskStatusSub: Subscription;
   private commentAddedSub: Subscription;
+  private taskEventsSub?: Subscription;
+  private commentsFetchSub?: Subscription;
+  private commentsFetchId = 0;
+  private pendingCommentsFetch: 'task_change' | 'event' | null = null;
+  private readonly onVisibilityChange = (): void => {
+    if (this.commentsInView) {
+      this.imagePreviewsReady = false;
+      this.fetchPendingComments();
+      this.scrollDown();
+    }
+  };
+
+  private get commentsInView(): boolean {
+    return this.commentsVisible && !document.hidden;
+  }
 
   constructor(
     private taskCommentService: TaskCommentService,
@@ -65,7 +83,10 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     private constants: DoubtfireConstants,
     private commentsModalRef: CommentsModalService,
     private alerts: AlertService,
+    private taskEventsService: TaskEventsService,
+    private selectedTaskService: SelectedTaskService,
   ) {
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.commentAddedSub = this.taskCommentService.commentAdded$.subscribe((_tc: TaskComment) => {
       this.scrollDown();
     });
@@ -78,14 +99,18 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
         task.project.id === this.project.id &&
         task.definition.id === this.task?.definition.id
       ) {
-        this.fetchComments(task, false);
+        this.refreshCommentsForEvent(task);
       }
     });
   }
 
   ngOnDestroy(): void {
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.taskStatusSub?.unsubscribe();
     this.commentAddedSub?.unsubscribe();
+    this.taskEventsSub?.unsubscribe();
+    this.commentsFetchSub?.unsubscribe();
+    this.commentsFetchId++;
   }
 
   public asAssessmentComment(comment: TaskComment): TaskAssessmentComment | null {
@@ -116,21 +141,75 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes.task) {
+      this.taskEventsSub?.unsubscribe();
+      this.taskEventsSub = undefined;
+      this.commentsFetchSub?.unsubscribe();
+      this.commentsFetchId++;
+      this.pendingCommentsFetch = null;
+      this.loading = true;
+      this.imagePreviewsReady = false;
       // Must have project for task to be mapped
       if (changes.task.currentValue?.project != null) {
         this.project = changes.task.currentValue.project;
-        this.fetchComments(this.task, true, true);
+        this.watchTaskEvents(this.task);
+        if (this.commentsInView) {
+          this.fetchComments(this.task, true, true);
+        } else {
+          this.pendingCommentsFetch = 'task_change';
+        }
       } else {
         this.loading = false;
       }
     }
 
     if (changes.commentsVisible?.currentValue && !changes.commentsVisible.firstChange) {
-      this.scrollDown();
+      this.imagePreviewsReady = false;
+      if (this.commentsInView) {
+        this.fetchPendingComments();
+        this.scrollDown();
+      }
     }
   }
 
+  private fetchPendingComments(): void {
+    if (!this.commentsInView || !this.pendingCommentsFetch || !this.task?.project) {
+      return;
+    }
+    const taskChanged = this.pendingCommentsFetch === 'task_change';
+    this.pendingCommentsFetch = null;
+    this.fetchComments(this.task, taskChanged, taskChanged);
+  }
+
+  private refreshCommentsForEvent(task: Task): void {
+    if (this.commentsInView) {
+      this.pendingCommentsFetch = null;
+      this.fetchComments(task, false);
+    } else if (this.pendingCommentsFetch !== 'task_change') {
+      this.pendingCommentsFetch = 'event';
+    }
+  }
+
+  private watchTaskEvents(task: Task): void {
+    this.taskEventsSub = this.taskEventsService.eventsFor(task).subscribe((event) => {
+      if (event === 'comment_created' || event === 'reconnected') {
+        this.refreshCommentsForEvent(task);
+      }
+      if (event === 'submission_processed') {
+        task.assumeSubmissionPdfReady();
+      } else if (event !== 'comment_created' && this.selectedTaskService.selectedTask !== task) {
+        task.getSubmissionDetails().subscribe();
+      }
+    });
+  }
+
   fetchComments(task: Task, useCache: boolean = true, fetchAfterCache: boolean = false) {
+    if (!this.commentsInView) {
+      if (task === this.task && this.pendingCommentsFetch !== 'task_change') {
+        this.pendingCommentsFetch = useCache && fetchAfterCache ? 'task_change' : 'event';
+      }
+      return;
+    }
+
     if (!task.comments.length) {
       // If the cache is empty we know the query will attempt to fetch, so we can avoid fetching a second time
       useCache = false;
@@ -138,10 +217,13 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     }
 
     const request$ = !useCache
-      ? this.taskCommentService.fetchAll({
-          projectId: this.project.id,
-          taskDefinitionId: task.definition.id,
-        })
+      ? this.taskCommentService.fetchAll(
+          {
+            projectId: this.project.id,
+            taskDefinitionId: task.definition.id,
+          },
+          {constructorParams: task},
+        )
       : this.taskCommentService.query(
           {
             projectId: this.project.id,
@@ -154,7 +236,9 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
           },
         );
 
-    request$.subscribe((comments) => {
+    this.commentsFetchSub?.unsubscribe();
+    const fetchId = ++this.commentsFetchId;
+    this.commentsFetchSub = request$.subscribe((comments) => {
       // Remove task notification
       task.numNewComments = 0;
 
@@ -212,10 +296,13 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
         );
 
       setTimeout(() => {
+        if (fetchId !== this.commentsFetchId) {
+          return;
+        }
         this.loading = false;
         this.scrollDown();
-        if (useCache && fetchAfterCache) {
-          this.fetchComments(task, false, false);
+        if (useCache && fetchAfterCache && task === this.task) {
+          this.refreshCommentsForEvent(task);
         }
       }, 100);
 
@@ -240,12 +327,17 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   }
 
   scrollDown() {
+    const task = this.task;
     setTimeout(() => {
+      if (task !== this.task) {
+        return;
+      }
       const element = this.commentsBody?.nativeElement;
       if (!element) {
         return;
       }
       element.scrollTop = element.scrollHeight;
+      this.imagePreviewsReady = true;
     }, 50);
   }
 

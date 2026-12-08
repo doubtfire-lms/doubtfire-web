@@ -12,7 +12,7 @@ describe('NotificationDropdownComponent', () => {
   let component: NotificationDropdownComponent;
   let fixture: ComponentFixture<NotificationDropdownComponent>;
   const getNotifications = vi.fn(() =>
-    of({groups: [], page: 1, perPage: 5, total: 0, unreadCount: 0, unreadCountsByUnit: {}}),
+    of({items: [], page: 1, perPage: 5, total: 0, unreadCount: 0, unreadCountsByUnit: {}}),
   );
   const markAllRead = vi.fn(() => of({count: 1}));
   const openGroup = vi.fn();
@@ -28,8 +28,8 @@ describe('NotificationDropdownComponent', () => {
         {
           provide: NotificationService,
           useValue: {
-            startCountPolling: vi.fn(),
-            stopCountPolling: vi.fn(),
+            startCountUpdates: vi.fn(),
+            stopCountUpdates: vi.fn(),
             unreadCount$: of(0),
             getNotifications,
             markAllRead,

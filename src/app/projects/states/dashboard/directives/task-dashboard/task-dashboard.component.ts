@@ -3,13 +3,16 @@ import {
   Component,
   Input,
   OnChanges,
+  OnDestroy,
   OnInit,
   SimpleChanges,
 } from '@angular/core';
 import {MatTabChangeEvent} from '@angular/material/tabs';
 import {ActivatedRoute, Params} from '@angular/router';
+import {Subscription} from 'rxjs';
 import {UnitRole} from 'src/app/api/models/doubtfire-model';
 import {Task} from 'src/app/api/models/task';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskService} from 'src/app/api/services/task.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
@@ -24,7 +27,7 @@ import {DashboardViews} from '../../selected-task.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class TaskDashboardComponent implements OnInit, OnChanges {
+export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
   @Input() task: Task;
   @Input() pdfUrl: string;
   public DashboardViews = DashboardViews;
@@ -49,6 +52,7 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
 
   private requestedDestination?: Params;
   private openedAssessmentId?: number;
+  private taskEventsSub?: Subscription;
 
   private readonly tabViews: DashboardViews[] = [
     DashboardViews.details,
@@ -69,6 +73,7 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
 
   constructor(
     private taskService: TaskService,
+    private taskEventsService: TaskEventsService,
     private fileDownloader: FileDownloaderService,
     private route: ActivatedRoute,
     private userService: UserService,
@@ -104,17 +109,33 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges) {
-    if (changes.task && changes.task.currentValue) {
+    if (changes.task) {
+      this.taskEventsSub?.unsubscribe();
+    }
+    if (changes.task?.currentValue) {
+      const task = changes.task.currentValue as Task;
+      this.taskEventsSub = this.taskEventsService.eventsFor(task).subscribe((event) => {
+        if (event === 'submission_processed') {
+          task.assumeSubmissionPdfReady();
+          this.urls.taskSubmissionPdfUrl = task.submissionPreviewUrl();
+        } else if (event === 'submission_failed') {
+          task.getSubmissionDetails().subscribe();
+        }
+      });
       this.showSubmissionPdf = true;
       this.urls = {
         taskSheetPdfUrl: changes.task.currentValue.definition.getTaskPDFUrl(),
-        taskSubmissionPdfUrl: changes.task.currentValue.submissionUrl(),
+        taskSubmissionPdfUrl: changes.task.currentValue.submissionPreviewUrl(),
         taskSubmissionPdfAttachmentUrl: changes.task.currentValue.submissionUrl(true),
         taskFilesUrl: changes.task.currentValue.submittedFilesUrl(),
       };
       this.setSelectedDashboardView(DashboardViews.details);
       this.applyRequestedDestination();
     }
+  }
+
+  ngOnDestroy(): void {
+    this.taskEventsSub?.unsubscribe();
   }
 
   /**
@@ -215,6 +236,7 @@ export class TaskDashboardComponent implements OnInit, OnChanges {
     return (
       this.userService.currentUser?.systemRole === 'Admin' ||
       this.currentUnitRole?.role === 'Convenor' ||
+      tutor.id === this.currentUnitRole?.id ||
       (tutor.mentor && tutor.mentor.id === this.currentUnitRole?.id)
     );
   }

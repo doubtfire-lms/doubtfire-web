@@ -89,7 +89,7 @@
         ></div>
       }
 
-      <div class="inbox-panel flex-1 overflow-hidden">
+      <div class="inbox-panel relative flex-1 overflow-hidden">
         @if (loading) {
           <ng-container *ngTemplateOutlet="BlankPanelSkeleton"></ng-container>
         } @else {
@@ -97,6 +97,12 @@
             [task]="$safeNavigationMigration(taskData?.selectedTask)"
             (visiblePdfUrlChange)="visiblePdfUrl = $event"
           ></f-inbox-dashboard>
+          @if (taskData?.selectedTask) {
+            <f-task-presence-banner
+              class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3"
+              [task]="taskData.selectedTask"
+            ></f-task-presence-banner>
+          }
         }
       </div>
       @if (commentsCollapsed && !loading && taskData?.selectedTask) {
@@ -215,7 +221,7 @@
         </button>
       </div>
 
-      <div class="inbox-panel mobile flex-1 overflow-hidden">
+      <div class="inbox-panel mobile relative flex-1 overflow-hidden">
         @if (loading) {
           <ng-container *ngTemplateOutlet="BlankPanelSkeleton"></ng-container>
         } @else {
@@ -223,6 +229,12 @@
             [task]="$safeNavigationMigration(taskData?.selectedTask)"
             (visiblePdfUrlChange)="visiblePdfUrl = $event"
           ></f-inbox-dashboard>
+          @if (taskData?.selectedTask) {
+            <f-task-presence-banner
+              class="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3"
+              [task]="taskData.selectedTask"
+            ></f-task-presence-banner>
+          }
         }
       </div>
       @if (commentsCollapsed && !loading && taskData?.selectedTask) {

@@ -19,6 +19,7 @@ import {
 import {AuthenticationService} from 'src/app/api/services/authentication.service';
 import {FeedbackTemplateService} from 'src/app/api/services/feedback-template.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {currentReturnTo, signInUrl} from 'src/app/sessions/return-to';
 
 /**
  * The different types of views that can be shown. Used by the header to determine details to show.
@@ -119,6 +120,7 @@ export class GlobalStateService implements OnDestroy {
     this.loadedUnitRoles = this.unitRoleService.cache;
     this.loadedUnits = this.unitService.cache;
     this.currentUserProjects = this.projectService.cache;
+    const returnTo = currentReturnTo();
     const returningWithLoginToken =
       window.location.pathname === '/sign_in' &&
       new URLSearchParams(window.location.search).has('authToken');
@@ -161,7 +163,7 @@ export class GlobalStateService implements OnDestroy {
 
           // and if we are not going to the sign in page, then redirect to it
           if (window.location.pathname !== '/sign_in') {
-            this.router.navigateByUrl('/sign_in');
+            this.router.navigateByUrl(signInUrl(returnTo));
           }
         }
       });
@@ -345,7 +347,7 @@ export class GlobalStateService implements OnDestroy {
       next: (_unitRoles: UnitRole[]) => {
         // unit roles are now in the cache
 
-        this.projectService.query(undefined, {params: {include_in_active: false}}).subscribe({
+        this.projectService.query().subscribe({
           next: (_projects: Project[]) => {
             // projects updated in cache
 

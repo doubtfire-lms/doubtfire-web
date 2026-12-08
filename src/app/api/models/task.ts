@@ -75,6 +75,7 @@ export class Task extends Entity {
   //TODO: map task submission details
   hasPdf: boolean = false;
   processingPdf: boolean = false;
+  private submissionPdfRefreshToken: number | null = null;
   claimedByUnitRoleId: number | null;
 
   loadingSubmissionDetails: boolean = false;
@@ -758,6 +759,9 @@ export class Task extends Entity {
       .pipe(
         map((response: object) => {
           this.loadingSubmissionDetails = false;
+          if (!response) {
+            return this;
+          }
           this.hasPdf = response['has_pdf'];
           this.processingPdf = response['processing_pdf'];
           this.submissionDate = MappingFunctions.mapDate(response, 'submission_date', this);
@@ -770,6 +774,12 @@ export class Task extends Entity {
           return this;
         }),
       );
+  }
+
+  public assumeSubmissionPdfReady(): void {
+    this.processingPdf = false;
+    this.hasPdf = true;
+    this.submissionPdfRefreshToken = Date.now();
   }
 
   private mapUnitTaskPrerequisites(prerequisites: TaskPrerequisite[]): TaskPrerequisite[] {
@@ -861,6 +871,13 @@ export class Task extends Entity {
     }/task_def_id/${this.definition.id}/submission${asAttachment ? '?as_attachment=true' : ''}`;
   }
 
+  public submissionPreviewUrl(): string {
+    const url = this.submissionUrl();
+    return this.submissionPdfRefreshToken
+      ? `${url}?processed=${this.submissionPdfRefreshToken}`
+      : url;
+  }
+
   public testSubmissionUrl(): string {
     return `${AppInjector.get(DoubtfireConstants).API_URL}/units/${this.unit.id}/task_definitions/${
       this.definition.id
@@ -925,7 +942,11 @@ export class Task extends Entity {
     );
   }
 
-  public processTaskStatusChange(expectedStatus: TaskStatusEnum, alerts: AlertService) {
+  public processTaskStatusChange(
+    expectedStatus: TaskStatusEnum,
+    alerts: AlertService,
+    refreshSubmissionDetails = true,
+  ) {
     if (this.inTimeExceeded() && !this.isPastDeadline()) {
       alerts.message(
         'You have submitted after the deadline for feedback. Your task will not be reviewed by a tutor. It is now your responsibility to ensure this task meets the required standard.',
@@ -938,7 +959,9 @@ export class Task extends Entity {
     } else {
       alerts.success(`Status changed to ${this.statusLabel()}.`);
     }
-    this.getSubmissionDetails().subscribe();
+    if (refreshSubmissionDetails) {
+      this.getSubmissionDetails().subscribe();
+    }
     const taskService: TaskService = AppInjector.get(TaskService);
     taskService.notifyStatusChange(this);
   }

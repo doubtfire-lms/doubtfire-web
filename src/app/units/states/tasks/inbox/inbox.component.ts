@@ -32,6 +32,7 @@ interface InboxTaskData {
     includeWithdrawn?: boolean,
   ) => Observable<Task[]> | null;
   selectedTask: Task | null;
+  preserveSelectedTask?: boolean;
   taskKey: unknown;
   onSelectedTaskChange: (task: Task | null) => void;
   taskDefMode: boolean;

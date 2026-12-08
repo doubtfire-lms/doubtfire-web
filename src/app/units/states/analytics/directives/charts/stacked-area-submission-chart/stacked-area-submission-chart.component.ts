@@ -166,9 +166,18 @@ export class StackedAreaSubmissionChartComponent implements OnChanges {
       };
     });
     this.xAxisTickLabels = tickLabels;
-    const taskCountKeys = Array.from(
+    const observedTaskCountKeys = Array.from(
       new Set(days.flatMap((day) => Object.keys(day.submittedCounts))),
     ).sort((a, b) => Number(b) - Number(a));
+    const availableTaskCount = (this.unit.taskDefinitions ?? []).filter(
+      (taskDefinition) =>
+        this.taskGradeFilter.length === 0 ||
+        this.taskGradeFilter.includes(taskDefinition.targetGrade),
+    ).length;
+    const maxTaskCount = Math.max(availableTaskCount, ...observedTaskCountKeys.map(Number));
+    const taskCountKeys = availableTaskCount
+      ? Array.from({length: maxTaskCount + 1}, (_, index) => String(maxTaskCount - index))
+      : observedTaskCountKeys;
     // With no series the x scale has no domain, so any tick would render at undefined.
     this.xAxisTicks = taskCountKeys.length ? Object.keys(tickLabels) : [];
 

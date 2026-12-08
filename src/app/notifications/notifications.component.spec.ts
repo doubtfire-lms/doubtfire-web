@@ -16,11 +16,11 @@ describe('NotificationsComponent', () => {
   let fixture: ComponentFixture<NotificationsComponent>;
   const openGroup = vi.fn();
   const markRead = vi.fn(() => of({count: 1}));
-  const stopCountPolling = vi.fn();
+  const stopCountUpdates = vi.fn();
   const projects: BehaviorSubject<Project[]> = new BehaviorSubject([]);
   const getNotifications = vi.fn(() =>
     of({
-      groups: [],
+      items: [],
       page: 1,
       perPage: 25,
       total: 0,
@@ -37,8 +37,9 @@ describe('NotificationsComponent', () => {
         {
           provide: NotificationService,
           useValue: {
-            startCountPolling: vi.fn(),
-            stopCountPolling,
+            startCountUpdates: vi.fn(),
+            stopCountUpdates,
+            unreadCount$: of(0),
             unreadCountsByUnit$: of({3: 2}),
             getNotifications,
             markRead,
@@ -127,10 +128,10 @@ describe('NotificationsComponent', () => {
     expect(openGroup).toHaveBeenCalledWith(group);
   });
 
-  it('releases its unread-count polling request when destroyed', () => {
+  it('releases its unread-count updates when destroyed', () => {
     component.ngOnDestroy();
 
-    expect(stopCountPolling).toHaveBeenCalledOnce();
+    expect(stopCountUpdates).toHaveBeenCalledOnce();
   });
 
   it('expands a communications email in place and marks it read', () => {
@@ -196,7 +197,7 @@ describe('NotificationsComponent', () => {
   });
 
   it('applies unit and read-state filters immediately', () => {
-    component.page = 3;
+    component.notificationsPage.query.page = 3;
     component.unitChanged(4);
     component.stateChanged('read');
 
@@ -225,6 +226,19 @@ describe('NotificationsComponent', () => {
       unitId: undefined,
       query: 'portfolio',
       page: 1,
+      perPage: 25,
+    });
+  });
+
+  it('loads the selected notification page', () => {
+    component.loadNotifications();
+    component.notificationsPage.onPage({pageIndex: 1, pageSize: 25, length: 50});
+
+    expect(getNotifications).toHaveBeenLastCalledWith({
+      state: 'all',
+      unitId: undefined,
+      query: '',
+      page: 2,
       perPage: 25,
     });
   });

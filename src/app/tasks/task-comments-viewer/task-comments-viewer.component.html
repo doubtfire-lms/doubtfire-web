@@ -284,6 +284,7 @@
                         <div class="comment-image">
                           <pdf-image-comment
                             [comment]="comment"
+                            [previewEnabled]="imagePreviewsReady && commentsVisible"
                             [project]="project"
                             [task]="task"
                           ></pdf-image-comment>
@@ -332,7 +333,13 @@
     }
   </div>
   <!--/comment-list-->
-  <div class="comments-footer" id="commentComposerFoter">
+  <div class="comments-footer relative" id="commentComposerFoter">
+    <f-task-presence-banner
+      class="pointer-events-none absolute inset-x-0 bottom-full z-10 flex justify-center px-3 pb-2"
+      mode="typing"
+      [task]="task"
+    >
+    </f-task-presence-banner>
     <task-comment-composer
       [sharedData]="sharedCommentComposerData"
       [task]="task"

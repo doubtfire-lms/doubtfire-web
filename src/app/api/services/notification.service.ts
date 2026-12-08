@@ -8,10 +8,11 @@ import {
   Subscription,
   catchError,
   debounceTime,
+  defer,
+  exhaustMap,
+  filter,
   fromEvent,
-  map,
   merge,
-  startWith,
   switchMap,
   tap,
   timer,
@@ -27,38 +28,33 @@ import {
   WeeklySummaryTutorialStream,
 } from '../models/notification';
 import {AuthenticationService} from './authentication.service';
+import {CableService} from './cable.service';
+import {PaginatedResourceService} from './paginated-resource.service';
 
-interface NotificationPageResponse {
-  groups: Record<string, unknown>[];
-  page: number;
-  per_page: number;
-  total: number;
-  unread_count: number;
-  unread_counts_by_unit: Record<string, number>;
-}
+export type NotificationCableEvent = 'unread_count_changed';
 
 interface NotificationCountResponse {
   count: number;
   unread_counts_by_unit?: Record<string, number>;
 }
 
-// Poll rarely while visible; refetch on return to the tab only if the count is this stale.
-const POLL_INTERVAL_MS = 5 * 60_000;
-const REFOCUS_STALE_MS = 60_000;
+// Collapses a burst of pings, e.g. a deadline job creating several notifications at once
 const REFRESH_DEBOUNCE_MS = 1_000;
+const FALLBACK_POLL_INTERVAL_MS = 5 * 60_000;
 
 @Injectable()
 export class NotificationService implements OnDestroy {
   private readonly unreadCountSubject: BehaviorSubject<number> = new BehaviorSubject(0);
   private readonly unreadCountsByUnitSubject: BehaviorSubject<Record<number, number>> =
     new BehaviorSubject<Record<number, number>>({});
-  private pollingSubscription?: Subscription;
-  private pollingConsumers = 0;
+  private countSubscription?: Subscription;
+  private fallbackCountSubscription?: Subscription;
+  private countConsumers = 0;
   private waitingForAuthentication = false;
-  private lastCountAt = 0;
-  private readonly countChecked: Subject<void> = new Subject();
   private readonly refreshRequests: Subject<void> = new Subject();
   private readonly refreshSubscription: Subscription;
+  private nextCountRequestId = 0;
+  private lastAppliedCountRequestId = 0;
 
   public readonly unreadCount$ = this.unreadCountSubject.asObservable();
   public readonly unreadCountsByUnit$ = this.unreadCountsByUnitSubject.asObservable();
@@ -66,6 +62,8 @@ export class NotificationService implements OnDestroy {
   constructor(
     private httpClient: HttpClient,
     private authenticationService: AuthenticationService,
+    private cable: CableService,
+    private readonly paginatedResources: PaginatedResourceService,
   ) {
     this.refreshSubscription = this.refreshRequests
       .pipe(
@@ -75,9 +73,9 @@ export class NotificationService implements OnDestroy {
       .subscribe();
   }
 
-  public startCountPolling(): void {
-    this.pollingConsumers += 1;
-    if (this.pollingSubscription) {
+  public startCountUpdates(): void {
+    this.countConsumers += 1;
+    if (this.countSubscription) {
       return;
     }
 
@@ -85,7 +83,7 @@ export class NotificationService implements OnDestroy {
     // is usually already authenticated and we can fetch the count straight away.
     if (this.authenticationService.isAuthenticated()) {
       this.waitingForAuthentication = false;
-      this.beginCountPolling();
+      this.beginCountUpdates();
       return;
     }
 
@@ -96,54 +94,87 @@ export class NotificationService implements OnDestroy {
     this.waitingForAuthentication = true;
     this.authenticationService.afterAuthCall((result) => {
       this.waitingForAuthentication = false;
-      if (result && this.pollingConsumers > 0 && !this.pollingSubscription) {
-        this.beginCountPolling();
+      if (result && this.countConsumers > 0 && !this.countSubscription) {
+        this.beginCountUpdates();
       }
     });
   }
 
-  private beginCountPolling(): void {
-    // Reschedule whenever the tab visibility changes or any request updates the count.
-    this.pollingSubscription = merge(fromEvent(document, 'visibilitychange'), this.countChecked)
+  // Poll until the notification channel confirms, and resume if it disconnects.
+  private beginCountUpdates(): void {
+    this.startFallbackPolling();
+    this.countSubscription = merge(
+      this.fetchUnreadCount(),
+      this.unreadCountChanges().pipe(tap(() => this.refreshUnreadCount())),
+    ).subscribe();
+  }
+
+  // Refetch on connection so events missed while disconnected cannot leave a stale count.
+  private unreadCountChanges(): Observable<NotificationCableEvent> {
+    return this.cable.channelEvents(
+      {channel: 'NotificationChannel'},
+      (data: {event: NotificationCableEvent}) => data.event,
+      undefined,
+      (connected) => {
+        if (connected) {
+          this.stopFallbackPolling();
+          this.refreshUnreadCount();
+        } else if (this.countConsumers > 0) {
+          this.startFallbackPolling();
+        }
+      },
+    );
+  }
+
+  private startFallbackPolling(): void {
+    if (this.fallbackCountSubscription) {
+      return;
+    }
+    this.fallbackCountSubscription = merge(
+      timer(FALLBACK_POLL_INTERVAL_MS, FALLBACK_POLL_INTERVAL_MS),
+      fromEvent(document, 'visibilitychange'),
+    )
       .pipe(
-        startWith(undefined),
-        switchMap(() => {
-          if (document.visibilityState === 'hidden') {
-            return EMPTY;
-          }
-          const age = Date.now() - this.lastCountAt;
-          const delay = age >= REFOCUS_STALE_MS ? 0 : POLL_INTERVAL_MS - age;
-          return timer(delay).pipe(switchMap(() => this.fetchUnreadCount()));
-        }),
+        filter(() => !document.hidden),
+        exhaustMap(() => this.fetchUnreadCount()),
       )
       .subscribe();
   }
 
+  private stopFallbackPolling(): void {
+    this.fallbackCountSubscription?.unsubscribe();
+    this.fallbackCountSubscription = undefined;
+  }
+
   private fetchUnreadCount(): Observable<NotificationCountResponse> {
-    return this.httpClient
-      .get<NotificationCountResponse>(`${API_URL}/notifications/unread_count`)
-      .pipe(
-        tap((response) => this.updateUnreadCounts(response)),
-        catchError(() => {
-          this.markCountChecked();
-          return EMPTY;
-        }),
-      );
+    return defer(() => {
+      const requestId = ++this.nextCountRequestId;
+      return this.httpClient
+        .get<NotificationCountResponse>(`${API_URL}/notifications/unread_count`)
+        .pipe(
+          tap((response) =>
+            this.updateUnreadCounts(
+              requestId,
+              response.count,
+              response.unread_counts_by_unit
+                ? this.mapUnreadCountsByUnit(response.unread_counts_by_unit)
+                : undefined,
+            ),
+          ),
+          catchError(() => EMPTY),
+        );
+    });
   }
 
-  private markCountChecked(): void {
-    this.lastCountAt = Date.now();
-    this.countChecked.next();
-  }
-
-  public stopCountPolling(): void {
-    this.pollingConsumers = Math.max(0, this.pollingConsumers - 1);
-    if (this.pollingConsumers > 0) {
+  public stopCountUpdates(): void {
+    this.countConsumers = Math.max(0, this.countConsumers - 1);
+    if (this.countConsumers > 0) {
       return;
     }
 
-    this.pollingSubscription?.unsubscribe();
-    this.pollingSubscription = undefined;
+    this.countSubscription?.unsubscribe();
+    this.countSubscription = undefined;
+    this.stopFallbackPolling();
     // Any pending wait belongs to a sign in attempt that is no longer relevant -
     // the authentication service replaces its completion subject on sign out, so
     // the pending callback may never run.
@@ -155,10 +186,7 @@ export class NotificationService implements OnDestroy {
   }
 
   public getNotifications(query: NotificationQuery = {}): Observable<NotificationPage> {
-    let params = new HttpParams()
-      .set('state', query.state ?? 'all')
-      .set('page', query.page ?? 1)
-      .set('per_page', query.perPage ?? 25);
+    let params = new HttpParams().set('state', query.state ?? 'all');
 
     if (query.unitId) {
       params = params.set('unit_id', query.unitId);
@@ -170,21 +198,29 @@ export class NotificationService implements OnDestroy {
       params = params.append('kinds[]', kind);
     }
 
-    return this.httpClient.get<NotificationPageResponse>(`${API_URL}/notifications`, {params}).pipe(
-      map((response) => ({
-        groups: response.groups.map((group) => this.mapGroup(group)),
-        page: response.page,
-        perPage: response.per_page,
-        total: response.total,
-        unreadCount: response.unread_count,
-        unreadCountsByUnit: this.mapUnreadCountsByUnit(response.unread_counts_by_unit),
-      })),
-      tap((page) => {
-        this.unreadCountSubject.next(page.unreadCount);
-        this.unreadCountsByUnitSubject.next(page.unreadCountsByUnit);
-        this.markCountChecked();
+    const page$ = this.paginatedResources.getPage<
+      NotificationGroup,
+      {unreadCount: number; unreadCountsByUnit: Record<number, number>}
+    >(`${API_URL}/notifications`, query, {
+      params,
+      itemsKey: 'groups',
+      mapItem: (json) => this.mapGroup(json as Record<string, unknown>),
+      mapMetadata: (response) => ({
+        unreadCount: response['unread_count'] as number,
+        unreadCountsByUnit: this.mapUnreadCountsByUnit(
+          response['unread_counts_by_unit'] as Record<string, number>,
+        ),
       }),
-    );
+    });
+
+    return defer(() => {
+      const requestId = ++this.nextCountRequestId;
+      return page$.pipe(
+        tap((page) =>
+          this.updateUnreadCounts(requestId, page.unreadCount, page.unreadCountsByUnit),
+        ),
+      );
+    });
   }
 
   public markRead(notificationIds: number[]): Observable<{count: number}> {
@@ -205,17 +241,23 @@ export class NotificationService implements OnDestroy {
 
   public ngOnDestroy(): void {
     this.refreshSubscription.unsubscribe();
-    this.stopCountPolling();
+    this.stopCountUpdates();
   }
 
-  private updateUnreadCounts(response: NotificationCountResponse): void {
-    this.unreadCountSubject.next(response.count);
-    if (response.unread_counts_by_unit) {
-      this.unreadCountsByUnitSubject.next(
-        this.mapUnreadCountsByUnit(response.unread_counts_by_unit),
-      );
+  private updateUnreadCounts(
+    requestId: number,
+    count: number,
+    countsByUnit?: Record<number, number>,
+  ): void {
+    // The initial load, fallback poll, socket refresh, and list page can overlap.
+    if (requestId < this.lastAppliedCountRequestId) {
+      return;
     }
-    this.markCountChecked();
+    this.lastAppliedCountRequestId = requestId;
+    this.unreadCountSubject.next(count);
+    if (countsByUnit) {
+      this.unreadCountsByUnitSubject.next(countsByUnit);
+    }
   }
 
   private mapUnreadCountsByUnit(counts: Record<string, number>): Record<number, number> {
