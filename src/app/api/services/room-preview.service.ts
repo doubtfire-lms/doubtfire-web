@@ -19,7 +19,8 @@ export interface ImageRoomDetails extends RoomPreview {
   building_name: string;
 }
 
-export interface ImageRoom extends ImageRoomDetails {
+export interface SavedRoomLayout extends ImageRoomDetails {
+  layout_kind: 'floor' | 'image';
   id: number;
 }
 
@@ -50,8 +51,8 @@ export class RoomPreviewService {
     return this.http.get<CampusBuilding[]>(`${API_URL}/campuses/${campusId}/buildings`);
   }
 
-  listImageRooms() {
-    return this.http.get<ImageRoom[]>(`${API_URL}/rooms/image_layouts`);
+  listSavedRoomLayouts() {
+    return this.http.get<SavedRoomLayout[]>(`${API_URL}/rooms/layouts`);
   }
 
   openImageRoom(campusId: number, roomId: number) {
@@ -63,7 +64,7 @@ export class RoomPreviewService {
   }
 
   updateImageRoom(
-    room: ImageRoom,
+    room: SavedRoomLayout,
     revision: string,
     markers: RoomMarker[],
     details?: ImageRoomDetails,
@@ -77,7 +78,7 @@ export class RoomPreviewService {
     });
   }
 
-  deleteImageRoomLayout(room: ImageRoom, layout: SavedRoomTables) {
+  deleteImageRoomLayout(room: SavedRoomLayout, layout: SavedRoomTables) {
     const url = `${API_URL}/campuses/${room.campus_id}/rooms/${room.id}/layout`;
     return this.http.delete<void>(url, {
       params: {layout_id: layout.id, tables_revision: layout.tables_revision},

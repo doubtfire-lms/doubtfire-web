@@ -6,6 +6,7 @@ import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
 import {MatTooltipModule} from '@angular/material/tooltip';
+import {SavedRoomLayout} from 'src/app/api/services/room-preview.service';
 import {FloorPlanMapperComponent} from './floor-plan-mapper/floor-plan-mapper.component';
 import {RoomTableMapperComponent} from './room-table-mapper/room-table-mapper.component';
 
@@ -26,4 +27,13 @@ import {RoomTableMapperComponent} from './room-table-mapper/room-table-mapper.co
 })
 export class RoomManagementComponent {
   protected readonly mapper = signal<'floor' | 'room' | null>(null);
+
+  protected openSavedLayout(room: SavedRoomLayout, roomMapper: RoomTableMapperComponent): void {
+    if (room.layout_kind === 'floor') {
+      this.mapper.set('floor');
+      return;
+    }
+    this.mapper.set('room');
+    roomMapper.openRoomEditor(room);
+  }
 }

@@ -27,9 +27,9 @@ import {
 import {Campus, CampusService} from 'src/app/api/models/doubtfire-model';
 import {
   CampusBuilding,
-  ImageRoom,
   RoomMarker,
   RoomPreviewService,
+  SavedRoomLayout,
   SavedRoomTables,
 } from 'src/app/api/services/room-preview.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
@@ -110,7 +110,7 @@ export class RoomTableMapperComponent {
   readonly tableRadiusFraction = 0.03;
   readonly plan = signal<(PlanImage & {file: File}) | null>(null);
   private readonly refreshSavedRooms: Subject<void> = new Subject();
-  readonly savedRooms = signal<ImageRoom[]>([]);
+  readonly savedRooms = signal<SavedRoomLayout[]>([]);
   readonly campusNames = computed(() => new Map(this.campuses().map(({id, name}) => [id, name])));
   readonly roomDetails = new FormGroup({
     campus_id: new FormControl<number | null>(null, Validators.required),
@@ -131,7 +131,7 @@ export class RoomTableMapperComponent {
       validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)],
     }),
   });
-  readonly savedRoom: FormControl<ImageRoom | null> = new FormControl(null);
+  readonly savedRoom: FormControl<SavedRoomLayout | null> = new FormControl(null);
   protected readonly savedStatus = signal('');
   readonly listStatus = signal('');
   readonly savedView = signal<(SavedRoomTables & {plan: PlanImage}) | null>(null);
@@ -200,9 +200,9 @@ export class RoomTableMapperComponent {
         startWith(undefined),
         switchMap(() => {
           this.listStatus.set('Loading saved rooms…');
-          return this.previewService.listImageRooms().pipe(
+          return this.previewService.listSavedRoomLayouts().pipe(
             catchError(() => {
-              this.listStatus.set('Unable to load saved image rooms.');
+              this.listStatus.set('Unable to load saved room layouts.');
               return of(null);
             }),
           );
@@ -347,7 +347,7 @@ export class RoomTableMapperComponent {
       });
   }
 
-  openRoomEditor(room: ImageRoom): void {
+  openRoomEditor(room: SavedRoomLayout): void {
     this.roomDetails.reset(room);
     this.savedRoom.setValue(room);
   }
