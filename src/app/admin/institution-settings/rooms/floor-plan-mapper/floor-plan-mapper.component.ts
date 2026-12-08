@@ -20,6 +20,7 @@ import {MatSelectModule} from '@angular/material/select';
 import {Subscription, finalize, switchMap} from 'rxjs';
 import {Campus, CampusService} from 'src/app/api/models/doubtfire-model';
 import {
+  AvailableRoom,
   CampusBuilding,
   FloorLayerDetails,
   FloorRoom as Room,
@@ -27,6 +28,7 @@ import {
   RoomTable,
   SavedRoomLayout,
 } from 'src/app/api/services/room-preview.service';
+import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {SvgLayer, importSvgShapes} from './floor-plan-svg-import';
 
 interface Point {
@@ -93,6 +95,9 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
   private buildingLookup?: Subscription;
   private infoRequest = 0;
   floor: FloorDraft = {campus: '', building: '', level: '', layers: [], rooms: []};
+  readonly lastLayoutDeleted = output<void>();
+  readonly savedRoomNames: Map<string, string> = new Map();
+  private readonly confirmation = inject(ConfirmationModalService);
   readonly planSaved = output<void>();
   readonly saving = signal(false);
   readonly savedRoom = input<SavedRoomLayout | null>(null);
@@ -100,7 +105,7 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
   readonly loadFailed = signal(false);
   readonly revision = signal<string | undefined>(undefined);
   private planId: string = crypto.randomUUID();
-  private savedLayerIds = new Set<string>();
+  private savedLayerIds: Set<string> = new Set();
   mode: EditorMode = 'pan';
   selectedLayerId = '';
   selectedRoomId = '';
@@ -273,7 +278,9 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
 
   ngOnInit(): void {
     const room = this.savedRoom();
-    if (room) this.openFloorPlan(room);
+    if (room) {
+      this.openFloorPlan(room);
+    }
     this.campusService
       .query()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -307,12 +314,16 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
       .subscribe({
         next: ({plan, layers}) => {
           this.floor = {...plan, layers};
+          this.loadAvailableRooms(plan.campusId);
+          this.rememberRooms(plan.rooms);
           this.planId = plan.id;
           this.revision.set(plan.revision);
           this.savedLayerIds = new Set(layers.map((layer) => layer.id));
           this.selectedLayerId = layers[0]?.id ?? '';
           const selected = plan.rooms.find((item) => item.id === plan.selectedRoomId);
-          if (selected) this.viewRoom(selected);
+          if (selected) {
+            this.viewRoom(selected);
+          }
         },
         error: (err) => {
           this.loadFailed.set(true);
@@ -320,6 +331,37 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
             err.error?.error ?? 'Unable to open the saved floor plan. Select its pencil to retry.';
         },
       });
+  }
+
+  readonly availableRooms = signal<AvailableRoom[]>([]);
+  readonly roomLookupError = signal('');
+  private roomLookup?: Subscription;
+  readonly assignments = new Map<string, AvailableRoom>();
+
+  private loadAvailableRooms(campusId: number): void {
+    this.roomLookup?.unsubscribe();
+    this.availableRooms.set([]);
+    this.roomLookupError.set('');
+    this.assignments.clear();
+    this.roomLookup = this.previewService
+      .listAvailableRooms(campusId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rooms) => this.availableRooms.set(rooms),
+        error: () => this.roomLookupError.set('Unable to load registered rooms for assignment.'),
+      });
+  }
+
+  get floorChoices(): AvailableRoom[] {
+    return this.availableRooms().filter(
+      (item) =>
+        item.building === this.floor.building.trim() && item.level === this.floor.level.trim(),
+    );
+  }
+
+  assignment(room: Room): AvailableRoom | undefined {
+    const target = this.assignments.get(room.id);
+    return target && this.floorChoices.includes(target) ? target : undefined;
   }
 
   selectCampus(id: number): void {
@@ -334,6 +376,7 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
     }
     this.buildings.set([]);
     this.floor.campusId = campus.id;
+    this.loadAvailableRooms(id);
     this.floor.campus = campus.name;
     this.buildingLookupMessage.set('Loading saved buildings…');
     this.buildingLookup = this.previewService
@@ -442,7 +485,9 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    if (!this.savedRoom()) requestAnimationFrame(() => this.fitFloor());
+    if (!this.savedRoom()) {
+      requestAnimationFrame(() => this.fitFloor());
+    }
   }
 
   get canSave(): boolean {
@@ -486,7 +531,10 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
         addressLine1,
         addressLine2,
         layers: planLayers,
-        rooms,
+        rooms: rooms.map((room) => {
+          const target = this.assignment(room);
+          return target ? {...room, name: target.room_code, target_room_id: target.id} : room;
+        }),
       }),
     );
 
@@ -500,13 +548,17 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
       .subscribe({
         next: (response) => {
           this.revision.set(response.revision);
+          for (const room of rooms) room.name = this.assignment(room)?.room_code ?? room.name;
+          this.loadAvailableRooms(campusId);
+          this.rememberRooms(rooms);
           this.savedLayerIds = layerIds;
           this.message = revision ? 'Layout updated.' : 'Floor plan saved.';
           this.planSaved.emit();
         },
         error: (err) => {
           this.message =
-            err.error?.error ?? 'Unable to save the floor plan. Your edits are still here.';
+            (typeof err === 'string' ? err : err.error?.error) ??
+            'Unable to save the floor plan. Your edits are still here.';
         },
       });
   }
@@ -690,13 +742,65 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
     this.message = 'Showing the whole floor. Drag to pan and scroll to zoom.';
   }
 
-  deleteRoom(room: Room): void {
+  private rememberRooms(rooms: Room[]): void {
+    this.savedRoomNames.clear();
+    for (const room of rooms) {
+      this.savedRoomNames.set(room.id, room.name);
+    }
+  }
+
+  confirmDeleteLayout(): void {
+    const id = this.selectedRoomId;
+    const name = this.savedRoomNames.get(id);
+    const revision = this.revision();
+    const {campusId, building, level} = this.floor;
+    if (!name || !revision || campusId == null || this.saving()) {
+      return;
+    }
+
+    const last = this.savedRoomNames.size === 1;
+    this.confirmation.show(
+      'Delete room layout',
+      `Delete the saved mask and tables for ${building} / ${level} / ${name}? ${last ? 'This is the last saved room on the plan. Its floor layers and any unsaved edits will also be discarded. ' : ''}The room and its tutorial assignments will stay registered.`,
+      () => {
+        this.saving.set(true);
+        this.previewService
+          .deleteFloorRoom(campusId, id, {building, level, plan_id: this.planId, revision})
+          .pipe(
+            takeUntilDestroyed(this.destroyRef),
+            finalize(() => this.saving.set(false)),
+          )
+          .subscribe({
+            next: (response) => {
+              if (!response.revision) {
+                this.lastLayoutDeleted.emit();
+                return;
+              }
+              this.revision.set(response.revision);
+              this.savedRoomNames.delete(id);
+              this.floor.rooms = this.floor.rooms.filter((room) => room.id !== id);
+              this.selectedRoomId = '';
+              this.showFloor();
+              this.message = `Deleted the saved layout for ${name}.`;
+              this.planSaved.emit();
+            },
+            error: (err) => {
+              this.message = err.error?.error ?? 'Unable to delete room layout.';
+            },
+          });
+      },
+      undefined,
+      'Delete layout',
+    );
+  }
+
+  clearRoom(room: Room): void {
     this.floor.rooms = this.floor.rooms.filter((item) => item.id !== room.id);
     if (this.selectedRoomId === room.id) {
       this.selectedRoomId = '';
       this.mode = 'pan';
     }
-    this.message = `Deleted ${room.name}.`;
+    this.message = `Cleared ${room.name} from this draft.`;
   }
 
   pointsString(points: Point[]): string {

@@ -52,6 +52,13 @@ interface SavedFloorPlan {
   layers: (FloorLayerDetails & {layer_id: number})[];
 }
 
+export interface AvailableRoom {
+  id: number;
+  building: string;
+  level: string;
+  room_code: string;
+}
+
 interface RoomPreview {
   building: string;
   level: string;
@@ -112,8 +119,25 @@ export class RoomPreviewService {
       );
   }
 
+  deleteFloorRoom(
+    campusId: number,
+    maskId: string,
+    params: {building: string; level: string; plan_id: string; revision: string},
+  ) {
+    return this.http.delete<{revision: string | null}>(
+      `${API_URL}/campuses/${campusId}/floor_plan/rooms/${encodeURIComponent(maskId)}`,
+      {params},
+    );
+  }
+
   saveFloorPlan(campusId: number, data: FormData) {
     return this.http.put<{revision: string}>(`${API_URL}/campuses/${campusId}/floor_plan`, data);
+  }
+
+  listAvailableRooms(campusId: number) {
+    return this.http.get<AvailableRoom[]>(`${API_URL}/campuses/${campusId}/rooms`, {
+      params: {without_layout: true},
+    });
   }
 
   listSavedRoomLayouts() {

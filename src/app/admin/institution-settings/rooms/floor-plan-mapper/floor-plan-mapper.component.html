@@ -40,6 +40,16 @@
       >
         {{ saving() ? 'Saving…' : revision() || savedRoom() ? 'Update layout' : 'Save' }}
       </button>
+      @if (revision() || savedRoom()) {
+        <button
+          class="rounded bg-red-700 px-3 py-2 text-sm font-medium text-white enabled:hover:bg-red-800 disabled:opacity-50"
+          type="button"
+          [disabled]="saving() || !savedRoomNames.has(selectedRoomId)"
+          (click)="confirmDeleteLayout()"
+        >
+          Delete layout
+        </button>
+      }
     </div>
   </header>
 
@@ -113,11 +123,11 @@
               <mat-label>Building code</mat-label>
               <input
                 matInput
-                [readonly]="!!revision()"
                 maxlength="100"
                 required
                 [ngModel]="floor.building"
                 [ngModelOptions]="{updateOn: 'blur'}"
+                [readonly]="!!revision()"
                 (ngModelChange)="selectBuilding($event)"
               />
             </mat-form-field>
@@ -151,10 +161,10 @@
               <mat-label>Level code</mat-label>
               <input
                 matInput
-                [readonly]="!!revision()"
                 maxlength="50"
                 required
                 [ngModelOptions]="{updateOn: 'blur'}"
+                [readonly]="!!revision()"
                 [(ngModel)]="floor.level"
               />
             </mat-form-field>
@@ -401,11 +411,34 @@
             class="space-y-1 rounded border border-slate-200 p-2"
             [class.border-blue-500]="selectedRoomId === room.id"
           >
-            <input
-              aria-label="Room name"
-              class="w-full rounded border border-slate-200 px-2 py-1 text-sm font-medium"
-              [(ngModel)]="room.name"
-            />
+            @if (roomLookupError()) {
+              <p role="status">{{ roomLookupError() }}</p>
+            }
+            @if (floorChoices.length) {
+              <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+                <mat-label>Assign layout to room</mat-label>
+                <mat-select
+                  [ngModel]="assignment(room) ?? manualEntry"
+                  (selectionChange)="
+                    $event.value === manualEntry
+                      ? assignments.delete(room.id)
+                      : assignments.set(room.id, $event.value)
+                  "
+                >
+                  <mat-option [value]="manualEntry">Use room name below</mat-option>
+                  @for (target of floorChoices; track target.id) {
+                    <mat-option [value]="target">{{ target.room_code }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            }
+            @if (!assignment(room)) {
+              <input
+                aria-label="Room name"
+                class="w-full rounded border border-slate-200 px-2 py-1 text-sm font-medium"
+                [(ngModel)]="room.name"
+              />
+            }
             <div class="flex gap-2 text-xs">
               <button
                 class="rounded border border-slate-300 px-2 py-1"
@@ -428,8 +461,8 @@
               >
                 Assign tables
               </button>
-              <button class="ml-auto text-red-700" type="button" (click)="deleteRoom(room)">
-                Delete
+              <button class="ml-auto text-red-700" type="button" (click)="clearRoom(room)">
+                Clear
               </button>
             </div>
             @if (mode === 'tables' && selectedRoomId === room.id) {
