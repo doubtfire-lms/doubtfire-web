@@ -16,7 +16,7 @@ describe('NotificationsComponent', () => {
   let fixture: ComponentFixture<NotificationsComponent>;
   const openGroup = vi.fn();
   const markRead = vi.fn(() => of({count: 1}));
-  const stopCountPolling = vi.fn();
+  const stopCountUpdates = vi.fn();
   const projects: BehaviorSubject<Project[]> = new BehaviorSubject([]);
   const getNotifications = vi.fn(() =>
     of({
@@ -37,8 +37,8 @@ describe('NotificationsComponent', () => {
         {
           provide: NotificationService,
           useValue: {
-            startCountPolling: vi.fn(),
-            stopCountPolling,
+            startCountUpdates: vi.fn(),
+            stopCountUpdates,
             unreadCount$: of(0),
             unreadCountsByUnit$: of({3: 2}),
             getNotifications,
@@ -128,10 +128,10 @@ describe('NotificationsComponent', () => {
     expect(openGroup).toHaveBeenCalledWith(group);
   });
 
-  it('releases its unread-count polling request when destroyed', () => {
+  it('releases its unread-count updates when destroyed', () => {
     component.ngOnDestroy();
 
-    expect(stopCountPolling).toHaveBeenCalledOnce();
+    expect(stopCountUpdates).toHaveBeenCalledOnce();
   });
 
   it('expands a communications email in place and marks it read', () => {

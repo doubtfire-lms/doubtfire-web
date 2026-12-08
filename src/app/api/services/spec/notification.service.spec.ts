@@ -2,18 +2,24 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {provideHttpClient, withInterceptorsFromDi, withXhr} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {TestBed} from '@angular/core/testing';
+import {Subject} from 'rxjs';
 import {AuthenticationService} from '../authentication.service';
-import {NotificationService} from '../notification.service';
+import {CableService} from '../cable.service';
+import {NotificationCableEvent, NotificationService} from '../notification.service';
 
 describe('NotificationService', () => {
   let service: NotificationService;
   let httpMock: HttpTestingController;
   let afterAuthCallback: ((result: boolean) => void) | undefined;
   let authenticated: boolean;
+  let notificationEvents: Subject<NotificationCableEvent>;
+  let connectionChange: ((connected: boolean) => void) | undefined;
 
   beforeEach(() => {
     afterAuthCallback = undefined;
     authenticated = false;
+    notificationEvents = new Subject();
+    connectionChange = undefined;
     TestBed.configureTestingModule({
       providers: [
         NotificationService,
@@ -24,6 +30,22 @@ describe('NotificationService', () => {
             afterAuthCall: vi.fn((callback: (result: boolean) => void) => {
               afterAuthCallback = callback;
             }),
+          },
+        },
+        {
+          provide: CableService,
+          useValue: {
+            channelEvents: vi.fn(
+              (
+                _identifier: object,
+                _toEvent: unknown,
+                _onReconnect: NotificationCableEvent | undefined,
+                onConnectionChange: (connected: boolean) => void,
+              ) => {
+                connectionChange = onConnectionChange;
+                return notificationEvents;
+              },
+            ),
           },
         },
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
@@ -142,7 +164,7 @@ describe('NotificationService', () => {
     vi.useRealTimers();
   });
 
-  it('waits for authentication before polling the grouped unread count', () => {
+  it('waits for authentication, then refetches the unread count only when pinged', () => {
     vi.useFakeTimers();
     let latestCount = 0;
     let latestCountsByUnit: Record<number, number> = {};
@@ -153,12 +175,10 @@ describe('NotificationService', () => {
       latestCountsByUnit = counts;
     });
 
-    service.startCountPolling();
-    vi.advanceTimersByTime(0);
+    service.startCountUpdates();
     httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
 
     afterAuthCallback?.(true);
-    vi.advanceTimersByTime(0);
 
     const initialRequest = httpMock.expectOne((candidate) =>
       candidate.url.endsWith('/notifications/unread_count'),
@@ -167,15 +187,29 @@ describe('NotificationService', () => {
     expect(latestCount).toBe(4);
     expect(latestCountsByUnit).toEqual({3: 2, 7: 2});
 
-    vi.advanceTimersByTime(5 * 60_000);
-    const nextRequest = httpMock.expectOne((candidate) =>
+    connectionChange?.(true);
+    vi.advanceTimersByTime(1_000);
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 4, unread_counts_by_unit: {'3': 2, '7': 2}});
+
+    // No polling while the channel is confirmed
+    vi.advanceTimersByTime(10 * 60_000);
+    httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
+
+    // A burst of pings collapses into one request
+    notificationEvents.next('unread_count_changed');
+    notificationEvents.next('unread_count_changed');
+    vi.advanceTimersByTime(1_000);
+    const pingedRequest = httpMock.expectOne((candidate) =>
       candidate.url.endsWith('/notifications/unread_count'),
     );
-    nextRequest.flush({count: 2});
-    expect(latestCount).toBe(2);
+    pingedRequest.flush({count: 6});
+    expect(latestCount).toBe(6);
 
-    service.stopCountPolling();
-    vi.advanceTimersByTime(5 * 60_000);
+    service.stopCountUpdates();
+    notificationEvents.next('unread_count_changed');
+    vi.advanceTimersByTime(1_000);
     httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
 
     subscription.unsubscribe();
@@ -183,43 +217,190 @@ describe('NotificationService', () => {
     vi.useRealTimers();
   });
 
-  it('pauses polling while the tab is hidden', () => {
+  it('keeps the newer count when the initial request finishes after a socket refresh', () => {
     vi.useFakeTimers();
     authenticated = true;
-    let visibility: DocumentVisibilityState = 'visible';
-    const visibilitySpy = vi
-      .spyOn(document, 'visibilityState', 'get')
-      .mockImplementation(() => visibility);
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
 
-    service.startCountPolling();
-    vi.advanceTimersByTime(0);
+    service.startCountUpdates();
+    const initialRequest = httpMock.expectOne((candidate) =>
+      candidate.url.endsWith('/notifications/unread_count'),
+    );
+
+    connectionChange?.(true);
+    vi.advanceTimersByTime(1_000);
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 5});
+    initialRequest.flush({count: 4});
+
+    expect(latestCount).toBe(5);
+    service.stopCountUpdates();
+    subscription.unsubscribe();
+    vi.useRealTimers();
+  });
+
+  it('keeps the newer count when an older notification page finishes last', () => {
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
+
+    service.getNotifications().subscribe();
+    const pageRequest = httpMock.expectOne((candidate) =>
+      candidate.url.endsWith('/api/notifications'),
+    );
+
+    authenticated = true;
+    service.startCountUpdates();
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 5});
+    pageRequest.flush({
+      groups: [],
+      page: 1,
+      per_page: 25,
+      total: 0,
+      unread_count: 4,
+      unread_counts_by_unit: {},
+    });
+
+    expect(latestCount).toBe(5);
+    service.stopCountUpdates();
+    subscription.unsubscribe();
+  });
+
+  it('refetches the unread count after the socket reconnects', () => {
+    vi.useFakeTimers();
+    authenticated = true;
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
+
+    service.startCountUpdates();
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 1});
+    expect(latestCount).toBe(1);
+
+    connectionChange?.(true);
+    vi.advanceTimersByTime(1_000);
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 2});
+    expect(latestCount).toBe(2);
+
+    service.stopCountUpdates();
+    subscription.unsubscribe();
+    vi.useRealTimers();
+  });
+
+  it('polls only while the notification channel is unavailable', () => {
+    vi.useFakeTimers();
+    authenticated = true;
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
+    service.startCountUpdates();
     httpMock
       .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
       .flush({count: 1});
 
-    visibility = 'hidden';
-    document.dispatchEvent(new Event('visibilitychange'));
+    vi.advanceTimersByTime(5 * 60_000);
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 2});
+
+    connectionChange?.(true);
+    vi.advanceTimersByTime(1_000);
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 2});
     vi.advanceTimersByTime(10 * 60_000);
-    expect(
-      httpMock.match((candidate) => candidate.url.endsWith('/notifications/unread_count')),
-    ).toHaveLength(0);
+    httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
 
-    visibility = 'visible';
-    document.dispatchEvent(new Event('visibilitychange'));
-    vi.advanceTimersByTime(0);
-    const resumedRequest = httpMock.expectOne((candidate) =>
-      candidate.url.endsWith('/notifications/unread_count'),
-    );
-    expect(resumedRequest.request.method).toBe('GET');
-    resumedRequest.flush({count: 2});
+    connectionChange?.(false);
+    vi.advanceTimersByTime(5 * 60_000);
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 3});
+    expect(latestCount).toBe(3);
 
-    service.stopCountPolling();
-    visibilitySpy.mockRestore();
+    service.stopCountUpdates();
+    subscription.unsubscribe();
     vi.useRealTimers();
   });
 
-  it('does not start polling when authentication fails', () => {
-    service.startCountPolling();
+  it('skips fallback polls while hidden and refreshes when visible again', () => {
+    vi.useFakeTimers();
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    authenticated = true;
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
+    service.startCountUpdates();
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 1});
+
+    hidden.mockReturnValue(true);
+    vi.advanceTimersByTime(10 * 60_000);
+    httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
+    expect(latestCount).toBe(1);
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 2});
+    expect(latestCount).toBe(2);
+
+    service.stopCountUpdates();
+    subscription.unsubscribe();
+    hidden.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it('does not start another fallback request while one is pending', () => {
+    vi.useFakeTimers();
+    authenticated = true;
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
+    service.startCountUpdates();
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 1});
+
+    vi.advanceTimersByTime(5 * 60_000);
+    const pending = httpMock.expectOne((candidate) =>
+      candidate.url.endsWith('/notifications/unread_count'),
+    );
+    vi.advanceTimersByTime(5 * 60_000);
+    httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
+    expect(latestCount).toBe(1);
+
+    pending.flush({count: 2});
+    vi.advanceTimersByTime(5 * 60_000);
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 3});
+    expect(latestCount).toBe(3);
+
+    service.stopCountUpdates();
+    subscription.unsubscribe();
+    vi.useRealTimers();
+  });
+
+  it('does not fetch when authentication fails', () => {
+    service.startCountUpdates();
 
     afterAuthCallback?.(false);
 
@@ -228,9 +409,9 @@ describe('NotificationService', () => {
     ).toHaveLength(0);
   });
 
-  it('does not start delayed polling after polling has been stopped', () => {
-    service.startCountPolling();
-    service.stopCountPolling();
+  it('does not fetch after updates have been stopped during authentication', () => {
+    service.startCountUpdates();
+    service.stopCountUpdates();
 
     afterAuthCallback?.(true);
 
@@ -239,11 +420,11 @@ describe('NotificationService', () => {
     ).toHaveLength(0);
   });
 
-  it('polls immediately when the user is already authenticated', () => {
+  it('fetches immediately when the user is already authenticated', () => {
     vi.useFakeTimers();
     authenticated = true;
 
-    service.startCountPolling();
+    service.startCountUpdates();
     vi.advanceTimersByTime(0);
 
     const request = httpMock.expectOne((candidate) =>
@@ -252,22 +433,22 @@ describe('NotificationService', () => {
     expect(request.request.method).toBe('GET');
     request.flush({count: 5});
 
-    service.stopCountPolling();
+    service.stopCountUpdates();
     vi.useRealTimers();
   });
 
-  it('polls after sign in when an earlier wait was abandoned', () => {
+  it('fetches after sign in when an earlier wait was abandoned', () => {
     vi.useFakeTimers();
 
     // The header is briefly shown while signing in, and its wait is dropped when
     // the failed refresh token login signs the anonymous user out.
-    service.startCountPolling();
-    service.stopCountPolling();
+    service.startCountUpdates();
+    service.stopCountUpdates();
     afterAuthCallback = undefined;
 
     // Signing in shows the header again - this time with an authenticated user.
     authenticated = true;
-    service.startCountPolling();
+    service.startCountUpdates();
     vi.advanceTimersByTime(0);
 
     const request = httpMock.expectOne((candidate) =>
@@ -276,15 +457,15 @@ describe('NotificationService', () => {
     expect(request.request.method).toBe('GET');
     request.flush({count: 7});
 
-    service.stopCountPolling();
+    service.stopCountUpdates();
     vi.useRealTimers();
   });
 
-  it('keeps a newer polling request when an older consumer stops during authentication', () => {
+  it('keeps a newer consumer when an older one stops during authentication', () => {
     vi.useFakeTimers();
-    service.startCountPolling();
-    service.startCountPolling();
-    service.stopCountPolling();
+    service.startCountUpdates();
+    service.startCountUpdates();
+    service.stopCountUpdates();
 
     afterAuthCallback?.(true);
     vi.advanceTimersByTime(0);

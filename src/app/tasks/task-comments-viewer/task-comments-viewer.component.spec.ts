@@ -1,28 +1,35 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {NO_ERRORS_SCHEMA, SimpleChange} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {EMPTY, Subject, of} from 'rxjs';
+import {EMPTY, Observable, Subject, of} from 'rxjs';
 import {
   Project,
   Task,
+  TaskComment,
   TaskCommentService,
   TaskService,
   UserService,
 } from 'src/app/api/models/doubtfire-model';
 import {FeedbackTemplateService} from 'src/app/api/services/feedback-template.service';
+import {TaskEvent, TaskEventsService} from 'src/app/api/services/task-events.service';
+import {TaskPresenceService} from 'src/app/api/services/task-presence.service';
 import {CommentsModalService} from 'src/app/common/modals/comments-modal/comments-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
+import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
 import {TaskCommentsViewerComponent} from './task-comments-viewer.component';
 
 const taskCommentServiceStub = {
   commentAdded$: EMPTY,
-  fetchAll: vi.fn(() => of([])),
+  fetchAll: vi.fn((): Observable<TaskComment[]> => of([])),
 };
 const taskStatusUpdated$: Subject<unknown> = new Subject();
 const taskServiceStub = {taskStatusUpdated$};
 const feedbackTemplateServiceStub = {
   query: vi.fn(() => of([])),
+};
+const taskEventsServiceStub = {
+  eventsFor: vi.fn((): Observable<TaskEvent> => EMPTY),
 };
 const emptyProvider = {};
 
@@ -41,6 +48,9 @@ describe('TaskCommentsViewerComponent', () => {
         {provide: DoubtfireConstants, useValue: emptyProvider},
         {provide: CommentsModalService, useValue: emptyProvider},
         {provide: AlertService, useValue: emptyProvider},
+        {provide: TaskEventsService, useValue: taskEventsServiceStub},
+        {provide: SelectedTaskService, useValue: emptyProvider},
+        {provide: TaskPresenceService, useValue: {presenceFor: vi.fn(() => EMPTY)}},
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
@@ -52,6 +62,10 @@ describe('TaskCommentsViewerComponent', () => {
     vi.clearAllMocks();
     fixture = TestBed.createComponent(TaskCommentsViewerComponent);
     component = fixture.componentInstance;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('should create', () => {
@@ -68,6 +82,103 @@ describe('TaskCommentsViewerComponent', () => {
     expect(scrollDown).toHaveBeenCalledOnce();
   });
 
+  it('defers the task-switch fetch until collapsed comments become visible', () => {
+    const task = {project: {id: 20}, definition: {id: 7}} as Task;
+    const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
+    component.commentsVisible = false;
+    component.task = task;
+
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    expect(fetchComments).not.toHaveBeenCalled();
+
+    component.commentsVisible = true;
+    component.ngOnChanges({commentsVisible: new SimpleChange(false, true, false)});
+    expect(fetchComments).toHaveBeenCalledOnce();
+    expect(fetchComments).toHaveBeenCalledWith(task, true, true);
+  });
+
+  it('fetches once on reopening after live events arrive while comments are collapsed', () => {
+    const events: Subject<TaskEvent> = new Subject();
+    taskEventsServiceStub.eventsFor.mockReturnValueOnce(events);
+    const task = {
+      project: {id: 20},
+      definition: {id: 7},
+      getSubmissionDetails: vi.fn(() => EMPTY),
+    } as unknown as Task;
+    const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
+    component.task = task;
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    expect(fetchComments).toHaveBeenCalledWith(task, true, true);
+    fetchComments.mockClear();
+
+    component.commentsVisible = false;
+    component.ngOnChanges({commentsVisible: new SimpleChange(true, false, false)});
+    events.next('comment_created');
+    events.next('comment_created');
+    events.next('reconnected');
+    expect(fetchComments).not.toHaveBeenCalled();
+
+    component.commentsVisible = true;
+    component.ngOnChanges({commentsVisible: new SimpleChange(false, true, false)});
+    expect(fetchComments).toHaveBeenCalledOnce();
+    expect(fetchComments).toHaveBeenCalledWith(task, false, false);
+
+    component.commentsVisible = false;
+    component.ngOnChanges({commentsVisible: new SimpleChange(true, false, false)});
+    component.commentsVisible = true;
+    component.ngOnChanges({commentsVisible: new SimpleChange(false, true, false)});
+    expect(fetchComments).toHaveBeenCalledOnce();
+  });
+
+  it('defers the task-switch fetch until the browser tab is visible', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const task = {project: {id: 20}, definition: {id: 7}} as Task;
+    const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
+    component.task = task;
+
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    expect(fetchComments).not.toHaveBeenCalled();
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(fetchComments).toHaveBeenCalledOnce();
+    expect(fetchComments).toHaveBeenCalledWith(task, true, true);
+  });
+
+  it('defers live comments while hidden and drops the pending fetch if the viewer closes', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const events: Subject<TaskEvent> = new Subject();
+    taskEventsServiceStub.eventsFor.mockReturnValueOnce(events);
+    const task = {
+      project: {id: 20},
+      definition: {id: 7},
+      getSubmissionDetails: vi.fn(() => EMPTY),
+    } as unknown as Task;
+    const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
+    component.task = task;
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    fetchComments.mockClear();
+
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    events.next('comment_created');
+    events.next('reconnected');
+    expect(fetchComments).not.toHaveBeenCalled();
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(fetchComments).toHaveBeenCalledOnce();
+    expect(fetchComments).toHaveBeenCalledWith(task, false, false);
+
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    events.next('comment_created');
+    component.ngOnDestroy();
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(fetchComments).toHaveBeenCalledOnce();
+  });
+
   it('refreshes comments only when the displayed task status changes', () => {
     const displayedTask = {project: {id: 20}, definition: {id: 7}};
     const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
@@ -79,6 +190,24 @@ describe('TaskCommentsViewerComponent', () => {
 
     taskStatusUpdated$.next(displayedTask);
     expect(fetchComments).toHaveBeenCalledWith(displayedTask, false);
+  });
+
+  it('stops listening to the old task when selection is cleared', () => {
+    const events: Subject<TaskEvent> = new Subject();
+    taskEventsServiceStub.eventsFor.mockReturnValueOnce(events);
+    const task = {project: {id: 20}, definition: {id: 7}} as Task;
+    const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
+
+    component.task = task;
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    fetchComments.mockClear();
+
+    component.task = null;
+    component.ngOnChanges({task: new SimpleChange(task, null, false)});
+    events.next('comment_created');
+
+    expect(events.observed).toBe(false);
+    expect(fetchComments).not.toHaveBeenCalled();
   });
 
   it('loads unit and task feedback templates for staff', () => {
@@ -111,5 +240,43 @@ describe('TaskCommentsViewerComponent', () => {
       {contextType: 'task_definitions', contextId: 310},
       {},
     );
+  });
+
+  it('keeps newer comments when an older fetch responds last', () => {
+    const olderResponse: Subject<TaskComment[]> = new Subject();
+    const newerResponse: Subject<TaskComment[]> = new Subject();
+    taskCommentServiceStub.fetchAll
+      .mockReturnValueOnce(olderResponse)
+      .mockReturnValueOnce(newerResponse);
+
+    const cachedComments: Map<number, TaskComment> = new Map();
+    const project = {id: 20, unit: {currentUserIsStaff: false}} as Project;
+    const task = {
+      project,
+      definition: {id: 7},
+      get comments() {
+        return [...cachedComments.values()];
+      },
+      commentCache: {
+        get: (id: number) => cachedComments.get(id),
+        add: (comment: TaskComment) => cachedComments.set(comment.id, comment),
+        set: (id: number, comment: TaskComment) => cachedComments.set(id, comment),
+        delete: (id: number) => cachedComments.delete(id),
+      },
+      refreshCommentData: vi.fn(),
+    } as unknown as Task;
+    const originalComment = {id: 1, commentType: 'text'} as TaskComment;
+    const newComment = {id: 2, commentType: 'text'} as TaskComment;
+    component.project = project;
+    component.task = task;
+
+    component.fetchComments(task, false);
+    component.fetchComments(task, false);
+    newerResponse.next([originalComment, newComment]);
+    olderResponse.next([originalComment]);
+
+    expect(olderResponse.observed).toBe(false);
+    expect([...cachedComments.keys()]).toEqual([1, 2]);
+    expect(task.refreshCommentData).toHaveBeenCalledOnce();
   });
 });
