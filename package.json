@@ -46,7 +46,7 @@
     "@ngneat/hotkeys": "^4.0.0",
     "@ngstack/code-editor": "^9.0.0",
     "@rails/actioncable": "^8.1.401",
-    "@sentry/angular": "^11.21.0",
+    "@sentry/angular": "^11.23.0",
     "@sentry/cli": "^3.8.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@worktile/gantt": "^22.0.0",
