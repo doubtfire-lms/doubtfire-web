@@ -152,6 +152,21 @@ describe('SubmissionFileUploadComponent', () => {
     expect(row.invalid).toBe(true);
   });
 
+  it('rejects a file over the size limit and keeps the row empty', () => {
+    component.maxFileSize = 5;
+    const row = component.rows[1];
+
+    component.setFile(row, makeFile('list.cpp', 'more than five bytes'));
+
+    expect(row.file).toBeNull();
+    expect(row.invalid).toBe(true);
+    expect(row.tooLarge).toBe(true);
+
+    vi.advanceTimersByTime(5000);
+    expect(row.invalid).toBe(false);
+    expect(row.tooLarge).toBe(false);
+  });
+
   it('only matches whole extensions', () => {
     const codeRow = component.rows[1];
 
