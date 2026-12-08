@@ -26,6 +26,7 @@ import {
   TaskComment,
   TaskCommentService,
 } from 'src/app/api/models/doubtfire-model';
+import {TaskPresenceService} from 'src/app/api/services/task-presence.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {EmojiService} from 'src/app/common/services/emoji.service';
 import {TaskCommentsViewerComponent} from '../task-comments-viewer/task-comments-viewer.component';
@@ -124,6 +125,7 @@ export class TaskCommentComposerComponent implements AfterViewInit, DoCheck, OnC
     private alerts: AlertService,
     @Inject(TaskCommentService) private taskCommentService: TaskCommentService,
     private cdRef: ChangeDetectorRef,
+    private taskPresenceService: TaskPresenceService,
   ) {
     this.differ = this.differs.find({}).create();
     // submitted tasks from sessionStorage
@@ -143,6 +145,7 @@ export class TaskCommentComposerComponent implements AfterViewInit, DoCheck, OnC
     if (changes.task && changes.task.currentValue !== changes.task.previousValue) {
       const newTask = changes.task.currentValue as Task;
       // Check if the task has changed
+      this.taskPresenceService.stoppedTyping(changes.task.previousValue);
 
       this.cancelEdit();
       this.cancelReply();
@@ -214,6 +217,12 @@ export class TaskCommentComposerComponent implements AfterViewInit, DoCheck, OnC
       // this.taskDraftContents.set(draftKey, raw);
     }
 
+    if (text.trim()) {
+      this.taskPresenceService.typing(this.task);
+    } else {
+      this.taskPresenceService.stoppedTyping(this.task);
+    }
+
     this.rememberCaretPosition();
     this.saveCurrentDraft();
   }
@@ -221,6 +230,7 @@ export class TaskCommentComposerComponent implements AfterViewInit, DoCheck, OnC
   onComposerBlur(): void {
     this.rememberCaretPosition();
     this.$userIsTyping.next(false);
+    this.taskPresenceService.stoppedTyping(this.task);
   }
 
   private getDraftKey(task: Task): string {
@@ -611,6 +621,7 @@ export class TaskCommentComposerComponent implements AfterViewInit, DoCheck, OnC
         }
 
         this.input.first.nativeElement.innerText = '';
+        this.taskPresenceService.stoppedTyping(this.task);
       },
       error: (error: ApiError) => {
         this.isSending = false;

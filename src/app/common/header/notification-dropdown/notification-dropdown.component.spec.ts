@@ -28,8 +28,8 @@ describe('NotificationDropdownComponent', () => {
         {
           provide: NotificationService,
           useValue: {
-            startCountPolling: vi.fn(),
-            stopCountPolling: vi.fn(),
+            startCountUpdates: vi.fn(),
+            stopCountUpdates: vi.fn(),
             unreadCount$: of(0),
             getNotifications,
             markAllRead,
