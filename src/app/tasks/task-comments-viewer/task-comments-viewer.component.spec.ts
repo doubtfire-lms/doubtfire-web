@@ -5,6 +5,7 @@ import {EMPTY, Observable, Subject, of} from 'rxjs';
 import {
   Project,
   Task,
+  TaskComment,
   TaskCommentService,
   TaskService,
   UserService,
@@ -20,7 +21,7 @@ import {TaskCommentsViewerComponent} from './task-comments-viewer.component';
 
 const taskCommentServiceStub = {
   commentAdded$: EMPTY,
-  fetchAll: vi.fn(() => of([])),
+  fetchAll: vi.fn((): Observable<TaskComment[]> => of([])),
 };
 const taskStatusUpdated$: Subject<unknown> = new Subject();
 const taskServiceStub = {taskStatusUpdated$};
@@ -239,5 +240,43 @@ describe('TaskCommentsViewerComponent', () => {
       {contextType: 'task_definitions', contextId: 310},
       {},
     );
+  });
+
+  it('keeps newer comments when an older fetch responds last', () => {
+    const olderResponse: Subject<TaskComment[]> = new Subject();
+    const newerResponse: Subject<TaskComment[]> = new Subject();
+    taskCommentServiceStub.fetchAll
+      .mockReturnValueOnce(olderResponse)
+      .mockReturnValueOnce(newerResponse);
+
+    const cachedComments: Map<number, TaskComment> = new Map();
+    const project = {id: 20, unit: {currentUserIsStaff: false}} as Project;
+    const task = {
+      project,
+      definition: {id: 7},
+      get comments() {
+        return [...cachedComments.values()];
+      },
+      commentCache: {
+        get: (id: number) => cachedComments.get(id),
+        add: (comment: TaskComment) => cachedComments.set(comment.id, comment),
+        set: (id: number, comment: TaskComment) => cachedComments.set(id, comment),
+        delete: (id: number) => cachedComments.delete(id),
+      },
+      refreshCommentData: vi.fn(),
+    } as unknown as Task;
+    const originalComment = {id: 1, commentType: 'text'} as TaskComment;
+    const newComment = {id: 2, commentType: 'text'} as TaskComment;
+    component.project = project;
+    component.task = task;
+
+    component.fetchComments(task, false);
+    component.fetchComments(task, false);
+    newerResponse.next([originalComment, newComment]);
+    olderResponse.next([originalComment]);
+
+    expect(olderResponse.observed).toBe(false);
+    expect([...cachedComments.keys()]).toEqual([1, 2]);
+    expect(task.refreshCommentData).toHaveBeenCalledOnce();
   });
 });

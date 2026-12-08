@@ -60,6 +60,8 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
   private taskStatusSub: Subscription;
   private commentAddedSub: Subscription;
   private taskEventsSub?: Subscription;
+  private commentsFetchSub?: Subscription;
+  private commentsFetchId = 0;
   private pendingCommentsFetch: 'task_change' | 'event' | null = null;
   private readonly onVisibilityChange = (): void => {
     if (this.commentsInView) {
@@ -107,6 +109,8 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     this.taskStatusSub?.unsubscribe();
     this.commentAddedSub?.unsubscribe();
     this.taskEventsSub?.unsubscribe();
+    this.commentsFetchSub?.unsubscribe();
+    this.commentsFetchId++;
   }
 
   public asAssessmentComment(comment: TaskComment): TaskAssessmentComment | null {
@@ -139,6 +143,8 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     if (changes.task) {
       this.taskEventsSub?.unsubscribe();
       this.taskEventsSub = undefined;
+      this.commentsFetchSub?.unsubscribe();
+      this.commentsFetchId++;
       this.pendingCommentsFetch = null;
       this.loading = true;
       this.imagePreviewsReady = false;
@@ -230,7 +236,9 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
           },
         );
 
-    request$.subscribe((comments) => {
+    this.commentsFetchSub?.unsubscribe();
+    const fetchId = ++this.commentsFetchId;
+    this.commentsFetchSub = request$.subscribe((comments) => {
       // Remove task notification
       task.numNewComments = 0;
 
@@ -288,6 +296,9 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
         );
 
       setTimeout(() => {
+        if (fetchId !== this.commentsFetchId) {
+          return;
+        }
         this.loading = false;
         this.scrollDown();
         if (useCache && fetchAfterCache && task === this.task) {
