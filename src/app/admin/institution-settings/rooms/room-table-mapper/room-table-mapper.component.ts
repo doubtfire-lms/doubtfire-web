@@ -11,8 +11,10 @@ import {
 import {MatAutocompleteModule} from '@angular/material/autocomplete';
 import {MatButtonModule} from '@angular/material/button';
 import {MatFormFieldModule} from '@angular/material/form-field';
+import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
+import {MatTooltipModule} from '@angular/material/tooltip';
 import {
   Observable,
   Subject,
@@ -30,7 +32,9 @@ import {
   ImageRoom,
   RoomMarker,
   RoomPreviewService,
+  SavedRoomTables,
 } from 'src/app/api/services/room-preview.service';
+import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 
 interface PlanImage {
   url: string;
@@ -45,12 +49,15 @@ interface PlanImage {
     MatAutocompleteModule,
     MatButtonModule,
     MatFormFieldModule,
+    MatIconModule,
     MatInputModule,
     MatSelectModule,
+    MatTooltipModule,
   ],
   templateUrl: './room-table-mapper.component.html',
 })
 export class RoomTableMapperComponent {
+  private readonly confirmation = inject(ConfirmationModalService);
   private readonly previewService = inject(RoomPreviewService);
   protected readonly saving = signal(false);
   protected readonly roomError = signal('');
@@ -106,21 +113,46 @@ export class RoomTableMapperComponent {
 
   readonly tableRadiusFraction = 0.03;
   readonly plan = signal<(PlanImage & {file: File}) | null>(null);
-  private readonly refreshSavedRooms = new Subject<void>();
+  private readonly refreshSavedRooms: Subject<void> = new Subject();
   protected readonly savedRooms = signal<ImageRoom[]>([]);
   protected readonly campusNames = computed(
     () => new Map(this.campuses().map(({id, name}) => [id, name])),
   );
-  protected readonly savedRoom = new FormControl<ImageRoom | null>(null);
+  protected readonly roomDetails = new FormGroup({
+    campus_id: new FormControl<number | null>(null, Validators.required),
+    building: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)],
+    }),
+    building_name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)],
+    }),
+    level: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(50)],
+    }),
+    room_code: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)],
+    }),
+  });
+  protected readonly savedRoom: FormControl<ImageRoom | null> = new FormControl(null);
   protected readonly savedStatus = signal('');
   protected readonly listStatus = signal('');
-  protected readonly savedView = signal<{plan: PlanImage; tables: RoomMarker[]} | null>(null);
-  protected readonly displayedTables = computed(() => this.savedView()?.tables ?? this.tables());
-  protected readonly editable = computed(() => !this.savedView() && this.editing());
+  protected readonly savedView = signal<(SavedRoomTables & {plan: PlanImage}) | null>(null);
+  private readonly savedTableDraft = signal<RoomMarker[] | null>(null);
+  protected readonly editingSaved = computed(() => this.savedTableDraft() !== null);
+  protected readonly displayedTables = computed(
+    () => this.savedTableDraft() ?? this.savedView()?.tables ?? this.tables(),
+  );
+  protected readonly editable = computed(() =>
+    this.savedView() ? this.editingSaved() : this.editing(),
+  );
   readonly tables = signal<RoomMarker[]>([]);
   readonly selectedId = signal<number | null>(null);
   readonly selectedTable = computed(() =>
-    this.tables().find((table) => table.id === this.selectedId()),
+    this.displayedTables().find((table) => table.id === this.selectedId()),
   );
   readonly labelError = signal('');
   private nextNumber = 1;
@@ -194,14 +226,18 @@ export class RoomTableMapperComponent {
       .pipe(
         switchMap((room) => {
           const previous = this.savedView();
-          if (previous) URL.revokeObjectURL(previous.plan.url);
+          if (previous) {
+            URL.revokeObjectURL(previous.plan.url);
+          }
           this.savedView.set(null);
           this.savedStatus.set('');
-          if (!room) return of(null);
+          if (!room) {
+            return of(null);
+          }
           this.savedStatus.set('Opening saved layout…');
           return this.previewService.openImageRoom(room.campus_id, room.id).pipe(
             switchMap(({layout, image}) =>
-              this.decodeSavedPlan(image).pipe(map((plan) => ({plan, tables: layout.tables}))),
+              this.decodeSavedPlan(image).pipe(map((plan) => ({plan, ...layout}))),
             ),
             catchError(() => {
               this.savedStatus.set('Unable to open this room layout.');
@@ -214,7 +250,9 @@ export class RoomTableMapperComponent {
       .subscribe((view) => {
         if (view) {
           this.savedView.set(view);
+          this.savedTableDraft.set(view.tables);
           this.savedStatus.set('');
+          this.selectTable(null);
         }
       });
 
@@ -231,7 +269,9 @@ export class RoomTableMapperComponent {
 
     this.destroyRef.onDestroy(() => {
       const saved = this.savedView();
-      if (saved) URL.revokeObjectURL(saved.plan.url);
+      if (saved) {
+        URL.revokeObjectURL(saved.plan.url);
+      }
       const plan = this.plan();
       if (plan) {
         URL.revokeObjectURL(plan.url);
@@ -253,7 +293,9 @@ export class RoomTableMapperComponent {
       image.src = url;
       return () => {
         image.onload = image.onerror = null;
-        if (!displayed) URL.revokeObjectURL(url);
+        if (!displayed) {
+          URL.revokeObjectURL(url);
+        }
       };
     });
   }
@@ -309,6 +351,97 @@ export class RoomTableMapperComponent {
         error: (err) =>
           this.roomError.set(err.error?.error ?? 'Unable to save the room and layout.'),
       });
+  }
+
+  protected openRoomEditor(room: ImageRoom): void {
+    this.roomDetails.reset(room);
+    this.savedRoom.setValue(room);
+  }
+
+  protected saveRoomEdits(): void {
+    const room = this.savedRoom.value;
+    const view = this.savedView();
+    const draft = this.savedTableDraft();
+    const {campus_id, building, building_name, level, room_code} = this.roomDetails.getRawValue();
+    if (!room || !view || !draft || !campus_id || this.roomDetails.invalid || this.saving()) {
+      return;
+    }
+
+    const details = this.roomDetails.dirty
+      ? {
+          campus_id,
+          building: building.trim(),
+          building_name: building_name.trim(),
+          level: level.trim(),
+          room_code: room_code.trim(),
+        }
+      : undefined;
+
+    this.saving.set(true);
+    this.savedStatus.set('');
+    this.previewService
+      .updateImageRoom(room, view.tables_revision, draft, details)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.closeSavedLayout();
+          this.refreshSavedRooms.next();
+          this.savedStatus.set('Room changes saved.');
+        },
+        error: (err) => this.savedStatus.set(err.error?.error ?? 'Unable to save room changes.'),
+      });
+  }
+
+  protected closeSavedLayout(): void {
+    this.savedTableDraft.set(null);
+    this.selectTable(null);
+    this.savedRoom.reset();
+  }
+
+  protected confirmDeleteLayout(): void {
+    const room = this.savedRoom.value;
+    const view = this.savedView();
+    if (!room || !view || this.saving()) {
+      return;
+    }
+
+    this.confirmation.show(
+      'Delete room layout?',
+      `Delete the saved image and table markers for ${room.building} / ${room.level} / ${room.room_code}? The room and its tutorial assignments will stay registered.`,
+      () => {
+        this.saving.set(true);
+        this.savedStatus.set('');
+        this.previewService
+          .deleteImageRoomLayout(room, view)
+          .pipe(
+            takeUntilDestroyed(this.destroyRef),
+            finalize(() => this.saving.set(false)),
+          )
+          .subscribe({
+            next: () => {
+              this.closeSavedLayout();
+              this.savedRooms.update((rooms) => rooms.filter(({id}) => id !== room.id));
+              this.savedStatus.set('Room layout deleted.');
+            },
+            error: (err) =>
+              this.savedStatus.set(err.error?.error ?? 'Unable to delete room layout.'),
+          });
+      },
+      undefined,
+      'Delete layout',
+    );
+  }
+
+  private updateTables(update: (tables: RoomMarker[]) => RoomMarker[]): void {
+    const draft = this.savedTableDraft();
+    if (draft) {
+      this.savedTableDraft.set(update(draft));
+    } else {
+      this.tables.update(update);
+    }
   }
 
   async selectPlan(input: HTMLInputElement): Promise<void> {
@@ -374,26 +507,38 @@ export class RoomTableMapperComponent {
   }
 
   addTable(event: MouseEvent, map: Element): void {
-    const plan = this.plan();
-    if (!plan || !(map instanceof SVGSVGElement)) {
+    const plan = this.savedView()?.plan ?? this.plan();
+    if (!this.editable() || !plan || !(map instanceof SVGSVGElement)) {
       return;
     }
 
     const [x, y] = pointer(event, map);
-    while (this.tables().some((table) => table.label === String(this.nextNumber))) {
+    while (this.displayedTables().some((table) => table.label === String(this.nextNumber))) {
       this.nextNumber++;
     }
-    const id = this.nextNumber++;
-    this.tables.update((tables) => [
+    const label = String(this.nextNumber++);
+    const id = -Number(label);
+    this.updateTables((tables) => [
       ...tables,
-      {id, label: String(id), x: x / plan.width, y: y / plan.height},
+      {
+        id,
+        label,
+        x: Math.max(0, Math.min(1, x / plan.width)),
+        y: Math.max(0, Math.min(1, y / plan.height)),
+      },
     ]);
     this.selectTable(id);
   }
 
   startDrag(event: PointerEvent, map: Element, table: RoomMarker): void {
-    const plan = this.plan();
-    if (!plan || !(map instanceof SVGSVGElement) || !event.isPrimary || event.button !== 0) {
+    const plan = this.savedView()?.plan ?? this.plan();
+    if (
+      !this.editable() ||
+      !plan ||
+      !(map instanceof SVGSVGElement) ||
+      !event.isPrimary ||
+      event.button !== 0
+    ) {
       return;
     }
 
@@ -410,7 +555,7 @@ export class RoomTableMapperComponent {
 
   moveTable(event: PointerEvent, map: Element): void {
     const drag = this.drag;
-    const plan = this.plan();
+    const plan = this.savedView()?.plan ?? this.plan();
     if (!drag || drag.pointerId !== event.pointerId || !plan || !(map instanceof SVGSVGElement)) {
       return;
     }
@@ -420,7 +565,7 @@ export class RoomTableMapperComponent {
       x: Math.max(0, Math.min(1, x / plan.width + drag.offsetX)),
       y: Math.max(0, Math.min(1, y / plan.height + drag.offsetY)),
     };
-    this.tables.update((tables) =>
+    this.updateTables((tables) =>
       tables.map((table) => (table.id === drag.id ? {...table, ...position} : table)),
     );
   }
@@ -439,21 +584,21 @@ export class RoomTableMapperComponent {
       return;
     }
     if (
-      this.tables().some(
+      this.displayedTables().some(
         (table) => table.id !== id && table.label.toLowerCase() === label.toLowerCase(),
       )
     ) {
       this.labelError.set('That label is already in use.');
       return;
     }
-    this.tables.update((tables) =>
+    this.updateTables((tables) =>
       tables.map((table) => (table.id === id ? {...table, label} : table)),
     );
     this.labelError.set('');
   }
 
   deleteSelected(): void {
-    this.tables.update((tables) => tables.filter((table) => table.id !== this.selectedId()));
+    this.updateTables((tables) => tables.filter((table) => table.id !== this.selectedId()));
     this.selectTable(null);
   }
 }

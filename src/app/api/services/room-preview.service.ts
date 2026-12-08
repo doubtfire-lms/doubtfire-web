@@ -14,15 +14,24 @@ interface RoomPreview {
   room_code: string;
 }
 
-export interface ImageRoom extends RoomPreview {
-  id: number;
+export interface ImageRoomDetails extends RoomPreview {
   campus_id: number;
   building_name: string;
+}
+
+export interface ImageRoom extends ImageRoomDetails {
+  id: number;
 }
 
 export interface RoomMarker extends Point {
   id: number;
   label: string;
+}
+
+export interface SavedRoomTables {
+  id: number;
+  tables: RoomMarker[];
+  tables_revision: string;
 }
 
 export interface CampusBuilding {
@@ -48,8 +57,30 @@ export class RoomPreviewService {
   openImageRoom(campusId: number, roomId: number) {
     const url = `${API_URL}/campuses/${campusId}/rooms/${roomId}/layout`;
     return forkJoin({
-      layout: this.http.get<{tables: RoomMarker[]}>(url),
+      layout: this.http.get<SavedRoomTables>(url),
       image: this.http.get(`${url}/image`, {responseType: 'blob'}),
+    });
+  }
+
+  updateImageRoom(
+    room: ImageRoom,
+    revision: string,
+    markers: RoomMarker[],
+    details?: ImageRoomDetails,
+  ) {
+    const url = `${API_URL}/campuses/${room.campus_id}/rooms/${room.id}/layout/tables`;
+    const tables = markers.map(({id, label, x, y}) => (id > 0 ? {id, label, x, y} : {label, x, y}));
+    return this.http.put<SavedRoomTables>(url, {
+      tables_revision: revision,
+      tables,
+      room_details: details,
+    });
+  }
+
+  deleteImageRoomLayout(room: ImageRoom, layout: SavedRoomTables) {
+    const url = `${API_URL}/campuses/${room.campus_id}/rooms/${room.id}/layout`;
+    return this.http.delete<void>(url, {
+      params: {layout_id: layout.id, tables_revision: layout.tables_revision},
     });
   }
 

@@ -6,44 +6,165 @@
     } @else if (!savedRooms().length) {
       <p>No room images have been saved.</p>
     } @else {
-      <table class="w-full text-left" aria-labelledby="saved-image-rooms">
-        <thead>
-          <tr class="border-b border-gray-300">
-            <th class="p-2" scope="col">Campus</th>
-            <th class="p-2" scope="col">Building</th>
-            <th class="p-2" scope="col">Level</th>
-            <th class="p-2" scope="col">Room</th>
-            <th class="p-2" scope="col">Layout</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (room of savedRooms(); track room.id) {
+      <div class="overflow-x-auto">
+        <table aria-labelledby="saved-image-rooms" class="w-full text-left">
+          <thead>
             <tr class="border-b border-gray-300">
-              <td class="p-2">{{ campusNames().get(room.campus_id) ?? room.campus_id }}</td>
-              <td class="p-2">
-                {{ room.building }}
-                @if (room.building_name && room.building_name !== room.building) {
-                  - {{ room.building_name }}
-                }
-              </td>
-              <td class="p-2">{{ room.level }}</td>
-              <td class="p-2">{{ room.room_code }}</td>
-              <td class="p-2">
-                <button
-                  mat-button
-                  type="button"
-                  [disabled]="saving()"
-                  [attr.aria-pressed]="savedRoom.value?.id === room.id"
-                  [attr.aria-label]="'View layout for ' + room.building + ' / ' + room.level + ' / ' + room.room_code"
-                  (click)="savedRoom.setValue(room)"
-                >
-                  View layout
-                </button>
-              </td>
+              <th class="px-4 py-3 font-medium" scope="col">Campus</th>
+              <th class="px-4 py-3 font-medium" scope="col">Building</th>
+              <th class="px-4 py-3 font-medium" scope="col">Level</th>
+              <th class="px-4 py-3 font-medium" scope="col">Room</th>
+              <th class="w-14 px-2" scope="col"><span class="sr-only">Actions</span></th>
             </tr>
-          }
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            @for (room of savedRooms(); track room.id) {
+              <tr class="border-b border-gray-300" [attr.inert]="saving() ? '' : null">
+                @if (savedRoom.value?.id === room.id) {
+                  <td class="min-w-36 px-4 py-3">
+                    <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+                      <mat-label>Campus</mat-label>
+                      <mat-select required [formControl]="roomDetails.controls.campus_id">
+                        @for (campus of campuses(); track campus.id) {
+                          <mat-option [value]="campus.id">{{ campus.name }}</mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                  </td>
+                  <td class="min-w-72 px-4 py-3">
+                    <div class="flex flex-wrap gap-3">
+                      <mat-form-field
+                        appearance="outline"
+                        class="min-w-32 flex-1"
+                        subscriptSizing="dynamic"
+                      >
+                        <mat-label>Building code</mat-label>
+                        <input
+                          matInput
+                          maxlength="100"
+                          required
+                          [formControl]="roomDetails.controls.building"
+                          [readonly]="saving()"
+                        />
+                      </mat-form-field>
+                      <mat-form-field
+                        appearance="outline"
+                        class="min-w-44 flex-1"
+                        subscriptSizing="dynamic"
+                      >
+                        <mat-label>Building name</mat-label>
+                        <input
+                          matInput
+                          maxlength="255"
+                          required
+                          [formControl]="roomDetails.controls.building_name"
+                          [readonly]="saving()"
+                        />
+                        @if (
+                          roomDetails.controls.building_name.dirty &&
+                          roomDetails.controls.campus_id.value === room.campus_id &&
+                          roomDetails.controls.building.value.trim().toLowerCase() ===
+                            room.building.toLowerCase()
+                        ) {
+                          <mat-hint>This name is shared by all rooms in the building.</mat-hint>
+                        }
+                      </mat-form-field>
+                    </div>
+                  </td>
+                  <td class="min-w-28 px-4 py-3">
+                    <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+                      <mat-label>Level</mat-label>
+                      <input
+                        matInput
+                        maxlength="50"
+                        required
+                        [formControl]="roomDetails.controls.level"
+                        [readonly]="saving()"
+                      />
+                    </mat-form-field>
+                  </td>
+                  <td class="min-w-40 px-4 py-3">
+                    <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+                      <mat-label>Room name or code</mat-label>
+                      <input
+                        matInput
+                        maxlength="255"
+                        required
+                        [formControl]="roomDetails.controls.room_code"
+                        [readonly]="saving()"
+                      />
+                    </mat-form-field>
+                  </td>
+                } @else {
+                  <td class="px-4 py-3">
+                    {{ campusNames().get(room.campus_id) ?? room.campus_id }}
+                  </td>
+                  <td class="px-4 py-3">
+                    {{ room.building }}
+                    @if (room.building_name && room.building_name !== room.building) {
+                      - {{ room.building_name }}
+                    }
+                  </td>
+                  <td class="px-4 py-3">{{ room.level }}</td>
+                  <td class="px-4 py-3">{{ room.room_code }}</td>
+                }
+                <td class="p-2 text-right">
+                  @if (savedRoom.value?.id === room.id) {
+                    <div class="inline-flex flex-col items-center gap-1">
+                      <button
+                        aria-label="Cancel room edit"
+                        color="warn"
+                        mat-icon-button
+                        matTooltip="Cancel"
+                        type="button"
+                        [disabled]="saving()"
+                        (click)="closeSavedLayout()"
+                      >
+                        <mat-icon>cancel</mat-icon>
+                      </button>
+                      <button
+                        aria-label="Save room changes"
+                        color="primary"
+                        mat-icon-button
+                        matTooltip="Save changes"
+                        type="button"
+                        [disabled]="saving() || !editingSaved() || roomDetails.invalid"
+                        (click)="saveRoomEdits()"
+                      >
+                        <mat-icon>save</mat-icon>
+                      </button>
+                      <button
+                        aria-label="Delete room layout"
+                        color="warn"
+                        mat-icon-button
+                        matTooltip="Delete layout"
+                        type="button"
+                        [disabled]="saving() || !savedView()"
+                        (click)="confirmDeleteLayout()"
+                      >
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    </div>
+                  } @else {
+                    <button
+                      mat-icon-button
+                      matTooltip="Edit room"
+                      type="button"
+                      [attr.aria-label]="
+                        'Edit room ' + room.building + ' / ' + room.level + ' / ' + room.room_code
+                      "
+                      [disabled]="loading() || saving() || !!savedRoom.value"
+                      (click)="openRoomEditor(room)"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
   </section>
   @if (campusStatus()) {
@@ -130,7 +251,6 @@
     <div class="flex flex-wrap items-center gap-3">
       @if (savedRoom.value; as room) {
         <h3 class="m-0">{{ room.building }} / {{ room.level }} / {{ room.room_code }}</h3>
-        <button mat-button type="button" (click)="savedRoom.reset()">Close layout</button>
       } @else {
         <h3 class="m-0">Room table map</h3>
       }
@@ -250,6 +370,7 @@
                   <input
                     #labelInput
                     class="w-full rounded border px-2 py-1"
+                    maxlength="255"
                     [value]="table.label"
                   />
                 </label>
