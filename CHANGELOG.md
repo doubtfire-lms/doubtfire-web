@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-49](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-48...v11.1.0-49) (2026-12-08)
+
+
+### Features
+
+* add live task, presence, and notification updates with Action Cable ([#1203](https://github.com/b0ink/doubtfire-deploy/issues/1203)) ([723a7a8](https://github.com/b0ink/doubtfire-deploy/commit/723a7a8b117853dd7f863bab1cd1051c0ee06942))
+
+
+### Bug Fixes
+
+* handle null settings response on sign-in ([e941b1b](https://github.com/b0ink/doubtfire-deploy/commit/e941b1b71e2a8f9020af4dcc03408457d6a629ff))
+* prevent withdrawn projects from appearing in student views ([#1844](https://github.com/b0ink/doubtfire-deploy/issues/1844)) ([e2854a9](https://github.com/b0ink/doubtfire-deploy/commit/e2854a9d38f8770c5523bfeec23fbb30bb68a3b9))
+
 ## [11.1.0-48](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-47...v11.1.0-48) (2026-12-07)
 
 
