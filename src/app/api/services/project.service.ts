@@ -160,7 +160,7 @@ export class ProjectService extends CachedEntityService<Project> {
           const unitId = process.data['unit_id'];
           // Load what we have... or a a stub for now...
           process.entity.unit = unitService.cache.getOrCreate(unitId, unitService, {id: unitId});
-          return unitService.get(unitId).subscribe((unit) => {
+          return unitService.loadDetails(unitId).subscribe((unit) => {
             process.entity.unit = unit;
             unit.studentCache.add(process.entity);
             process.continue();
