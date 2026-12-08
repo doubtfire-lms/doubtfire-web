@@ -59,8 +59,7 @@
         <mat-option [value]="null">None</mat-option>
         @for (option of unitDefinitionOptions; track option.id) {
           <mat-option [value]="option.id">
-            {{ option.version }} · {{ option.name }} · {{ option.required_skill_count }} skill
-            levels
+            {{ option.version }} · {{ option.name }} · {{ option.requiredSkillCount }} skill levels
           </mat-option>
         }
       </mat-select>

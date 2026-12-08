@@ -19,27 +19,23 @@ import {MatTableModule} from '@angular/material/table';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {RouterLink} from '@angular/router';
 import {Observable} from 'rxjs';
-import {
-  CompetencyService,
-  CourseDto,
-  CourseUnitGroupDto,
-  FrameworkDto,
-  SkillDto,
-  SkillLevelDto,
-  UnitDefinitionDto,
-} from 'src/app/api/services/competency.service';
+import {Course} from 'src/app/api/models/course';
+import {CourseUnitGroup} from 'src/app/api/models/course-unit-group';
+import {Skill, SkillFramework, SkillLevel} from 'src/app/api/models/skills';
+import {UnitDefinition} from 'src/app/api/models/unit-definition';
+import {CompetencyService} from 'src/app/api/services/competency.service';
 
 interface GroupRow {
   kind: 'group';
-  group: CourseUnitGroupDto | null;
+  group: CourseUnitGroup | null;
   unitCount: number;
 }
 
 interface UnitRow {
   kind: 'unit';
-  definition: UnitDefinitionDto;
+  definition: UnitDefinition;
   groupId: number | null;
-  levels: Record<number, SkillLevelDto>;
+  levels: Record<number, SkillLevel>;
   sharedWith: string[];
 }
 
@@ -72,21 +68,20 @@ interface Coverage {
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class CourseUnitsTableComponent implements OnChanges {
-  @Input({required: true}) course!: CourseDto;
-  @Input() courses: CourseDto[] = [];
-  @Input() frameworks: FrameworkDto[] = [];
-  @Input() unitDefinitions: UnitDefinitionDto[] = [];
-  @Output() courseChange: EventEmitter<CourseDto> = new EventEmitter();
-  @Output() unitDefinitionChange: EventEmitter<UnitDefinitionDto> = new EventEmitter();
+  @Input({required: true}) course!: Course;
+  @Input() frameworks: SkillFramework[] = [];
+  @Input() unitDefinitions: UnitDefinition[] = [];
+  @Output() courseChange: EventEmitter<Course> = new EventEmitter();
+  @Output() unitDefinitionChange: EventEmitter<UnitDefinition> = new EventEmitter();
 
   rows: Row[] = [];
-  skillColumns: SkillLevelDto[] = [];
+  skillColumns: SkillLevel[] = [];
   displayedColumns: string[] = [];
   coverage: Record<number, Coverage> = {};
-  skillsById: Map<number, SkillDto> = new Map();
+  skillsById: Map<number, Skill> = new Map();
 
-  unitQuery: string | UnitDefinitionDto = '';
-  unitOptions: UnitDefinitionDto[] = [];
+  unitQuery: string | UnitDefinition = '';
+  unitOptions: UnitDefinition[] = [];
   newUnitGroupId: number | null = null;
   newGroupName = '';
   newGroupMin = 1;
@@ -100,10 +95,10 @@ export class CourseUnitsTableComponent implements OnChanges {
 
   isGroup = (_: number, row: Row): boolean => row.kind === 'group';
   isUnit = (_: number, row: Row): boolean => row.kind === 'unit';
-  displayUnit = (definition?: UnitDefinitionDto | string): string =>
+  displayUnit = (definition?: UnitDefinition | string): string =>
     typeof definition === 'object' && definition ? `${definition.code} · ${definition.name}` : '';
 
-  get selectedUnit(): UnitDefinitionDto | null {
+  get selectedUnit(): UnitDefinition | null {
     return typeof this.unitQuery === 'object' ? this.unitQuery : null;
   }
 
@@ -111,8 +106,8 @@ export class CourseUnitsTableComponent implements OnChanges {
     this.skillsById = new Map(
       this.frameworks.flatMap((framework) => framework.skills.map((skill) => [skill.id, skill])),
     );
-    this.skillColumns = [...this.course.required_skills].sort((a, b) =>
-      (a.skill_code ?? '').localeCompare(b.skill_code ?? ''),
+    this.skillColumns = [...this.course.requiredSkills].sort((a, b) =>
+      (a.skillCode ?? '').localeCompare(b.skillCode ?? ''),
     );
     this.displayedColumns = [
       'unit',
@@ -123,21 +118,21 @@ export class CourseUnitsTableComponent implements OnChanges {
     this.filterUnits();
   }
 
-  skillColumn(target: SkillLevelDto): string {
-    return `skill-${target.skill_id}`;
+  skillColumn(target: SkillLevel): string {
+    return `skill-${target.skillId}`;
   }
 
-  levelsFor(skillId: number): SkillLevelDto[] {
+  levelsFor(skillId: number): SkillLevel[] {
     return this.skillsById.get(skillId)?.levels ?? [];
   }
 
   groupLabel(groupId: number | null): string {
-    const group = this.course.unit_groups.find((item) => item.id === groupId);
-    return group ? `${group.name} (choose ${group.min_units})` : 'Core';
+    const group = this.course.unitGroups.find((item) => item.id === groupId);
+    return group ? `${group.name} (choose ${group.minUnits})` : 'Core';
   }
 
   filterUnits(): void {
-    const used = new Set(this.course.units.map((unit) => unit.unit_definition_id));
+    const used = new Set(this.course.units.map((unit) => unit.unitDefinitionId));
     const query = typeof this.unitQuery === 'string' ? this.unitQuery.trim().toLowerCase() : '';
     this.unitOptions = this.unitDefinitions
       .filter((definition) => !used.has(definition.id!))
@@ -184,29 +179,32 @@ export class CourseUnitsTableComponent implements OnChanges {
     );
   }
 
-  startEditGroup(group: CourseUnitGroupDto): void {
+  startEditGroup(group: CourseUnitGroup): void {
     this.editingGroupId = group.id;
     this.editGroupName = group.name;
-    this.editGroupMin = group.min_units;
+    this.editGroupMin = group.minUnits;
   }
 
-  saveGroup(group: CourseUnitGroupDto): void {
+  saveGroup(group: CourseUnitGroup): void {
     const name = this.editGroupName.trim();
     if (!name) {
       this.error = 'Enter a group name.';
       return;
     }
     this.runCourse(
-      this.competencies.updateUnitGroup(this.course.id!, {
-        id: group.id,
-        name,
-        min_units: Math.max(1, this.editGroupMin),
-      }),
+      this.competencies.updateUnitGroup(
+        this.course.id!,
+        Object.assign(new CourseUnitGroup(), {
+          id: group.id,
+          name,
+          minUnits: Math.max(1, this.editGroupMin),
+        }),
+      ),
       () => (this.editingGroupId = null),
     );
   }
 
-  deleteGroup(group: CourseUnitGroupDto): void {
+  deleteGroup(group: CourseUnitGroup): void {
     this.runCourse(this.competencies.deleteUnitGroup(this.course.id!, group.id));
   }
 
@@ -225,7 +223,7 @@ export class CourseUnitsTableComponent implements OnChanges {
     });
   }
 
-  private runCourse(request: Observable<CourseDto>, done?: () => void): void {
+  private runCourse(request: Observable<Course>, done?: () => void): void {
     this.busy = true;
     this.error = '';
     request.subscribe({
@@ -245,46 +243,42 @@ export class CourseUnitsTableComponent implements OnChanges {
     const definitions = new Map(this.unitDefinitions.map((item) => [item.id!, item]));
     const unitRows: UnitRow[] = this.course.units
       .map((unit) => {
-        const definition = definitions.get(unit.unit_definition_id);
+        const definition = definitions.get(unit.unitDefinitionId);
         if (!definition) {
           return null;
         }
         return {
           kind: 'unit' as const,
           definition,
-          groupId: unit.course_unit_group_id,
+          groupId: unit.courseUnitGroupId,
           levels: Object.fromEntries(
-            definition.required_skills.map((level) => [level.skill_id, level]),
+            definition.requiredSkills.map((level) => [level.skillId, level]),
           ),
-          sharedWith: this.courses
-            .filter(
-              (other) =>
-                other.id !== this.course.id &&
-                other.units.some((item) => item.unit_definition_id === definition.id),
-            )
+          sharedWith: definition.courses
+            .filter((other) => other.id !== this.course.id)
             .map((other) => other.code),
         };
       })
       .filter((row): row is UnitRow => !!row)
       .sort((a, b) => a.definition.code.localeCompare(b.definition.code));
 
-    const sections: (CourseUnitGroupDto | null)[] = [null, ...this.course.unit_groups];
+    const sections: (CourseUnitGroup | null)[] = [null, ...this.course.unitGroups];
     this.rows = sections.flatMap((group) => {
       const members = unitRows.filter((row) => row.groupId === (group?.id ?? null));
       return [{kind: 'group' as const, group, unitCount: members.length}, ...members];
     });
     this.coverage = Object.fromEntries(
-      this.skillColumns.map((target) => [target.skill_id, this.coverageFor(target, unitRows)]),
+      this.skillColumns.map((target) => [target.skillId, this.coverageFor(target, unitRows)]),
     );
   }
 
   // Electives may be skipped, so a target only reached by them is flagged separately.
-  private coverageFor(target: SkillLevelDto, rows: UnitRow[]): Coverage {
-    const rank = (row: UnitRow) => row.levels[target.skill_id]?.rank ?? 0;
+  private coverageFor(target: SkillLevel, rows: UnitRow[]): Coverage {
+    const rank = (row: UnitRow) => row.levels[target.skillId]?.rank ?? 0;
     const highest = Math.max(0, ...rows.map(rank));
     const core = Math.max(0, ...rows.filter((row) => row.groupId === null).map(rank));
     if (!highest) {
-      return {highest, state: 'none', hint: `No unit teaches ${target.skill_code}.`};
+      return {highest, state: 'none', hint: `No unit teaches ${target.skillCode}.`};
     }
     if (core >= target.rank) {
       return {highest, state: 'met', hint: `A core unit reaches level ${target.rank}.`};

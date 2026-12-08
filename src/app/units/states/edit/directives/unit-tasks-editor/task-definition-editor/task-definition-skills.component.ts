@@ -4,13 +4,9 @@ import {FormsModule} from '@angular/forms';
 import {MatCheckboxModule} from '@angular/material/checkbox';
 import {forkJoin} from 'rxjs';
 import {SkillLevelPickerComponent} from 'src/app/admin/states/competencies/skill-level-picker.component';
+import {Skill, SkillFramework, SkillSuggestion} from 'src/app/api/models/skills';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
-import {
-  CompetencyService,
-  FrameworkDto,
-  SkillDto,
-  SkillLevelDto,
-} from 'src/app/api/services/competency.service';
+import {CompetencyService} from 'src/app/api/services/competency.service';
 
 @Component({
   selector: 'f-task-definition-skills',
@@ -21,8 +17,8 @@ import {
 })
 export class TaskDefinitionSkillsComponent implements OnChanges {
   @Input() taskDefinition: TaskDefinition;
-  frameworks: FrameworkDto[] = [];
-  suggestions: SkillLevelDto[] = [];
+  frameworks: SkillFramework[] = [];
+  suggestions: SkillSuggestion[] = [];
   selectedLevels: Record<number, number | null> = {};
   private savedLevels: Record<number, number | null> = {};
   saving = false;
@@ -37,7 +33,7 @@ export class TaskDefinitionSkillsComponent implements OnChanges {
     }
   }
 
-  get skills(): SkillDto[] {
+  get skills(): Skill[] {
     return this.frameworks.flatMap((framework) =>
       framework.skills.filter(
         (skill) => !!this.selectedLevels[skill.id] || (!framework.archived && !skill.archived),
@@ -48,13 +44,13 @@ export class TaskDefinitionSkillsComponent implements OnChanges {
   get requiredSkillIds(): number[] {
     return this.suggestions
       .filter((level) => level.source === 'unit_definition')
-      .map((level) => level.skill_id);
+      .map((level) => level.skillId);
   }
 
   get suggestedSkillIds(): number[] {
     return this.suggestions
       .filter((level) => level.source !== 'unit_definition')
-      .map((level) => level.skill_id);
+      .map((level) => level.skillId);
   }
 
   load(): void {
@@ -67,7 +63,7 @@ export class TaskDefinitionSkillsComponent implements OnChanges {
         this.frameworks = frameworks;
         this.suggestions = suggestions;
         this.selectedLevels = Object.fromEntries(
-          mappings.map((level) => [level.skill_id, level.id]),
+          mappings.map((level) => [level.skillId, level.id]),
         );
         this.savedLevels = {...this.selectedLevels};
       },
@@ -87,9 +83,7 @@ export class TaskDefinitionSkillsComponent implements OnChanges {
       .saveTaskMappings(this.taskDefinition.unit.id, this.taskDefinition.id, ids)
       .subscribe({
         next: (mappings) => {
-          this.savedLevels = Object.fromEntries(
-            mappings.map((level) => [level.skill_id, level.id]),
-          );
+          this.savedLevels = Object.fromEntries(mappings.map((level) => [level.skillId, level.id]));
           this.selectedLevels = {...this.savedLevels};
           this.message = 'Task skills saved.';
           this.saving = false;

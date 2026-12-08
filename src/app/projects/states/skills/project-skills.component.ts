@@ -2,26 +2,22 @@ import {Component, OnInit, TemplateRef, ViewChild, computed, signal} from '@angu
 import {MatDialog} from '@angular/material/dialog';
 import {ActivatedRoute} from '@angular/router';
 import {Project, Task} from 'src/app/api/models/doubtfire-model';
+import {ProjectSkillProgress, SkillEvidence, SkillLevel} from 'src/app/api/models/skills';
 import {GradeDefinition} from 'src/app/api/models/unit';
-import {
-  CompetencyService,
-  SkillEvidenceDto,
-  SkillLevelDto,
-  SkillProgressDto,
-} from 'src/app/api/services/competency.service';
+import {CompetencyService} from 'src/app/api/services/competency.service';
 
-type SkillTask = SkillProgressDto['tasks'][number];
+type SkillTask = ProjectSkillProgress['tasks'][number];
 
 interface SkillColumn {
   skillId: number;
   code: string;
   name: string;
-  target?: SkillLevelDto;
+  target?: SkillLevel;
 }
 
 interface SkillStamp {
-  level: SkillLevelDto;
-  evidence?: SkillEvidenceDto;
+  level: SkillLevel;
+  evidence?: SkillEvidence;
   earlierMapping: boolean;
 }
 
@@ -62,7 +58,7 @@ export class ProjectSkillsComponent implements OnInit {
 
   projectId: number;
   project: Project;
-  progress = signal<SkillProgressDto | null>(null);
+  progress = signal<ProjectSkillProgress | null>(null);
   error = signal('');
   selectedStamp = signal<SelectedStamp | null>(null);
   showTasksAboveTargetGrade = signal(false);
@@ -91,21 +87,21 @@ export class ProjectSkillsComponent implements OnInit {
     }
 
     const columns: Map<number, SkillColumn> = new Map();
-    for (const target of progress.unit_definition?.required_skills ?? []) {
-      columns.set(target.skill_id, {
-        skillId: target.skill_id,
-        code: target.skill_code ?? '',
-        name: target.skill_name ?? '',
+    for (const target of progress.unitDefinition?.requiredSkills ?? []) {
+      columns.set(target.skillId, {
+        skillId: target.skillId,
+        code: target.skillCode ?? '',
+        name: target.skillName ?? '',
         target,
       });
     }
     for (const task of this.visibleTasks()) {
       for (const level of [...task.skills, ...task.evidence]) {
-        if (!columns.has(level.skill_id)) {
-          columns.set(level.skill_id, {
-            skillId: level.skill_id,
-            code: level.skill_code ?? '',
-            name: level.skill_name ?? '',
+        if (!columns.has(level.skillId)) {
+          columns.set(level.skillId, {
+            skillId: level.skillId,
+            code: level.skillCode ?? '',
+            name: level.skillName ?? '',
           });
         }
       }
@@ -129,8 +125,8 @@ export class ProjectSkillsComponent implements OnInit {
 
       const opportunities = this.ringTasks().filter(
         (task) =>
-          task.skills.some((level) => level.skill_id === column.skillId) ||
-          task.evidence.some((evidence) => evidence.skill_id === column.skillId),
+          task.skills.some((level) => level.skillId === column.skillId) ||
+          task.evidence.some((evidence) => evidence.skillId === column.skillId),
       );
       const gradeProgress = grades.map((grade, index) => {
         const tasks = opportunities.filter((task) => this.taskGradeFor(task) === grade.value);
@@ -201,7 +197,7 @@ export class ProjectSkillsComponent implements OnInit {
   });
 
   projectTaskFor(task: SkillTask): Task | undefined {
-    return this.project?.findTaskForDefinition(task.task_definition_id);
+    return this.project?.findTaskForDefinition(task.taskDefinitionId);
   }
 
   private defaultSortWeightFor(task: SkillTask): number {
@@ -211,7 +207,7 @@ export class ProjectSkillsComponent implements OnInit {
   private taskSequenceFor(task: SkillTask): number {
     return (
       this.project?.unit?.taskDefinitions.find(
-        (definition) => definition.id === task.task_definition_id,
+        (definition) => definition.id === task.taskDefinitionId,
       )?.seq ?? Number.MAX_SAFE_INTEGER
     );
   }
@@ -219,7 +215,7 @@ export class ProjectSkillsComponent implements OnInit {
   private taskGradeFor(task: SkillTask): number {
     return (
       this.project?.unit?.taskDefinitions.find(
-        (definition) => definition.id === task.task_definition_id,
+        (definition) => definition.id === task.taskDefinitionId,
       )?.targetGrade ?? Number.MAX_SAFE_INTEGER
     );
   }
@@ -228,8 +224,8 @@ export class ProjectSkillsComponent implements OnInit {
     let pending = 0;
     let endorsed = 0;
     for (const task of tasks) {
-      const evidence = task.evidence.filter((row) => row.skill_id === skillId);
-      if (evidence.some((row) => !!row.endorsed_at)) {
+      const evidence = task.evidence.filter((row) => row.skillId === skillId);
+      if (evidence.some((row) => !!row.endorsedAt)) {
         endorsed++;
       } else if (evidence.length) {
         pending++;
@@ -245,20 +241,20 @@ export class ProjectSkillsComponent implements OnInit {
   stampsFor(task: SkillTask, skillId: number): SkillStamp[] {
     const mappedLevelIds = new Set(task.skills.map((level) => level.id));
     const mapped = task.skills
-      .filter((level) => level.skill_id === skillId)
+      .filter((level) => level.skillId === skillId)
       .map((level) => ({
         level,
         evidence: task.evidence.find((row) => row.id === level.id),
         earlierMapping: false,
       }));
     const earlier = task.evidence
-      .filter((evidence) => evidence.skill_id === skillId && !mappedLevelIds.has(evidence.id))
+      .filter((evidence) => evidence.skillId === skillId && !mappedLevelIds.has(evidence.id))
       .map((evidence) => ({level: evidence, evidence, earlierMapping: true}));
     return [...mapped, ...earlier];
   }
 
-  evidenceLabel(evidence?: SkillEvidenceDto): string {
-    if (evidence?.endorsed_at) {
+  evidenceLabel(evidence?: SkillEvidence): string {
+    if (evidence?.endorsedAt) {
       return 'Evidence endorsed';
     }
     if (evidence) {
@@ -276,7 +272,7 @@ export class ProjectSkillsComponent implements OnInit {
     return this.visibleTasks().some((task) =>
       task.evidence.some(
         (evidence) =>
-          evidence.skill_id === skillId && evidence.rank >= rank && !!evidence.endorsed_at,
+          evidence.skillId === skillId && evidence.rank >= rank && !!evidence.endorsedAt,
       ),
     );
   }

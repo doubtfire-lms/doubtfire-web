@@ -8,17 +8,13 @@ import {MAT_DIALOG_DATA, MatDialogModule, MatDialogRef} from '@angular/material/
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
 import {Observable} from 'rxjs';
-import {
-  CompetencyService,
-  FrameworkInput,
-  SkillInput,
-  SkillLevelInput,
-} from 'src/app/api/services/competency.service';
+import {Skill, SkillFramework, SkillLevel} from 'src/app/api/models/skills';
+import {CompetencyService} from 'src/app/api/services/competency.service';
 
 export type CompetencyItemDialogData =
-  | {kind: 'framework'; item: FrameworkInput}
-  | {kind: 'skill'; parentId: number; item: SkillInput}
-  | {kind: 'level'; parentId: number; item: SkillLevelInput};
+  | {kind: 'framework'; item: SkillFramework}
+  | {kind: 'skill'; parentId: number; item: Skill}
+  | {kind: 'level'; parentId: number; item: SkillLevel};
 
 @Component({
   selector: 'f-competency-item-dialog',
@@ -50,13 +46,13 @@ export class CompetencyItemDialogComponent {
     private dialogRef: MatDialogRef<CompetencyItemDialogComponent>,
     private competencies: CompetencyService,
   ) {
-    const item: Partial<FrameworkInput & SkillLevelInput> = data.item;
-    this.code = item.code ?? '';
+    const item = data.item;
+    this.code = 'code' in item ? item.code : '';
     this.name = item.name ?? '';
-    this.version = item.version ?? '';
+    this.version = 'version' in item ? item.version : '';
     this.description = item.description ?? '';
-    this.rank = item.rank ?? 1;
-    this.archived = item.archived ?? false;
+    this.rank = 'rank' in item ? item.rank : 1;
+    this.archived = 'archived' in item ? item.archived : false;
   }
 
   get isNew(): boolean {
@@ -85,17 +81,19 @@ export class CompetencyItemDialogComponent {
     const {code, name, version, description, rank, archived} = this;
     switch (this.data.kind) {
       case 'framework':
-        return this.competencies.saveFramework({id, code, name, version, description, archived});
+        return this.competencies.saveFramework(
+          Object.assign(new SkillFramework(), {id, code, name, version, description, archived}),
+        );
       case 'skill':
-        return this.competencies.saveSkill(this.data.parentId, {
-          id,
-          code,
-          name,
-          description,
-          archived,
-        });
+        return this.competencies.saveSkill(
+          this.data.parentId,
+          Object.assign(new Skill(), {id, code, name, description, archived}),
+        );
       case 'level':
-        return this.competencies.saveSkillLevel(this.data.parentId, {id, name, rank, description});
+        return this.competencies.saveSkillLevel(
+          this.data.parentId,
+          Object.assign(new SkillLevel(), {id, name, rank, description}),
+        );
     }
   }
 }

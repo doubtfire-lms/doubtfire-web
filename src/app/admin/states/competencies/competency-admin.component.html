@@ -119,11 +119,11 @@
                     </mat-form-field>
                     <mat-form-field appearance="outline" class="md:col-span-2">
                       <mat-label>Frameworks</mat-label>
-                      <mat-select multiple [(ngModel)]="course.framework_ids">
+                      <mat-select multiple [(ngModel)]="course.frameworkIds">
                         @for (framework of frameworks; track framework.id) {
                           <mat-option
                             [disabled]="
-                              framework.archived && !course.framework_ids.includes(framework.id)
+                              framework.archived && !course.frameworkIds.includes(framework.id)
                             "
                             [value]="framework.id"
                           >
@@ -152,7 +152,6 @@
                     @if (course.id) {
                       <f-course-units-table
                         [course]="course"
-                        [courses]="courses"
                         [frameworks]="frameworks"
                         [unitDefinitions]="unitDefinitions"
                         (courseChange)="courseUnitsChanged($event)"
@@ -303,8 +302,8 @@
                             <div class="min-w-0 flex-1">
                               <div class="truncate text-sm font-medium">{{ unit.name }}</div>
                               <div class="text-xs text-gray-500">
-                                {{ unit.start_date | date: 'd MMM y' }} –
-                                {{ unit.end_date | date: 'd MMM y'
+                                {{ unit.startDate | date: 'd MMM y' }} –
+                                {{ unit.endDate | date: 'd MMM y'
                                 }}{{ unit.active ? '' : ' · Inactive' }}
                               </div>
                             </div>
@@ -329,7 +328,7 @@
                           <mat-select multiple [(ngModel)]="selectedUnitIds">
                             @for (unit of assignableUnits; track unit.id) {
                               <mat-option [value]="unit.id">
-                                {{ unit.name }} · {{ unit.start_date | date: 'MMM y' }}
+                                {{ unit.name }} · {{ unit.startDate | date: 'MMM y' }}
                                 @if (versionOf(unit); as version) {
                                   <span class="text-gray-500">(moves from {{ version }})</span>
                                 }
@@ -402,7 +401,7 @@
   <ul class="max-h-64 overflow-auto rounded-lg border border-gray-200 px-4 py-2 text-sm">
     @for (unit of selectedUnitsForLink; track unit.id) {
       <li class="my-2">
-        <span class="font-medium">{{ unit.name }} · {{ unit.start_date | date: 'MMM y' }}</span>
+        <span class="font-medium">{{ unit.name }} · {{ unit.startDate | date: 'MMM y' }}</span>
         <span class="block text-gray-600">
           {{ versionOf(unit) || 'No current version' }} → {{ unitDefinition.version }}
         </span>

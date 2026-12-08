@@ -26,7 +26,7 @@
     <mat-label>Add to</mat-label>
     <mat-select [disabled]="busy" [(ngModel)]="newUnitGroupId">
       <mat-option [value]="null">Core</mat-option>
-      @for (group of course.unit_groups; track group.id) {
+      @for (group of course.unitGroups; track group.id) {
         <mat-option [value]="group.id">{{ groupLabel(group.id) }}</mat-option>
       }
     </mat-select>
@@ -70,11 +70,11 @@
       <td *matFooterCellDef class="font-medium" mat-footer-cell>Highest level taught</td>
     </ng-container>
 
-    @for (target of skillColumns; track target.skill_id) {
+    @for (target of skillColumns; track target.skillId) {
       <ng-container [matColumnDef]="skillColumn(target)">
         <th *matHeaderCellDef class="px-1 text-center" mat-header-cell>
-          <div class="font-mono" [matTooltip]="target.skill_name ?? ''">
-            {{ target.skill_code }}
+          <div class="font-mono" [matTooltip]="target.skillName ?? ''">
+            {{ target.skillCode }}
           </div>
           <div class="text-xs font-normal text-gray-500">target {{ target.rank }}</div>
         </th>
@@ -82,43 +82,39 @@
           <button
             class="h-7 min-w-8 cursor-pointer rounded-md border-0 px-1.5 text-sm hover:bg-gray-200"
             type="button"
-            [attr.aria-label]="row.definition.code + ' ' + target.skill_code + ' level'"
+            [attr.aria-label]="row.definition.code + ' ' + target.skillCode + ' level'"
             [disabled]="busy"
             [matMenuTriggerFor]="levelMenu"
             [ngClass]="
-              row.levels[target.skill_id]
+              row.levels[target.skillId]
                 ? 'bg-indigo-50 font-medium text-indigo-800'
                 : 'bg-transparent text-gray-300'
             "
           >
-            {{ row.levels[target.skill_id]?.rank ?? '·' }}
+            {{ row.levels[target.skillId]?.rank ?? '·' }}
           </button>
           <mat-menu #levelMenu="matMenu">
             <p class="m-0 max-w-64 px-4 py-2 text-xs text-gray-500">
-              {{ row.definition.code }} · {{ target.skill_code }}. Applies to every course using
-              this unit definition.
+              {{ row.definition.code }} · {{ target.skillCode }}. Applies to every course using this
+              unit definition.
             </p>
-            @for (level of levelsFor(target.skill_id); track level.id) {
-              <button
-                mat-menu-item
-                type="button"
-                (click)="setLevel(row, target.skill_id, level.id)"
-              >
+            @for (level of levelsFor(target.skillId); track level.id) {
+              <button mat-menu-item type="button" (click)="setLevel(row, target.skillId, level.id)">
                 {{ level.rank }} · {{ level.name }}
-                @if (row.levels[target.skill_id]?.id === level.id) {
+                @if (row.levels[target.skillId]?.id === level.id) {
                   <mat-icon class="text-indigo-700">check</mat-icon>
                 }
               </button>
             }
-            @if (row.levels[target.skill_id]) {
-              <button mat-menu-item type="button" (click)="setLevel(row, target.skill_id, null)">
+            @if (row.levels[target.skillId]) {
+              <button mat-menu-item type="button" (click)="setLevel(row, target.skillId, null)">
                 Clear
               </button>
             }
           </mat-menu>
         </td>
         <td *matFooterCellDef class="px-1 text-center" mat-footer-cell>
-          @if (coverage[target.skill_id]; as cell) {
+          @if (coverage[target.skillId]; as cell) {
             <span
               class="inline-flex items-center gap-0.5 text-sm font-medium"
               [matTooltip]="cell.hint"
@@ -154,7 +150,7 @@
           @if (row.groupId !== null) {
             <button mat-menu-item type="button" (click)="moveUnit(row, null)">Move to core</button>
           }
-          @for (group of course.unit_groups; track group.id) {
+          @for (group of course.unitGroups; track group.id) {
             @if (group.id !== row.groupId) {
               <button mat-menu-item type="button" (click)="moveUnit(row, group.id)">
                 Move to {{ group.name }}
@@ -201,7 +197,7 @@
             <span class="font-medium">{{ row.group ? row.group.name : 'Core' }}</span>
             <span class="text-gray-500">
               @if (row.group) {
-                Choose {{ row.group.min_units }} of {{ row.unitCount }}
+                Choose {{ row.group.minUnits }} of {{ row.unitCount }}
               } @else {
                 All required · {{ row.unitCount }} unit{{ row.unitCount === 1 ? '' : 's' }}
               }
@@ -227,9 +223,9 @@
                 <mat-icon>delete</mat-icon>
               </button>
             }
-            @if (row.group && row.unitCount < row.group.min_units) {
+            @if (row.group && row.unitCount < row.group.minUnits) {
               <span class="text-xs text-amber-700"
-                >Needs at least {{ row.group.min_units }} units</span
+                >Needs at least {{ row.group.minUnits }} units</span
               >
             }
           </div>

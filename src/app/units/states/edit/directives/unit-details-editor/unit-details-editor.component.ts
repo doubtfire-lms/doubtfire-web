@@ -4,11 +4,8 @@ import {OverseerImage, UnitService} from 'src/app/api/models/doubtfire-model';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {TeachingPeriod} from 'src/app/api/models/teaching-period';
 import {GradeDefinition, Unit} from 'src/app/api/models/unit';
-import {
-  CompetencyService,
-  UnitDefinitionAssignmentDto,
-  UnitDefinitionOptionsDto,
-} from 'src/app/api/services/competency.service';
+import {UnitDefinition} from 'src/app/api/models/unit-definition';
+import {CompetencyService} from 'src/app/api/services/competency.service';
 import {TaskDefinitionService} from 'src/app/api/services/task-definition.service';
 import {TeachingPeriodService} from 'src/app/api/services/teaching-period.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
@@ -43,7 +40,7 @@ export class UnitDetailsEditorComponent implements OnInit {
   public taskDefinitions: TaskDefinition[];
   public dockerImages: OverseerImage[];
   public unitDefinitionId: number | null = null;
-  public unitDefinitionOptions: UnitDefinitionOptionsDto['options'] = [];
+  public unitDefinitionOptions: UnitDefinition[] = [];
   public unitDefinitionLoading = true;
   public unitDefinitionSaving = false;
   public editingGradeId: string | null = null;
@@ -228,9 +225,12 @@ export class UnitDetailsEditorComponent implements OnInit {
     });
 
     this.competencies.unitDefinitionOptions(this.unit.id).subscribe({
-      next: (result) => {
-        this.applyUnitDefinitionDetails(result);
-        this.unitDefinitionOptions = result.options;
+      next: (options) => {
+        const unit = this.unitService.cache.get(this.unit.id);
+        if (unit) {
+          this.applyUnitDefinitionDetails(unit);
+        }
+        this.unitDefinitionOptions = options;
         this.unitDefinitionLoading = false;
       },
       error: () => {
@@ -250,10 +250,10 @@ export class UnitDetailsEditorComponent implements OnInit {
       ? this.competencies.assignUnit(this.unit.id, definitionId)
       : this.competencies.unassignUnit(this.unit.id);
     request.subscribe({
-      next: (assignment) => {
-        this.applyUnitDefinitionDetails(assignment);
+      next: (unit) => {
+        this.applyUnitDefinitionDetails(unit);
         this.unitDefinitionSaving = false;
-        if (assignment.unit_definition_id === definitionId) {
+        if (unit.unitDefinitionId === definitionId) {
           this.alertsService.success('Unit definition updated.', 2000);
         } else {
           this.alertsService.error('The selected unit definition was not saved.', 6000);
@@ -267,12 +267,13 @@ export class UnitDetailsEditorComponent implements OnInit {
     });
   }
 
-  private applyUnitDefinitionDetails(details: UnitDefinitionAssignmentDto): void {
-    this.unitDefinitionId = details.unit_definition_id;
-    this.unit.unitDefinitionId = details.unit_definition_id;
-    this.unit.code = details.code;
-    this.unit.name = details.name;
-    this.unit.description = details.description;
+  private applyUnitDefinitionDetails(updated: Unit): void {
+    this.unitDefinitionId = updated.unitDefinitionId;
+    this.unit.unitDefinitionId = updated.unitDefinitionId;
+    this.unit.unitDefinition = updated.unitDefinition;
+    this.unit.code = updated.code;
+    this.unit.name = updated.name;
+    this.unit.description = updated.description;
   }
 
   addD2lData() {

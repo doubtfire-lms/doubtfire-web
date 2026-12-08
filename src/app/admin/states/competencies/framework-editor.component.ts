@@ -5,12 +5,8 @@ import {MatButtonModule} from '@angular/material/button';
 import {MatDialog} from '@angular/material/dialog';
 import {MatIconModule} from '@angular/material/icon';
 import {MatTooltipModule} from '@angular/material/tooltip';
-import {
-  CompetencyService,
-  FrameworkDto,
-  SkillDto,
-  SkillLevelDto,
-} from 'src/app/api/services/competency.service';
+import {Skill, SkillFramework, SkillLevel} from 'src/app/api/models/skills';
+import {CompetencyService} from 'src/app/api/services/competency.service';
 import {
   CompetencyItemDialogComponent,
   CompetencyItemDialogData,
@@ -26,7 +22,7 @@ import {
 export class FrameworkEditorComponent implements OnInit {
   @Output() catalogChanged: EventEmitter<void> = new EventEmitter();
 
-  frameworks: FrameworkDto[] = [];
+  frameworks: SkillFramework[] = [];
   frameworkId?: number;
   skillId?: number;
   levelId?: number;
@@ -42,11 +38,11 @@ export class FrameworkEditorComponent implements OnInit {
     this.reload();
   }
 
-  get selectedFramework(): FrameworkDto | undefined {
+  get selectedFramework(): SkillFramework | undefined {
     return this.frameworks.find((item) => item.id === this.frameworkId);
   }
 
-  get skills(): SkillDto[] {
+  get skills(): Skill[] {
     const filter = this.skillFilter.trim().toLowerCase();
     const skills = this.selectedFramework?.skills ?? [];
     if (!filter) {
@@ -58,15 +54,15 @@ export class FrameworkEditorComponent implements OnInit {
     );
   }
 
-  get selectedSkill(): SkillDto | undefined {
+  get selectedSkill(): Skill | undefined {
     return this.selectedFramework?.skills.find((item) => item.id === this.skillId);
   }
 
-  get levels(): SkillLevelDto[] {
+  get levels(): SkillLevel[] {
     return [...(this.selectedSkill?.levels ?? [])].sort((a, b) => a.rank - b.rank);
   }
 
-  get selectedLevel(): SkillLevelDto | undefined {
+  get selectedLevel(): SkillLevel | undefined {
     return this.levels.find((item) => item.id === this.levelId);
   }
 
@@ -84,7 +80,7 @@ export class FrameworkEditorComponent implements OnInit {
     });
   }
 
-  selectFramework(framework: FrameworkDto): void {
+  selectFramework(framework: SkillFramework): void {
     if (this.frameworkId !== framework.id) {
       this.skillFilter = '';
     }
@@ -93,28 +89,26 @@ export class FrameworkEditorComponent implements OnInit {
     this.levelId = undefined;
   }
 
-  selectSkill(skill: SkillDto): void {
+  selectSkill(skill: Skill): void {
     this.skillId = skill.id;
     this.levelId = undefined;
   }
 
-  selectLevel(level: SkillLevelDto): void {
+  selectLevel(level: SkillLevel): void {
     this.levelId = level.id;
   }
 
-  editFramework(framework?: FrameworkDto): void {
+  editFramework(framework?: SkillFramework): void {
     this.openDialog(
       {
         kind: 'framework',
-        item: framework
-          ? {...framework}
-          : {code: '', name: '', version: '', description: '', archived: false},
+        item: framework ?? new SkillFramework(),
       },
-      (saved: FrameworkDto) => this.selectFramework(saved),
+      (saved: SkillFramework) => this.selectFramework(saved),
     );
   }
 
-  editSkill(skill?: SkillDto): void {
+  editSkill(skill?: Skill): void {
     if (!this.frameworkId) {
       return;
     }
@@ -122,13 +116,13 @@ export class FrameworkEditorComponent implements OnInit {
       {
         kind: 'skill',
         parentId: this.frameworkId,
-        item: skill ? {...skill} : {code: '', name: '', description: '', archived: false},
+        item: skill ?? new Skill(),
       },
-      (saved: SkillDto) => this.selectSkill(saved),
+      (saved: Skill) => this.selectSkill(saved),
     );
   }
 
-  editLevel(level?: SkillLevelDto): void {
+  editLevel(level?: SkillLevel): void {
     if (!this.skillId) {
       return;
     }
@@ -137,9 +131,9 @@ export class FrameworkEditorComponent implements OnInit {
       {
         kind: 'level',
         parentId: this.skillId,
-        item: level ? {...level} : {name: '', rank: nextRank, description: ''},
+        item: level ?? Object.assign(new SkillLevel(), {rank: nextRank}),
       },
-      (saved: SkillLevelDto) => this.selectLevel(saved),
+      (saved: SkillLevel) => this.selectLevel(saved),
     );
   }
 

@@ -1,205 +1,174 @@
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {Observable} from 'rxjs';
-import {TaskStatusEnum} from 'src/app/api/models/task-status';
+import {Observable, map, tap} from 'rxjs';
+import {Course} from 'src/app/api/models/course';
+import {CourseUnitGroup} from 'src/app/api/models/course-unit-group';
+import {
+  ProjectSkillProgress,
+  Skill,
+  SkillFramework,
+  SkillLevel,
+  SkillSuggestion,
+} from 'src/app/api/models/skills';
+import {Unit} from 'src/app/api/models/unit';
+import {UnitDefinition} from 'src/app/api/models/unit-definition';
 import API_URL from 'src/app/config/constants/apiUrl';
+import {CourseService} from './course.service';
+import {
+  ProjectSkillProgressService,
+  SkillFrameworkService,
+  SkillLevelService,
+  SkillService,
+} from './skills';
+import {UnitDefinitionService} from './unit-definition.service';
+import {UnitService} from './unit.service';
 
-export interface SkillLevelDto {
-  id: number;
-  skill_id: number;
-  name: string;
-  rank: number;
-  description: string;
-  skill_code?: string;
-  skill_name?: string;
-  skill_description?: string;
-  framework_id?: number;
-  source?: 'unit_definition' | 'course';
-}
-
-export interface SkillDto {
-  id: number;
-  code: string;
-  name: string;
-  description: string;
-  archived: boolean;
-  levels: SkillLevelDto[];
-}
-
-export interface FrameworkDto {
-  id: number;
-  code: string;
-  name: string;
-  version: string;
-  description: string;
-  archived: boolean;
-  skills: SkillDto[];
-}
-
-export type FrameworkInput = Pick<
-  FrameworkDto,
-  'code' | 'name' | 'version' | 'description' | 'archived'
-> & {
-  id?: number;
-};
-
-export type SkillInput = Pick<SkillDto, 'code' | 'name' | 'description' | 'archived'> & {
-  id?: number;
-};
-
-export type SkillLevelInput = Pick<SkillLevelDto, 'name' | 'rank' | 'description'> & {
-  id?: number;
-};
-
-export interface CourseUnitGroupDto {
-  id: number;
-  name: string;
-  min_units: number;
-  position: number;
-}
-
-export interface CourseUnitDto {
-  unit_definition_id: number;
-  course_unit_group_id: number | null;
-}
-
-export interface CourseDto {
-  id?: number;
-  code: string;
-  name: string;
-  description: string;
-  version: string;
-  kind: 'degree' | 'major' | 'minor';
-  framework_ids: number[];
-  unit_groups: CourseUnitGroupDto[];
-  units: CourseUnitDto[];
-  required_skills: SkillLevelDto[];
-}
-
-export interface UnitDefinitionDto {
-  id?: number;
-  code: string;
-  name: string;
-  description: string;
-  version: string;
-  required_skills: SkillLevelDto[];
-}
-
-export interface SkillEvidenceDto extends SkillLevelDto {
-  evidence_id: number;
-  submitted_at: string;
-  endorsed_at?: string;
-}
-
-export interface SkillProgressDto {
-  unit_definition?: UnitDefinitionDto;
-  tasks: {
-    task_definition_id: number;
-    abbreviation: string;
-    name: string;
-    task_id?: number;
-    status?: TaskStatusEnum;
-    skills: SkillLevelDto[];
-    evidence: SkillEvidenceDto[];
-  }[];
-}
-
-export interface UnitDefinitionOptionsDto extends UnitDefinitionAssignmentDto {
-  options: {id: number; name: string; version: string; required_skill_count: number}[];
-}
-
-export interface UnitDefinitionAssignmentDto {
+type LevelRecord = {id: number; [key: string]: unknown};
+type UnitLinkRecord = {
   unit_id: number;
   unit_definition_id: number | null;
   code: string;
   name: string;
   description: string;
-}
+};
 
 @Injectable({providedIn: 'root'})
 export class CompetencyService {
-  constructor(private http: HttpClient) {}
+  constructor(
+    private http: HttpClient,
+    private frameworksService: SkillFrameworkService,
+    private skillsService: SkillService,
+    private levelsService: SkillLevelService,
+    private coursesService: CourseService,
+    private definitionsService: UnitDefinitionService,
+    private unitsService: UnitService,
+    private progressService: ProjectSkillProgressService,
+  ) {}
 
-  frameworks(): Observable<FrameworkDto[]> {
-    return this.http.get<FrameworkDto[]>(`${API_URL}/skill_frameworks`);
+  frameworks(): Observable<SkillFramework[]> {
+    return this.frameworksService.fetchAll(undefined, {cache: this.frameworksService.cache});
   }
 
-  saveFramework(framework: FrameworkInput): Observable<FrameworkDto> {
-    const {id, ...attributes} = framework;
-    const body = {skill_framework: attributes};
+  saveFramework(framework: SkillFramework): Observable<SkillFramework> {
+    const {id, code, name, version, description, archived} = framework;
+    const body = {skill_framework: {code, name, version, description, archived}};
     return id
-      ? this.http.put<FrameworkDto>(`${API_URL}/skill_frameworks/${id}`, body)
-      : this.http.post<FrameworkDto>(`${API_URL}/skill_frameworks`, body);
+      ? this.frameworksService.update(
+          {id},
+          {
+            body,
+            entity: this.frameworksService.cache.get(id) ?? framework,
+          },
+        )
+      : this.frameworksService.create({}, {body, endpointFormat: 'skill_frameworks'});
   }
 
-  saveSkill(frameworkId: number, skill: SkillInput): Observable<SkillDto> {
-    const {id, ...attributes} = skill;
-    const body = {skill: attributes};
-    return id
-      ? this.http.put<SkillDto>(`${API_URL}/skills/${id}`, body)
-      : this.http.post<SkillDto>(`${API_URL}/skill_frameworks/${frameworkId}/skills`, body);
+  saveSkill(frameworkId: number, skill: Skill): Observable<Skill> {
+    const {id, code, name, description, archived} = skill;
+    const body = {skill: {code, name, description, archived}};
+    const request = id
+      ? this.skillsService.update({id}, {body, entity: this.skillsService.cache.get(id) ?? skill})
+      : this.skillsService.create(
+          {frameworkId},
+          {body, endpointFormat: 'skill_frameworks/:frameworkId:/skills'},
+        );
+    return request.pipe(
+      tap((saved) => {
+        const framework = this.frameworksService.cache.get(frameworkId);
+        if (framework) {
+          saved.framework = framework;
+          framework.skillsCache.add(saved);
+        }
+      }),
+    );
   }
 
-  saveSkillLevel(skillId: number, level: SkillLevelInput): Observable<SkillLevelDto> {
-    const {id, ...attributes} = level;
-    const body = {skill_level: attributes};
-    return id
-      ? this.http.put<SkillLevelDto>(`${API_URL}/skill_levels/${id}`, body)
-      : this.http.post<SkillLevelDto>(`${API_URL}/skills/${skillId}/levels`, body);
+  saveSkillLevel(skillId: number, level: SkillLevel): Observable<SkillLevel> {
+    const {id, name, rank, description} = level;
+    const body = {skill_level: {name, rank, description}};
+    const request = id
+      ? this.levelsService.update({id}, {body, entity: this.levelsService.cache.get(id) ?? level})
+      : this.levelsService.create({skillId}, {body, endpointFormat: 'skills/:skillId:/levels'});
+    return request.pipe(
+      tap((saved) => {
+        const skill = this.skillsService.cache.get(skillId);
+        if (skill) {
+          saved.skill = skill;
+          skill.levelsCache.add(saved);
+        }
+      }),
+    );
   }
 
-  courses(): Observable<CourseDto[]> {
-    return this.http.get<CourseDto[]>(`${API_URL}/courses`);
+  courses(): Observable<Course[]> {
+    return this.coursesService.fetchAll(undefined, {cache: this.coursesService.cache});
   }
 
-  unitDefinitions(): Observable<UnitDefinitionDto[]> {
-    return this.http.get<UnitDefinitionDto[]>(`${API_URL}/unit_definitions`);
+  unitDefinitions(): Observable<UnitDefinition[]> {
+    return this.definitionsService.fetchAll(undefined, {cache: this.definitionsService.cache});
   }
 
-  saveCourse(course: CourseDto, levelIds: number[]): Observable<CourseDto> {
-    const {code, name, description, version, kind, framework_ids} = course;
+  saveCourse(course: Course, levelIds: number[]): Observable<Course> {
+    const {id, code, name, description, version, kind, frameworkIds} = course;
     const body = {
-      course: {code, name, description, version, kind, framework_ids, skill_level_ids: levelIds},
+      course: {
+        code,
+        name,
+        description,
+        version,
+        kind,
+        framework_ids: frameworkIds,
+        skill_level_ids: levelIds,
+      },
     };
-    return course.id
-      ? this.http.put<CourseDto>(`${API_URL}/courses/${course.id}`, body)
-      : this.http.post<CourseDto>(`${API_URL}/courses`, body);
+    return id
+      ? this.coursesService.update(
+          {id},
+          {body, entity: this.coursesService.cache.get(id) ?? course},
+        )
+      : this.coursesService.create({}, {body, endpointFormat: 'courses'});
   }
 
-  addUnitGroup(courseId: number, name: string, minUnits: number): Observable<CourseDto> {
-    return this.http.post<CourseDto>(`${API_URL}/courses/${courseId}/unit_groups`, {
-      unit_group: {name, min_units: minUnits},
-    });
+  addUnitGroup(courseId: number, name: string, minUnits: number): Observable<Course> {
+    return this.updateCourseFromRequest(
+      this.http.post<object>(`${API_URL}/courses/${courseId}/unit_groups`, {
+        unit_group: {name, min_units: minUnits},
+      }),
+    );
   }
 
-  updateUnitGroup(
-    courseId: number,
-    group: Pick<CourseUnitGroupDto, 'id' | 'name' | 'min_units'>,
-  ): Observable<CourseDto> {
-    return this.http.put<CourseDto>(`${API_URL}/courses/${courseId}/unit_groups/${group.id}`, {
-      unit_group: {name: group.name, min_units: group.min_units},
-    });
+  updateUnitGroup(courseId: number, group: CourseUnitGroup): Observable<Course> {
+    return this.updateCourseFromRequest(
+      this.http.put<object>(`${API_URL}/courses/${courseId}/unit_groups/${group.id}`, {
+        unit_group: {name: group.name, min_units: group.minUnits},
+      }),
+    );
   }
 
-  deleteUnitGroup(courseId: number, groupId: number): Observable<CourseDto> {
-    return this.http.delete<CourseDto>(`${API_URL}/courses/${courseId}/unit_groups/${groupId}`);
+  deleteUnitGroup(courseId: number, groupId: number): Observable<Course> {
+    return this.updateCourseFromRequest(
+      this.http.delete<object>(`${API_URL}/courses/${courseId}/unit_groups/${groupId}`),
+    );
   }
 
-  // Adds the unit to the course, or moves it into the group (null = core).
   placeCourseUnit(
     courseId: number,
     unitDefinitionId: number,
     groupId: number | null,
-  ): Observable<CourseDto> {
-    return this.http.put<CourseDto>(
-      `${API_URL}/courses/${courseId}/unit_definitions/${unitDefinitionId}`,
-      groupId ? {course_unit_group_id: groupId} : {},
+  ): Observable<Course> {
+    return this.updateCourseFromRequest(
+      this.http.put<object>(
+        `${API_URL}/courses/${courseId}/unit_definitions/${unitDefinitionId}`,
+        groupId ? {course_unit_group_id: groupId} : {},
+      ),
     );
   }
 
-  removeCourseUnit(courseId: number, unitDefinitionId: number): Observable<CourseDto> {
-    return this.http.delete<CourseDto>(
-      `${API_URL}/courses/${courseId}/unit_definitions/${unitDefinitionId}`,
+  removeCourseUnit(courseId: number, unitDefinitionId: number): Observable<Course> {
+    return this.updateCourseFromRequest(
+      this.http.delete<object>(
+        `${API_URL}/courses/${courseId}/unit_definitions/${unitDefinitionId}`,
+      ),
     );
   }
 
@@ -207,64 +176,121 @@ export class CompetencyService {
     definitionId: number,
     skillId: number,
     levelId: number | null,
-  ): Observable<UnitDefinitionDto> {
+  ): Observable<UnitDefinition> {
     const url = `${API_URL}/unit_definitions/${definitionId}/skills/${skillId}`;
-    return levelId
-      ? this.http.put<UnitDefinitionDto>(url, {skill_level_id: levelId})
-      : this.http.delete<UnitDefinitionDto>(url);
+    const request = levelId
+      ? this.http.put<object>(url, {skill_level_id: levelId})
+      : this.http.delete<object>(url);
+    return request.pipe(
+      map((json) =>
+        this.definitionsService.cache.getOrCreate(json['id'], this.definitionsService, json),
+      ),
+    );
   }
 
-  saveUnitDefinition(
-    definition: UnitDefinitionDto,
-    levelIds: number[],
-  ): Observable<UnitDefinitionDto> {
-    const body = {unit_definition: {...definition, skill_level_ids: levelIds}};
-    return definition.id
-      ? this.http.put<UnitDefinitionDto>(`${API_URL}/unit_definitions/${definition.id}`, body)
-      : this.http.post<UnitDefinitionDto>(`${API_URL}/unit_definitions`, body);
+  saveUnitDefinition(definition: UnitDefinition, levelIds: number[]): Observable<UnitDefinition> {
+    const {id, code, name, description, version} = definition;
+    const body = {unit_definition: {code, name, description, version, skill_level_ids: levelIds}};
+    return id
+      ? this.definitionsService.update(
+          {id},
+          {
+            body,
+            entity: this.definitionsService.cache.get(id) ?? definition,
+          },
+        )
+      : this.definitionsService.create({}, {body, endpointFormat: 'unit_definitions'});
   }
 
-  unitDefinitionOptions(unitId: number): Observable<UnitDefinitionOptionsDto> {
-    return this.http.get<UnitDefinitionOptionsDto>(`${API_URL}/units/${unitId}/unit_definition`);
+  unitDefinitionOptions(unitId: number): Observable<UnitDefinition[]> {
+    return this.http
+      .get<
+        UnitLinkRecord & {
+          options: {id: number; name: string; version: string; required_skill_count: number}[];
+        }
+      >(`${API_URL}/units/${unitId}/unit_definition`)
+      .pipe(
+        map((response) => {
+          this.cacheUnit(response);
+          return response.options.map((option) =>
+            this.definitionsService.cache.getOrCreate(option.id, this.definitionsService, option),
+          );
+        }),
+      );
   }
 
-  assignUnit(unitId: number, unitDefinitionId: number): Observable<UnitDefinitionAssignmentDto> {
-    return this.http.put<UnitDefinitionAssignmentDto>(
-      `${API_URL}/units/${unitId}/unit_definition`,
-      {
+  assignUnit(unitId: number, unitDefinitionId: number): Observable<Unit> {
+    return this.http
+      .put<UnitLinkRecord>(`${API_URL}/units/${unitId}/unit_definition`, {
         unit_definition_id: unitDefinitionId,
-      },
-    );
+      })
+      .pipe(map((response) => this.cacheUnit(response)));
   }
 
-  unassignUnit(unitId: number): Observable<UnitDefinitionAssignmentDto> {
-    return this.http.delete<UnitDefinitionAssignmentDto>(
-      `${API_URL}/units/${unitId}/unit_definition`,
-    );
+  unassignUnit(unitId: number): Observable<Unit> {
+    return this.http
+      .delete<UnitLinkRecord>(`${API_URL}/units/${unitId}/unit_definition`)
+      .pipe(map((response) => this.cacheUnit(response)));
   }
 
-  taskMappings(unitId: number, taskDefinitionId: number): Observable<SkillLevelDto[]> {
-    return this.http.get<SkillLevelDto[]>(
-      `${API_URL}/units/${unitId}/task_definitions/${taskDefinitionId}/skill_mappings`,
-    );
+  taskMappings(unitId: number, taskDefinitionId: number): Observable<SkillLevel[]> {
+    return this.http
+      .get<LevelRecord[]>(
+        `${API_URL}/units/${unitId}/task_definitions/${taskDefinitionId}/skill_mappings`,
+      )
+      .pipe(map((rows) => this.cacheLevels(rows)));
   }
 
-  suggestions(unitId: number): Observable<SkillLevelDto[]> {
-    return this.http.get<SkillLevelDto[]>(`${API_URL}/units/${unitId}/skill_suggestions`);
+  suggestions(unitId: number): Observable<SkillSuggestion[]> {
+    return this.http
+      .get<(LevelRecord & {source: 'unit_definition' | 'course'})[]>(
+        `${API_URL}/units/${unitId}/skill_suggestions`,
+      )
+      .pipe(
+        map((rows) => rows.map((row) => new SkillSuggestion(this.cacheLevel(row), row.source))),
+      );
   }
 
   saveTaskMappings(
     unitId: number,
     taskDefinitionId: number,
     skillLevelIds: number[],
-  ): Observable<SkillLevelDto[]> {
-    return this.http.put<SkillLevelDto[]>(
-      `${API_URL}/units/${unitId}/task_definitions/${taskDefinitionId}/skill_mappings`,
-      {skill_level_ids: skillLevelIds},
+  ): Observable<SkillLevel[]> {
+    return this.http
+      .put<LevelRecord[]>(
+        `${API_URL}/units/${unitId}/task_definitions/${taskDefinitionId}/skill_mappings`,
+        {skill_level_ids: skillLevelIds},
+      )
+      .pipe(map((rows) => this.cacheLevels(rows)));
+  }
+
+  progress(projectId: number): Observable<ProjectSkillProgress> {
+    const progress = this.progressService.cache.get(projectId) ?? new ProjectSkillProgress();
+    progress.id = projectId;
+    return this.progressService.fetch(projectId, {entity: progress});
+  }
+
+  private updateCourseFromRequest(request: Observable<object>): Observable<Course> {
+    return request.pipe(
+      map((json) => this.coursesService.cache.getOrCreate(json['id'], this.coursesService, json)),
     );
   }
 
-  progress(projectId: number): Observable<SkillProgressDto> {
-    return this.http.get<SkillProgressDto>(`${API_URL}/projects/${projectId}/skill_progress`);
+  private cacheUnit(response: UnitLinkRecord): Unit {
+    return this.unitsService.cache.getOrCreate(response.unit_id, this.unitsService, {
+      id: response.unit_id,
+      unit_definition_id: response.unit_definition_id,
+      code: response.code,
+      name: response.name,
+      description: response.description,
+    });
+  }
+
+  private cacheLevel(json: LevelRecord): SkillLevel {
+    return this.levelsService.cache.getOrCreate(json.id, this.levelsService, json);
+  }
+
+  private cacheLevels(rows: LevelRecord[]): SkillLevel[] {
+    return rows.map((row) => this.cacheLevel(row));
   }
 }

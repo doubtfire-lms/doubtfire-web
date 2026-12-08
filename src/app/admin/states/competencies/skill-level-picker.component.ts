@@ -8,7 +8,7 @@ import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
-import {SkillDto, SkillLevelDto} from 'src/app/api/services/competency.service';
+import {Skill, SkillLevel} from 'src/app/api/models/skills';
 
 @Component({
   selector: 'f-skill-level-picker',
@@ -28,7 +28,7 @@ import {SkillDto, SkillLevelDto} from 'src/app/api/services/competency.service';
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class SkillLevelPickerComponent {
-  @Input() skills: SkillDto[] = [];
+  @Input() skills: Skill[] = [];
   // Skill id -> level id, edited in place so the parent's save logic is unchanged.
   @Input() selection: Record<number, number | null> = {};
   // Skills listed first in the search: required ones, then suggested ones.
@@ -37,11 +37,11 @@ export class SkillLevelPickerComponent {
   @Input() disabled = false;
   @Output() selectionUpdated: EventEmitter<void> = new EventEmitter();
 
-  query: string | SkillDto = '';
-  skill?: SkillDto;
+  query: string | Skill = '';
+  skill?: Skill;
   levelId: number | null = null;
 
-  get options(): SkillDto[] {
+  get options(): Skill[] {
     const query = typeof this.query === 'string' ? this.query.trim().toLowerCase() : '';
     return this.skills
       .filter(
@@ -54,52 +54,52 @@ export class SkillLevelPickerComponent {
       .slice(0, 50);
   }
 
-  tagFor(skill: SkillDto): string | undefined {
+  tagFor(skill: Skill): string | undefined {
     if (this.requiredSkillIds.includes(skill.id)) {
       return 'Unit specific';
     }
     return this.suggestedSkillIds.includes(skill.id) ? 'Course specific' : undefined;
   }
 
-  private priority(skill: SkillDto): number {
+  private priority(skill: Skill): number {
     if (this.requiredSkillIds.includes(skill.id)) {
       return 2;
     }
     return this.suggestedSkillIds.includes(skill.id) ? 1 : 0;
   }
 
-  get chips(): {skill: SkillDto; level: SkillLevelDto}[] {
+  get chips(): {skill: Skill; level: SkillLevel}[] {
     return this.skills
       .map((skill) => ({
         skill,
         level: skill.levels.find((level) => level.id === this.selection[skill.id]),
       }))
-      .filter((chip): chip is {skill: SkillDto; level: SkillLevelDto} => !!chip.level)
+      .filter((chip): chip is {skill: Skill; level: SkillLevel} => !!chip.level)
       .sort((a, b) => a.skill.code.localeCompare(b.skill.code));
   }
 
-  displaySkill(skill?: SkillDto | string): string {
+  displaySkill(skill?: Skill | string): string {
     if (typeof skill === 'object') {
       return `${skill.code} · ${skill.name}`;
     }
     return skill ?? '';
   }
 
-  pickSkill(skill: SkillDto): void {
+  pickSkill(skill: Skill): void {
     if (this.disabled) {
       return;
     }
     this.skill = skill;
     this.levelId =
       this.selection[skill.id] ??
-      skill.levels.reduce<SkillLevelDto | undefined>(
+      skill.levels.reduce<SkillLevel | undefined>(
         (lowest, level) => (!lowest || level.rank < lowest.rank ? level : lowest),
         undefined,
       )?.id ??
       null;
   }
 
-  onQueryChange(value: string | SkillDto): void {
+  onQueryChange(value: string | Skill): void {
     if (typeof value === 'string') {
       this.skill = undefined;
       this.levelId = null;
@@ -122,7 +122,7 @@ export class SkillLevelPickerComponent {
     this.selectionUpdated.emit();
   }
 
-  remove(skill: SkillDto): void {
+  remove(skill: Skill): void {
     if (this.disabled) {
       return;
     }
