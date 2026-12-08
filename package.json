@@ -93,7 +93,7 @@
     "@types/canvas-confetti": "^1.6.0",
     "@types/d3": "^7.4.3",
     "@types/dompurify": "^3.2.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/rails__actioncable": "^8.0.3",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.73.0",
