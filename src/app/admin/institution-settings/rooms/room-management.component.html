@@ -27,5 +27,7 @@
 </div>
 
 <div [hidden]="mapper() !== 'room'">
-  <df-room-table-mapper></df-room-table-mapper>
+  @defer (when mapper() === 'room') {
+    <df-room-table-mapper></df-room-table-mapper>
+  }
 </div>

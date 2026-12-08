@@ -1,32 +1,48 @@
 <section aria-label="Single room mapper" class="px-4 pb-4">
-  @if (rooms().length) {
-    <div class="mb-4 overflow-x-auto">
-      <table class="w-full table-fixed text-left">
-        <caption class="text-left">
-          Rooms saved in this session
-        </caption>
+  <section aria-labelledby="saved-image-rooms" class="mt-6">
+    <h3 id="saved-image-rooms">Saved room layouts</h3>
+    @if (listStatus()) {
+      <p role="status">{{ listStatus() }}</p>
+    } @else if (!savedRooms().length) {
+      <p>No room images have been saved.</p>
+    } @else {
+      <table class="w-full text-left" aria-labelledby="saved-image-rooms">
         <thead>
           <tr class="border-b border-gray-300">
-            <th class="p-3 font-medium" scope="col">Campus</th>
-            <th class="p-3 font-medium" scope="col">Building</th>
-            <th class="p-3 font-medium" scope="col">Level</th>
-            <th class="p-3 font-medium" scope="col">Room name or code</th>
+            <th class="p-2" scope="col">Campus</th>
+            <th class="p-2" scope="col">Building</th>
+            <th class="p-2" scope="col">Level</th>
+            <th class="p-2" scope="col">Room</th>
+            <th class="p-2" scope="col">Layout</th>
           </tr>
         </thead>
         <tbody>
-          @for (room of rooms(); track room) {
+          @for (room of savedRooms(); track room.id) {
             <tr class="border-b border-gray-300">
-              <td class="p-3 wrap-anywhere">{{ room.campus.name }}</td>
-              <td class="p-3 wrap-anywhere">{{ room.building }}</td>
-              <td class="p-3 wrap-anywhere">{{ room.level }}</td>
-              <td class="p-3 wrap-anywhere">{{ room.roomCode }}</td>
+              <td class="p-2">{{ campusNames().get(room.campus_id) ?? room.campus_id }}</td>
+              <td class="p-2">{{ room.building }}</td>
+              <td class="p-2">{{ room.level }}</td>
+              <td class="p-2">{{ room.room_code }}</td>
+              <td class="p-2">
+                <button
+                  mat-button
+                  type="button"
+                  [disabled]="saving()"
+                  [attr.aria-pressed]="savedRoom.value?.id === room.id"
+                  [attr.aria-label]="
+                    'View layout for ' + room.building + ' / ' + room.level + ' / ' + room.room_code
+                  "
+                  (click)="savedRoom.setValue(room)"
+                >
+                  View layout
+                </button>
+              </td>
             </tr>
           }
         </tbody>
       </table>
-    </div>
-  }
-
+    }
+  </section>
   @if (campusStatus()) {
     <p role="status">{{ campusStatus() }}</p>
   }
@@ -99,37 +115,47 @@
       <input formControlName="roomCode" matInput maxlength="255" required />
     </mat-form-field>
   </form>
+  @if (savedStatus()) {
+    <p role="status">{{ savedStatus() }}</p>
+  }
   <section aria-label="Room table map" class="my-6" [attr.inert]="saving() ? '' : null">
     <div class="flex flex-wrap items-center gap-3">
-      <h3 class="m-0">Room table map</h3>
-      <input
-        #fileInput
-        accept="image/png,image/jpeg"
-        hidden
-        type="file"
-        (change)="selectPlan(fileInput)"
-      />
-      <button mat-stroked-button type="button" [disabled]="loading()" (click)="fileInput.click()">
-        {{ loading() ? 'Opening image…' : 'Upload floor plan' }}
-      </button>
-      @if (editing()) {
-        <button
-          mat-flat-button
-          type="button"
-          [disabled]="!tables().length"
-          (click)="editing.set(false)"
-        >
-          Done
+      @if (savedRoom.value; as room) {
+        <h3 class="m-0">{{ room.building }} / {{ room.level }} / {{ room.room_code }}</h3>
+        <button mat-button type="button" (click)="savedRoom.reset()">Close layout</button>
+      } @else {
+        <h3 class="m-0">Room table map</h3>
+      }
+      @if (!savedRoom.value) {
+        <input
+          #fileInput
+          accept="image/png,image/jpeg,image/svg+xml"
+          hidden
+          type="file"
+          (change)="selectPlan(fileInput)"
+        />
+        <button mat-stroked-button type="button" [disabled]="loading()" (click)="fileInput.click()">
+          {{ loading() ? 'Opening image…' : 'Upload floor plan' }}
         </button>
-      } @else if (plan()) {
-        <button mat-button type="button" (click)="editing.set(true)">Edit tables</button>
+        @if (editing()) {
+          <button
+            mat-flat-button
+            type="button"
+            [disabled]="!tables().length"
+            (click)="editing.set(false)"
+          >
+            Done
+          </button>
+        } @else if (plan()) {
+          <button mat-button type="button" (click)="editing.set(true)">Edit tables</button>
+        }
       }
     </div>
-    @if (error()) {
+    @if (!savedRoom.value && error()) {
       <p role="alert">{{ error() }}</p>
     }
-    @if (plan(); as floorPlan) {
-      @if (editing()) {
+    @if (savedRoom.value ? savedView()?.plan : plan(); as floorPlan) {
+      @if (editable()) {
         <p>
           Click empty space to add a table. Select a circle to rename or delete it, or drag it to
           move it.
@@ -140,31 +166,31 @@
           class="w-full max-w-2xl min-w-0"
           role="group"
           [attr.aria-label]="
-            editing()
+            editable()
               ? 'Floor plan with editable table markers'
-              : 'Room diagram with ' + tables().length + ' numbered tables'
+              : 'Room diagram with ' + displayedTables().length + ' numbered tables'
           "
           [style.max-width]="'min(42rem, ' + (60 * floorPlan.width) / floorPlan.height + 'vh)'"
         >
-          <div [attr.inert]="editing() ? null : ''">
+          <div [attr.inert]="editable() ? null : ''">
             @let radius = floorPlan.width * tableRadiusFraction;
             <svg
               #map
               class="block w-full"
               role="group"
               [attr.viewBox]="'0 0 ' + floorPlan.width + ' ' + floorPlan.height"
-              [class.cursor-crosshair]="editing()"
+              [class.cursor-crosshair]="editable()"
               (lostpointercapture)="endDrag($event)"
               (pointermove)="moveTable($event, map)"
             >
               <image
                 [attr.height]="floorPlan.height"
                 [attr.href]="floorPlan.url"
-                [attr.opacity]="editing() ? 1 : 0.25"
+                [attr.opacity]="savedView() || editable() ? 1 : 0.25"
                 [attr.width]="floorPlan.width"
                 (click)="addTable($event, map)"
               />
-              @for (table of tables(); track table.id) {
+              @for (table of displayedTables(); track table.id) {
                 <g
                   class="cursor-grab touch-none active:cursor-grabbing"
                   role="button"
@@ -185,9 +211,9 @@
                   <circle
                     fill="#153c5c"
                     [attr.r]="radius"
-                    [attr.stroke]="editing() && table.id === selectedId() ? '#fbbf24' : 'white'"
+                    [attr.stroke]="editable() && table.id === selectedId() ? '#fbbf24' : 'white'"
                     [attr.stroke-width]="
-                      radius * (editing() && table.id === selectedId() ? 0.14 : 0.015)
+                      radius * (editable() && table.id === selectedId() ? 0.14 : 0.015)
                     "
                   />
                   <text
@@ -204,7 +230,7 @@
             </svg>
           </div>
         </div>
-        @if (editing()) {
+        @if (editable()) {
           <div class="w-full md:w-48 md:shrink-0">
             @if (selectedTable(); as table) {
               <form
@@ -231,15 +257,17 @@
       </div>
     }
   </section>
-  <button
-    form="image-room-details"
-    mat-flat-button
-    type="submit"
-    [disabled]="form.invalid || !plan() || loading() || saving()"
-  >
-    {{ saving() ? 'Saving…' : 'Save room and layout' }}
-  </button>
-  @if (roomError()) {
+  @if (!savedRoom.value) {
+    <button
+      form="image-room-details"
+      mat-flat-button
+      type="submit"
+      [disabled]="!!savedRoom.value || form.invalid || !plan() || loading() || saving()"
+    >
+      {{ saving() ? 'Saving…' : 'Save room and layout' }}
+    </button>
+  }
+  @if (!savedRoom.value && roomError()) {
     <p role="alert">{{ roomError() }}</p>
   }
 </section>

@@ -13,26 +13,26 @@ import {MatButtonModule} from '@angular/material/button';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
-import {catchError, distinctUntilChanged, finalize, of, switchMap} from 'rxjs';
+import {
+  Observable,
+  Subject,
+  catchError,
+  distinctUntilChanged,
+  finalize,
+  map,
+  of,
+  startWith,
+  switchMap,
+} from 'rxjs';
 import {Campus, CampusService} from 'src/app/api/models/doubtfire-model';
-import {CampusBuilding, RoomPreviewService} from 'src/app/api/services/room-preview.service';
+import {
+  CampusBuilding,
+  ImageRoom,
+  RoomMarker,
+  RoomPreviewService,
+} from 'src/app/api/services/room-preview.service';
 
-interface RoomDraft {
-  campus: Campus;
-  building: string;
-  level: string;
-  roomCode: string;
-}
-
-interface TableMarker {
-  id: number;
-  label: string;
-  x: number;
-  y: number;
-}
-
-interface FloorPlan {
-  file: File;
+interface PlanImage {
   url: string;
   width: number;
   height: number;
@@ -55,7 +55,6 @@ export class RoomTableMapperComponent {
   protected readonly saving = signal(false);
   protected readonly roomError = signal('');
   protected readonly campuses = signal<Campus[]>([]);
-  protected readonly rooms = signal<RoomDraft[]>([]);
   protected readonly campusStatus = signal('Loading campuses…');
   protected readonly form = new FormGroup({
     campus: new FormControl<Campus | null>(null, Validators.required),
@@ -100,8 +99,19 @@ export class RoomTableMapperComponent {
   });
 
   readonly tableRadiusFraction = 0.03;
-  readonly plan = signal<FloorPlan | null>(null);
-  readonly tables = signal<TableMarker[]>([]);
+  readonly plan = signal<(PlanImage & {file: File}) | null>(null);
+  private readonly refreshSavedRooms = new Subject<void>();
+  protected readonly savedRooms = signal<ImageRoom[]>([]);
+  protected readonly campusNames = computed(
+    () => new Map(this.campuses().map(({id, name}) => [id, name])),
+  );
+  protected readonly savedRoom = new FormControl<ImageRoom | null>(null);
+  protected readonly savedStatus = signal('');
+  protected readonly listStatus = signal('');
+  protected readonly savedView = signal<{plan: PlanImage; tables: RoomMarker[]} | null>(null);
+  protected readonly displayedTables = computed(() => this.savedView()?.tables ?? this.tables());
+  protected readonly editable = computed(() => !this.savedView() && this.editing());
+  readonly tables = signal<RoomMarker[]>([]);
   readonly selectedId = signal<number | null>(null);
   readonly selectedTable = computed(() =>
     this.tables().find((table) => table.id === this.selectedId()),
@@ -143,6 +153,55 @@ export class RoomTableMapperComponent {
       )
       .subscribe((buildings) => this.buildings.set(buildings));
 
+    this.refreshSavedRooms
+      .pipe(
+        startWith(undefined),
+        switchMap(() => {
+          this.listStatus.set('Loading saved rooms…');
+          return this.previewService.listImageRooms().pipe(
+            catchError(() => {
+              this.listStatus.set('Unable to load saved image rooms.');
+              return of(null);
+            }),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((rooms) => {
+        if (rooms) {
+          this.savedRooms.set(rooms);
+          this.listStatus.set('');
+        }
+      });
+
+    this.savedRoom.valueChanges
+      .pipe(
+        switchMap((room) => {
+          const previous = this.savedView();
+          if (previous) URL.revokeObjectURL(previous.plan.url);
+          this.savedView.set(null);
+          this.savedStatus.set('');
+          if (!room) return of(null);
+          this.savedStatus.set('Opening saved layout…');
+          return this.previewService.openImageRoom(room.campus_id, room.id).pipe(
+            switchMap(({layout, image}) =>
+              this.decodeSavedPlan(image).pipe(map((plan) => ({plan, tables: layout.tables}))),
+            ),
+            catchError(() => {
+              this.savedStatus.set('Unable to open this room layout.');
+              return of(null);
+            }),
+          );
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((view) => {
+        if (view) {
+          this.savedView.set(view);
+          this.savedStatus.set('');
+        }
+      });
+
     inject(CampusService)
       .query()
       .pipe(takeUntilDestroyed())
@@ -155,6 +214,8 @@ export class RoomTableMapperComponent {
       });
 
     this.destroyRef.onDestroy(() => {
+      const saved = this.savedView();
+      if (saved) URL.revokeObjectURL(saved.plan.url);
       const plan = this.plan();
       if (plan) {
         URL.revokeObjectURL(plan.url);
@@ -162,10 +223,36 @@ export class RoomTableMapperComponent {
     });
   }
 
+  private decodeSavedPlan(blob: Blob): Observable<PlanImage> {
+    return new Observable((subscriber) => {
+      const url = URL.createObjectURL(blob);
+      const image = new Image();
+      let displayed = false;
+      image.onload = () => {
+        displayed = true;
+        subscriber.next({url, width: image.naturalWidth, height: image.naturalHeight});
+        subscriber.complete();
+      };
+      image.onerror = () => subscriber.error(new Error('Unreadable room image'));
+      image.src = url;
+      return () => {
+        image.onload = image.onerror = null;
+        if (!displayed) URL.revokeObjectURL(url);
+      };
+    });
+  }
+
   protected saveRoom(formDirective: FormGroupDirective): void {
     const {campus, building, level, roomCode} = this.form.getRawValue();
     const plan = this.plan();
-    if (this.form.invalid || !campus || !plan || this.loading() || this.saving()) {
+    if (
+      this.savedRoom.value ||
+      this.form.invalid ||
+      !campus ||
+      !plan ||
+      this.loading() ||
+      this.saving()
+    ) {
       return;
     }
 
@@ -191,13 +278,11 @@ export class RoomTableMapperComponent {
         }),
       )
       .subscribe({
-        next: (room) => {
-          this.rooms.update((rooms) => [
-            ...rooms,
-            {campus, building: room.building, level: room.level, roomCode: room.room_code},
-          ]);
+        next: () => {
           formDirective.resetForm();
+          this.form.controls.campus.setValue(campus);
           this.clearPlan();
+          this.refreshSavedRooms.next();
         },
         error: (err) =>
           this.roomError.set(err.error?.error ?? 'Unable to save the room and layout.'),
@@ -212,8 +297,8 @@ export class RoomTableMapperComponent {
     }
 
     this.error.set('');
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      this.error.set('Choose a PNG or JPEG floor plan.');
+    if (!['image/jpeg', 'image/png', 'image/svg+xml'].includes(file.type)) {
+      this.error.set('Choose a PNG, JPEG, or SVG floor plan.');
       return;
     }
 
@@ -238,7 +323,7 @@ export class RoomTableMapperComponent {
       this.editing.set(true);
     } catch {
       URL.revokeObjectURL(url);
-      this.error.set('This image could not be opened. Choose another PNG or JPEG.');
+      this.error.set('This image could not be opened. Choose another PNG, JPEG, or SVG.');
     } finally {
       this.loading.set(false);
     }
@@ -284,7 +369,7 @@ export class RoomTableMapperComponent {
     this.selectTable(id);
   }
 
-  startDrag(event: PointerEvent, map: Element, table: TableMarker): void {
+  startDrag(event: PointerEvent, map: Element, table: RoomMarker): void {
     const plan = this.plan();
     if (!plan || !(map instanceof SVGSVGElement) || !event.isPrimary || event.button !== 0) {
       return;

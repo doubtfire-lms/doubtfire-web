@@ -1,5 +1,6 @@
 import {HttpClient} from '@angular/common/http';
 import {Injectable, inject} from '@angular/core';
+import {forkJoin} from 'rxjs';
 import API_URL from 'src/app/config/constants/apiUrl';
 
 interface Point {
@@ -11,6 +12,16 @@ interface RoomPreview {
   building: string;
   level: string;
   room_code: string;
+}
+
+export interface ImageRoom extends RoomPreview {
+  id: number;
+  campus_id: number;
+}
+
+export interface RoomMarker extends Point {
+  id: number;
+  label: string;
 }
 
 export interface CampusBuilding {
@@ -27,6 +38,18 @@ export class RoomPreviewService {
 
   listBuildings(campusId: number) {
     return this.http.get<CampusBuilding[]>(`${API_URL}/campuses/${campusId}/buildings`);
+  }
+
+  listImageRooms() {
+    return this.http.get<ImageRoom[]>(`${API_URL}/rooms/image_layouts`);
+  }
+
+  openImageRoom(campusId: number, roomId: number) {
+    const url = `${API_URL}/campuses/${campusId}/rooms/${roomId}/layout`;
+    return forkJoin({
+      layout: this.http.get<{tables: RoomMarker[]}>(url),
+      image: this.http.get(`${url}/image`, {responseType: 'blob'}),
+    });
   }
 
   saveImageRoom(
