@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-50](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-49...v11.1.0-50) (2026-12-08)
+
+
+### Bug Fixes
+
+* load full unit details for project views ([#1858](https://github.com/b0ink/doubtfire-deploy/issues/1858)) ([7204899](https://github.com/b0ink/doubtfire-deploy/commit/7204899175286732647a9d8355cbd2a7164ccdeb))
+* wait for unit before rendering project plan ([#1860](https://github.com/b0ink/doubtfire-deploy/issues/1860)) ([341a187](https://github.com/b0ink/doubtfire-deploy/commit/341a1878214583643c1f15edc8fa80dc03d49ece))
+
 ## [11.1.0-49](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-48...v11.1.0-49) (2026-12-08)
 
 
