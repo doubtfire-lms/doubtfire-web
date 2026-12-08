@@ -156,10 +156,9 @@ describe('AuthenticationService task token refresh', () => {
       auth_token_expiry: string;
     }> = new Subject();
     post.mockReturnValueOnce(pending);
-    demand.next(true);
-    vi.advanceTimersByTime(255_000);
     const callback = vi.fn();
     service.attemptLoginUsingRefreshToken(callback, false);
+    expect(post).toHaveBeenCalledTimes(2);
 
     service.signOut(false);
     pending.next({

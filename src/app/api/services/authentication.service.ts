@@ -355,6 +355,7 @@ export class AuthenticationService implements OnDestroy {
       this.refreshRequest = undefined;
       this.refreshTokenInProgress = false;
       const refreshCallbacks = this.refreshCallbacks.splice(0);
+      refreshCallbacks.forEach(({callback}) => callback(false, true));
       sessionStorage.removeItem('ltiLaunch');
       if (!returnTo) {
         sessionStorage.removeItem(RETURN_TO_KEY);
@@ -383,7 +384,6 @@ export class AuthenticationService implements OnDestroy {
       } else {
         this.angularRouter.navigateByUrl(signInUrl(returnTo));
       }
-      refreshCallbacks.forEach(({callback}) => callback(false, true));
     };
 
     // If we have a token, delete it...
