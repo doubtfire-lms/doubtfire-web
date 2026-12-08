@@ -11,10 +11,8 @@ import {
 import {MatAutocompleteModule} from '@angular/material/autocomplete';
 import {MatButtonModule} from '@angular/material/button';
 import {MatFormFieldModule} from '@angular/material/form-field';
-import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
-import {MatTooltipModule} from '@angular/material/tooltip';
 import {
   Observable,
   Subject,
@@ -49,19 +47,17 @@ interface PlanImage {
     MatAutocompleteModule,
     MatButtonModule,
     MatFormFieldModule,
-    MatIconModule,
     MatInputModule,
     MatSelectModule,
-    MatTooltipModule,
   ],
   templateUrl: './room-table-mapper.component.html',
 })
 export class RoomTableMapperComponent {
   private readonly confirmation = inject(ConfirmationModalService);
   private readonly previewService = inject(RoomPreviewService);
-  protected readonly saving = signal(false);
+  readonly saving = signal(false);
   protected readonly roomError = signal('');
-  protected readonly campuses = signal<Campus[]>([]);
+  readonly campuses = signal<Campus[]>([]);
   protected readonly campusStatus = signal('Loading campuses…');
   protected readonly form = new FormGroup({
     campus: new FormControl<Campus | null>(null, Validators.required),
@@ -114,11 +110,9 @@ export class RoomTableMapperComponent {
   readonly tableRadiusFraction = 0.03;
   readonly plan = signal<(PlanImage & {file: File}) | null>(null);
   private readonly refreshSavedRooms: Subject<void> = new Subject();
-  protected readonly savedRooms = signal<ImageRoom[]>([]);
-  protected readonly campusNames = computed(
-    () => new Map(this.campuses().map(({id, name}) => [id, name])),
-  );
-  protected readonly roomDetails = new FormGroup({
+  readonly savedRooms = signal<ImageRoom[]>([]);
+  readonly campusNames = computed(() => new Map(this.campuses().map(({id, name}) => [id, name])));
+  readonly roomDetails = new FormGroup({
     campus_id: new FormControl<number | null>(null, Validators.required),
     building: new FormControl('', {
       nonNullable: true,
@@ -137,12 +131,12 @@ export class RoomTableMapperComponent {
       validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)],
     }),
   });
-  protected readonly savedRoom: FormControl<ImageRoom | null> = new FormControl(null);
+  readonly savedRoom: FormControl<ImageRoom | null> = new FormControl(null);
   protected readonly savedStatus = signal('');
-  protected readonly listStatus = signal('');
-  protected readonly savedView = signal<(SavedRoomTables & {plan: PlanImage}) | null>(null);
+  readonly listStatus = signal('');
+  readonly savedView = signal<(SavedRoomTables & {plan: PlanImage}) | null>(null);
   private readonly savedTableDraft = signal<RoomMarker[] | null>(null);
-  protected readonly editingSaved = computed(() => this.savedTableDraft() !== null);
+  readonly editingSaved = computed(() => this.savedTableDraft() !== null);
   protected readonly displayedTables = computed(
     () => this.savedTableDraft() ?? this.savedView()?.tables ?? this.tables(),
   );
@@ -353,12 +347,12 @@ export class RoomTableMapperComponent {
       });
   }
 
-  protected openRoomEditor(room: ImageRoom): void {
+  openRoomEditor(room: ImageRoom): void {
     this.roomDetails.reset(room);
     this.savedRoom.setValue(room);
   }
 
-  protected saveRoomEdits(): void {
+  saveRoomEdits(): void {
     const room = this.savedRoom.value;
     const view = this.savedView();
     const draft = this.savedTableDraft();
@@ -395,13 +389,13 @@ export class RoomTableMapperComponent {
       });
   }
 
-  protected closeSavedLayout(): void {
+  closeSavedLayout(): void {
     this.savedTableDraft.set(null);
     this.selectTable(null);
     this.savedRoom.reset();
   }
 
-  protected confirmDeleteLayout(): void {
+  confirmDeleteLayout(): void {
     const room = this.savedRoom.value;
     const view = this.savedView();
     if (!room || !view || this.saving()) {
