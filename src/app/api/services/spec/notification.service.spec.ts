@@ -39,7 +39,7 @@ describe('NotificationService', () => {
               (
                 _identifier: object,
                 _toEvent: unknown,
-                _onReconnect: NotificationCableEvent,
+                _onReconnect: NotificationCableEvent | undefined,
                 onConnectionChange: (connected: boolean) => void,
               ) => {
                 connectionChange = onConnectionChange;
@@ -287,7 +287,7 @@ describe('NotificationService', () => {
       .flush({count: 1});
     expect(latestCount).toBe(1);
 
-    notificationEvents.next('reconnected');
+    connectionChange?.(true);
     vi.advanceTimersByTime(1_000);
     httpMock
       .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))

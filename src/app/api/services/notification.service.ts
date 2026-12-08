@@ -31,7 +31,7 @@ import {AuthenticationService} from './authentication.service';
 import {CableService} from './cable.service';
 import {PaginatedResourceService} from './paginated-resource.service';
 
-export type NotificationCableEvent = 'unread_count_changed' | 'reconnected';
+export type NotificationCableEvent = 'unread_count_changed';
 
 interface NotificationCountResponse {
   count: number;
@@ -109,12 +109,12 @@ export class NotificationService implements OnDestroy {
     ).subscribe();
   }
 
-  // The current user's stream; 'reconnected' means a change may have been missed
+  // Refetch on connection so events missed while disconnected cannot leave a stale count.
   private unreadCountChanges(): Observable<NotificationCableEvent> {
     return this.cable.channelEvents(
       {channel: 'NotificationChannel'},
       (data: {event: NotificationCableEvent}) => data.event,
-      'reconnected' as NotificationCableEvent,
+      undefined,
       (connected) => {
         if (connected) {
           this.stopFallbackPolling();
