@@ -6,6 +6,7 @@ import {CABLE_CONSUMER_FACTORY, CableService} from '../cable.service';
 
 interface Mixin {
   connected: (arg: {reconnected: boolean}) => void;
+  disconnected: (arg: {willAttemptReconnect: boolean}) => void;
   received: (data: {event: string}) => void;
 }
 
@@ -77,6 +78,41 @@ describe('CableService', () => {
     mixins[0].connected({reconnected: true});
 
     expect(received).toEqual(['changed', 'reconnected']);
+  });
+
+  it('resyncs each channel when only the first reconnect confirmation is marked', () => {
+    const first: string[] = [];
+    const second: string[] = [];
+    events('reconnected').subscribe((event) => first.push(event));
+    service
+      .channelEvents(
+        {channel: 'OtherChannel'},
+        (data: {event: string}) => data.event,
+        'reconnected',
+      )
+      .subscribe((event) => second.push(event));
+
+    mixins[0].connected({reconnected: false});
+    mixins[1].connected({reconnected: false});
+    expect(first).toEqual([]);
+    expect(second).toEqual([]);
+
+    mixins[0].disconnected({willAttemptReconnect: true});
+    mixins[1].disconnected({willAttemptReconnect: true});
+    mixins[0].connected({reconnected: true});
+    mixins[1].connected({reconnected: false});
+    expect(first).toEqual(['reconnected']);
+    expect(second).toEqual(['reconnected']);
+  });
+
+  it('resyncs after an interrupted first connection', () => {
+    const received: string[] = [];
+    events('reconnected').subscribe((event) => received.push(event));
+
+    mixins[0].disconnected({willAttemptReconnect: true});
+    mixins[0].connected({reconnected: false});
+
+    expect(received).toEqual(['reconnected']);
   });
 
   it('skips the reconnect marker when none is given', () => {

@@ -117,21 +117,29 @@ export class CableService implements OnDestroy {
 
     const events$ = new Observable<T>((subscriber) => {
       const emit = (event: T) => this.zone.run(() => subscriber.next(event));
+      let hasConnected = false;
+      let connectionInterrupted = false;
       const subscription = this.subscribeTo(identifier, {
         connected: ({reconnected}) => {
+          // Action Cable marks only the first confirmed channel as reconnected.
+          const shouldResync = reconnected || hasConnected || connectionInterrupted;
+          hasConnected = true;
+          connectionInterrupted = false;
           if (onConnectionChange) {
             this.zone.run(() => onConnectionChange(true));
           }
-          if (reconnected && onReconnect !== undefined) {
+          if (shouldResync && onReconnect !== undefined) {
             emit(onReconnect);
           }
         },
         disconnected: () => {
+          connectionInterrupted = true;
           if (onConnectionChange) {
             this.zone.run(() => onConnectionChange(false));
           }
         },
         rejected: () => {
+          connectionInterrupted = true;
           if (onConnectionChange) {
             this.zone.run(() => onConnectionChange(false));
           }
