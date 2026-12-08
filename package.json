@@ -117,7 +117,7 @@
     "vitest": "^5.1.2"
   },
   "optionalDependencies": {
-    "@nx/nx-darwin-arm64": "^24.1.0",
+    "@nx/nx-darwin-arm64": "^24.1.1",
     "@nx/nx-darwin-x64": "^24.1.0",
     "@nx/nx-linux-arm64-gnu": "^24.0.6",
     "@nx/nx-linux-x64-gnu": "^24.0.6",
