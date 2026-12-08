@@ -2,6 +2,127 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-50](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-49...v11.1.0-50) (2026-12-08)
+
+
+### Bug Fixes
+
+* load full unit details for project views ([#1858](https://github.com/b0ink/doubtfire-deploy/issues/1858)) ([7204899](https://github.com/b0ink/doubtfire-deploy/commit/7204899175286732647a9d8355cbd2a7164ccdeb))
+* wait for unit before rendering project plan ([#1860](https://github.com/b0ink/doubtfire-deploy/issues/1860)) ([341a187](https://github.com/b0ink/doubtfire-deploy/commit/341a1878214583643c1f15edc8fa80dc03d49ece))
+
+## [11.1.0-49](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-48...v11.1.0-49) (2026-12-08)
+
+
+### Features
+
+* add live task, presence, and notification updates with Action Cable ([#1203](https://github.com/b0ink/doubtfire-deploy/issues/1203)) ([723a7a8](https://github.com/b0ink/doubtfire-deploy/commit/723a7a8b117853dd7f863bab1cd1051c0ee06942))
+
+
+### Bug Fixes
+
+* handle null settings response on sign-in ([e941b1b](https://github.com/b0ink/doubtfire-deploy/commit/e941b1b71e2a8f9020af4dcc03408457d6a629ff))
+* prevent withdrawn projects from appearing in student views ([#1844](https://github.com/b0ink/doubtfire-deploy/issues/1844)) ([e2854a9](https://github.com/b0ink/doubtfire-deploy/commit/e2854a9d38f8770c5523bfeec23fbb30bb68a3b9))
+
+## [11.1.0-48](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-47...v11.1.0-48) (2026-12-07)
+
+
+### Features
+
+* restore requested route after sign-in ([#1842](https://github.com/b0ink/doubtfire-deploy/issues/1842)) ([a703a6a](https://github.com/b0ink/doubtfire-deploy/commit/a703a6a8988ad7759c3e51b2912c07d33674891a))
+
+
+### Bug Fixes
+
+* explain inbox fallback and preserve task on return ([#1843](https://github.com/b0ink/doubtfire-deploy/issues/1843)) ([13d4849](https://github.com/b0ink/doubtfire-deploy/commit/13d4849cc7e4aa4c6a938b16cd9db5e6164edc4a))
+* handle WAF HTML responses before entity mapping ([e809c9f](https://github.com/b0ink/doubtfire-deploy/commit/e809c9fc5ce81e7a44056807361b10599a2a4341))
+* keep users signed in when token refresh cannot reach the server ([#1839](https://github.com/b0ink/doubtfire-deploy/issues/1839)) ([bb6bcc7](https://github.com/b0ink/doubtfire-deploy/commit/bb6bcc72c6fa26a26fa9a64d1ef2aa877e98b6d3))
+* prevent incomplete projects from crashing the projects table ([f2cfec1](https://github.com/b0ink/doubtfire-deploy/commit/f2cfec12368e894fec02787a4a4da5d55eb90db2))
+
+## [11.1.0-47](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-46...v11.1.0-47) (2026-12-06)
+
+
+### Features
+
+* reject oversized submission files before uploading ([f07ff7e](https://github.com/b0ink/doubtfire-deploy/commit/f07ff7e9021c22acb75c70a32e5623a6a3fd8e91))
+
+## [11.1.0-46](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-45...v11.1.0-46) (2026-12-06)
+
+
+### Bug Fixes
+
+* redirect to home when the project dashboard fails to load ([a675100](https://github.com/b0ink/doubtfire-deploy/commit/a675100ef409d995cdeceed7177c96276f8de932))
+
+## [11.1.0-45](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-44...v11.1.0-45) (2026-12-06)
+
+
+### Bug Fixes
+
+* polyfill Map.getOrInsertComputed for Safari 18 PDFs ([a04d162](https://github.com/b0ink/doubtfire-deploy/commit/a04d16263478923ee04ae2049c9382a51f366baa))
+
+## [11.1.0-44](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-43...v11.1.0-44) (2026-12-06)
+
+
+### Bug Fixes
+
+* load historical unit roles in view all ([#1841](https://github.com/b0ink/doubtfire-deploy/issues/1841)) ([8618c0d](https://github.com/b0ink/doubtfire-deploy/commit/8618c0d7f567b5abd4d28d407b4b237f02bf3dc5))
+
+## [11.1.0-43](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-42...v11.1.0-43) (2026-12-06)
+
+
+### Features
+
+* show date ranges in unit teaching period options ([c66e414](https://github.com/b0ink/doubtfire-deploy/commit/c66e4141482b5bf2c46cc41a5dc1be6666661e4f))
+
+
+### Bug Fixes
+
+* bypass service worker for API requests ([#1840](https://github.com/b0ink/doubtfire-deploy/issues/1840)) ([2849df8](https://github.com/b0ink/doubtfire-deploy/commit/2849df8428337ee46e354a4263a45cc123b1fed7))
+* scope unit content site cache to each unit ([7483f98](https://github.com/b0ink/doubtfire-deploy/commit/7483f98b7fbadd444c7695f6cd62b209d2736a9b))
+* sort unit teaching periods by latest start date ([611b8f5](https://github.com/b0ink/doubtfire-deploy/commit/611b8f53c07c223c9f8c7bb5e70626b537cfc6d9))
+
+## [11.1.0-42](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-41...v11.1.0-42) (2026-12-04)
+
+
+### Bug Fixes
+
+* ignore expected 419 errors in Sentry ([05f2357](https://github.com/b0ink/doubtfire-deploy/commit/05f2357758c19014177805de10ea8039fe492a34))
+* stop the progress dashboard refetching unit content links ([c87351c](https://github.com/b0ink/doubtfire-deploy/commit/c87351c7182252c3c6c821c651596b948de77ab3))
+
+## [11.1.0-41](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-40...v11.1.0-41) (2026-12-04)
+
+
+### Bug Fixes
+
+* refresh PDF worker URL to bypass stale service worker cache ([4fd4f88](https://github.com/b0ink/doubtfire-deploy/commit/4fd4f88fddb53d08a06e351cb2269bfa80c3b384))
+
+## [11.1.0-40](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-39...v11.1.0-40) (2026-12-04)
+
+
+### Bug Fixes
+
+* serve PDF worker modules with JavaScript MIME type ([f4d3d4c](https://github.com/b0ink/doubtfire-deploy/commit/f4d3d4c619b15b50979023cb94576c82344fd25f))
+
+## [11.1.0-39](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-38...v11.1.0-39) (2026-12-04)
+
+
+### Bug Fixes
+
+* stop duplicate and no-response HTTP errors reaching Sentry ([68d9f2f](https://github.com/b0ink/doubtfire-deploy/commit/68d9f2fbe9782fcbb6b620167ef1ab17a1b5980d))
+
+## [11.1.0-38](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-37...v11.1.0-38) (2026-12-04)
+
+
+### Features
+
+* add timetable tab to institution settings ([#1831](https://github.com/b0ink/doubtfire-deploy/issues/1831)) ([48ea4bf](https://github.com/b0ink/doubtfire-deploy/commit/48ea4bf33cd8a6d17a2b7ba41515c4f491509d23))
+* pagination helper ([#1830](https://github.com/b0ink/doubtfire-deploy/issues/1830)) ([465bb94](https://github.com/b0ink/doubtfire-deploy/commit/465bb94433e496c36e8da270345ee0ddb65be0cc))
+
+
+### Bug Fixes
+
+* hide stale users when page loading fails ([b7949c2](https://github.com/b0ink/doubtfire-deploy/commit/b7949c2d7a93df5b3d20591e7f85ed854e1fd372))
+* show full task count range in submission analytics legend ([a2f642c](https://github.com/b0ink/doubtfire-deploy/commit/a2f642c1326b466e200cccc1813d472262d4bb8f))
+
 ## [11.1.0-37](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-36...v11.1.0-37) (2026-12-03)
 
 

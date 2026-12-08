@@ -71,6 +71,7 @@ export class ScormAdapterService {
 
     if (this.context.mode === 'review') {
       this.xhr.open('GET', `${API_URL}/test_attempts/${this.context.attemptId}/review`, false);
+      this.xhr.setRequestHeader('ngsw-bypass', 'true');
       this.xhr.setRequestHeader('Auth-Token', this.context.user.authenticationToken);
       this.xhr.setRequestHeader('Username', this.context.user.username);
 
@@ -97,6 +98,7 @@ export class ScormAdapterService {
       `${API_URL}/projects/${this.context.projectId}/task_def_id/${this.context.taskDefId}/test_attempts/latest`,
       false,
     );
+    this.xhr.setRequestHeader('ngsw-bypass', 'true');
     this.xhr.setRequestHeader('Auth-Token', this.context.user.authenticationToken);
     this.xhr.setRequestHeader('Username', this.context.user.username);
 
@@ -140,6 +142,7 @@ export class ScormAdapterService {
 
     if (!startNewTest) {
       this.xhr.open('PATCH', `${API_URL}/test_attempts/${this.context.attemptId}`, false);
+      this.xhr.setRequestHeader('ngsw-bypass', 'true');
       this.xhr.setRequestHeader('Auth-Token', this.context.user.authenticationToken);
       this.xhr.setRequestHeader('Username', this.context.user.username);
       this.xhr.send();
@@ -162,6 +165,7 @@ export class ScormAdapterService {
         `${API_URL}/projects/${this.context.projectId}/task_def_id/${this.context.taskDefId}/test_attempts`,
         false,
       );
+      this.xhr.setRequestHeader('ngsw-bypass', 'true');
       this.xhr.setRequestHeader('Auth-Token', this.context.user.authenticationToken);
       this.xhr.setRequestHeader('Username', this.context.user.username);
       this.xhr.send();
@@ -201,6 +205,7 @@ export class ScormAdapterService {
     }
 
     this.xhr.open('PATCH', `${API_URL}/test_attempts/${this.context.attemptId}`, false);
+    this.xhr.setRequestHeader('ngsw-bypass', 'true');
     this.xhr.setRequestHeader('Auth-Token', this.context.user.authenticationToken);
     this.xhr.setRequestHeader('Username', this.context.user.username);
     this.xhr.setRequestHeader('Content-Type', 'application/json');
@@ -275,6 +280,7 @@ export class ScormAdapterService {
     }
 
     this.xhr.open('PATCH', `${API_URL}/test_attempts/${this.context.attemptId}`, true);
+    this.xhr.setRequestHeader('ngsw-bypass', 'true');
     this.xhr.setRequestHeader('Auth-Token', this.context.user.authenticationToken);
     this.xhr.setRequestHeader('Username', this.context.user.username);
     this.xhr.setRequestHeader('Content-Type', 'application/json');

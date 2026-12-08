@@ -1,6 +1,7 @@
 import {HttpClient, HttpErrorResponse, HttpEventType, HttpResponse} from '@angular/common/http';
 import {MatDialog} from '@angular/material/dialog';
 import {Subscription} from 'rxjs';
+import {extractWafSupportId} from 'src/app/common/services/waf-response';
 import {SubmissionRequestDeniedModalComponent} from 'src/app/tasks/modals/submission-request-denied-modal/submission-request-denied-modal.component';
 
 /**
@@ -134,18 +135,6 @@ function parseUploadResponse(status: number, responseBody: unknown, externalName
   } catch {
     return responseBody;
   }
-}
-
-function extractWafSupportId(response: unknown): string | null {
-  if (
-    typeof response !== 'string' ||
-    !/Request Rejected/i.test(response) ||
-    !/requested URL was rejected/i.test(response)
-  ) {
-    return null;
-  }
-
-  return /Your support ID is\s*([^<\r\n]+)/i.exec(response)?.[1]?.trim() || null;
 }
 
 function extractUploadError(response: unknown): string {

@@ -1,11 +1,14 @@
-import {AfterViewInit, ChangeDetectionStrategy, Component, ViewChild} from '@angular/core';
-import {MatPaginator} from '@angular/material/paginator';
-import {MatSort, Sort} from '@angular/material/sort';
-import {MatTable, MatTableDataSource} from '@angular/material/table';
-import {finalize} from 'rxjs';
+import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/core';
+import {Sort} from '@angular/material/sort';
+import {Subject, Subscription, debounceTime, distinctUntilChanged} from 'rxjs';
 import {TiiAction} from 'src/app/api/models/doubtfire-model';
-import {TiiActionService} from 'src/app/api/services/tii-action.service';
+import {
+  TiiActionSearchQuery,
+  TiiActionService,
+  TiiActionSortField,
+} from 'src/app/api/services/tii-action.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {PagedList} from 'src/app/common/services/paged-list';
 
 @Component({
   selector: 'f-tii-action-log',
@@ -14,97 +17,80 @@ import {AlertService} from 'src/app/common/services/alert.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class TiiActionLogComponent implements AfterViewInit {
-  @ViewChild(MatTable, {static: false}) table: MatTable<TiiAction>;
-  @ViewChild(MatSort, {static: false}) sort: MatSort;
-  @ViewChild(MatPaginator, {static: false}) paginator: MatPaginator;
-
-  public tiiActionsSource: MatTableDataSource<TiiAction> = new MatTableDataSource([]);
-  public loadingActions = true;
-  public loadError = false;
+export class TiiActionLogComponent implements OnInit, OnDestroy {
+  public readonly actionsPage: PagedList<TiiAction, TiiActionSearchQuery>;
   public readonly skeletonRows = Array.from({length: 6}, (_, index) => index);
-  public selectedTaskDefinition: TiiAction | null = null;
-  public columns: string[] = [
+  public readonly columns: string[] = [
     'type',
     'lastRun',
     'retries',
     'retry',
     'errorMessage',
     'tiiActionTools',
-  ]; //, 'complete', 'retries', 'lastRun', 'errorCode', 'log', 'tiiActionAction'];
-  public filter: string;
+  ];
+  public filter = '';
+  public selectedTaskDefinition: TiiAction | null = null;
+
+  private readonly filter$: Subject<string> = new Subject();
+  private filterSubscription?: Subscription;
 
   constructor(
-    private tiiActionService: TiiActionService,
-    private alertService: AlertService,
-  ) {}
-
-  ngAfterViewInit(): void {
-    this.tiiActionsSource.paginator = this.paginator;
-    this.tiiActionsSource.sort = this.sort;
-    this.tiiActionsSource.filterPredicate = (
-      data: TiiAction & {matches(filter: string): boolean},
-      filter: string,
-    ) => data.matches(filter);
-    this.tiiActionService
-      .query()
-      .pipe(finalize(() => (this.loadingActions = false)))
-      .subscribe({
-        next: (actions) => {
-          this.tiiActionsSource.data = actions;
-        },
-        error: () => {
-          this.loadError = true;
-        },
-      });
-  }
-
-  public sortData(sort: Sort) {
-    const data = this.tiiActionsSource.data;
-
-    if (!sort.active || sort.direction === '') {
-      this.tiiActionsSource.data = data;
-      return;
-    }
-
-    this.tiiActionsSource.data = data.sort((a, b) => {
-      const isAsc = sort.direction === 'asc';
-      switch (sort.active) {
-        case 'type':
-          return this.compare(a.type, b.type, isAsc);
-        default:
-          return 0;
-      }
+    private readonly tiiActionService: TiiActionService,
+    private readonly alertService: AlertService,
+  ) {
+    this.actionsPage = new PagedList((query) => this.tiiActionService.getActionsPage(query), {
+      page: 1,
+      perPage: 25,
+      sort: 'updated_at',
+      direction: 'desc',
     });
   }
 
-  public compare(a: number | string, b: number | string, isAsc: boolean): number {
-    return (a < b ? -1 : 1) * (isAsc ? 1 : -1);
+  ngOnInit(): void {
+    this.filterSubscription = this.filter$
+      .pipe(debounceTime(300), distinctUntilChanged())
+      .subscribe((query) => this.actionsPage.updateQuery({query}, true));
+    this.actionsPage.reload();
   }
 
-  applyFilter(filterValue: string) {
-    this.tiiActionsSource.filter = filterValue.trim().toLowerCase();
+  ngOnDestroy(): void {
+    this.filterSubscription?.unsubscribe();
+    this.actionsPage.destroy();
+  }
 
-    if (this.tiiActionsSource.paginator) {
-      this.tiiActionsSource.paginator.firstPage();
+  public sortData(sort: Sort): void {
+    const sortableFields: Record<string, TiiActionSortField> = {
+      type: 'type',
+      lastRun: 'last_run',
+      retries: 'retries',
+      complete: 'complete',
+    };
+    const field = sortableFields[sort.active];
+    if (sort.direction && !field) {
+      return;
     }
+
+    this.actionsPage.updateQuery(
+      sort.direction
+        ? {sort: field, direction: sort.direction}
+        : {sort: 'updated_at', direction: 'desc'},
+      true,
+    );
   }
 
-  public retryAction(action: TiiAction) {
-    this.tiiActionService
-      .put(action, {
-        body: {
-          action: 'retry',
-        },
-      })
-      .subscribe({
-        next: () => {
-          action.retry = true;
-          this.alertService.success('Action has been queued for retry');
-        },
-        error: (error) => {
-          this.alertService.error(`Failed to queue action for retry: ${error}`);
-        },
-      });
+  public applyFilter(filterValue: string): void {
+    this.filter$.next(filterValue.trim());
+  }
+
+  public retryAction(action: TiiAction): void {
+    this.tiiActionService.put(action, {body: {action: 'retry'}}).subscribe({
+      next: () => {
+        action.retry = true;
+        this.alertService.success('Action has been queued for retry');
+      },
+      error: (error) => {
+        this.alertService.error(`Failed to queue action for retry: ${error}`);
+      },
+    });
   }
 }

@@ -11,9 +11,26 @@ import {
   Output,
 } from '@angular/core';
 import {ActivatedRoute, Router} from '@angular/router';
-import {BehaviorSubject, Observable, Subject, first, of, takeUntil} from 'rxjs';
+import {
+  BehaviorSubject,
+  EMPTY,
+  Observable,
+  Subject,
+  Subscription,
+  catchError,
+  filter,
+  first,
+  groupBy,
+  map,
+  mergeMap,
+  of,
+  switchMap,
+  takeUntil,
+} from 'rxjs';
 import {Project, TaskDefinition} from 'src/app/api/models/doubtfire-model';
 import {ProjectService} from 'src/app/api/services/project.service';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
+import {TaskService} from 'src/app/api/services/task.service';
 import {UnitService} from 'src/app/api/services/unit.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
@@ -55,6 +72,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
 
   private readonly plannerPromptCooldownMs = 10 * 60 * 1000; //10 minutes
   private projectReady = false;
+  private projectEventsSub: Subscription;
 
   projectTasks = [];
 
@@ -66,6 +84,8 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     private breakpointObserver: BreakpointObserver,
+    private taskEventsService: TaskEventsService,
+    private taskService: TaskService,
     private confirmationModalService: ConfirmationModalService,
   ) {}
 
@@ -176,6 +196,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     document.body.classList.remove('split-pane-resizing');
+    this.projectEventsSub?.unsubscribe();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -198,7 +219,12 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
           mappingCompleteCallback: (project: Project) => this.loadUnit(project),
         },
       )
-      .subscribe();
+      .subscribe({
+        error: () => {
+          this.projectService.cache.delete(projectId);
+          this.router.navigate(['/home']);
+        },
+      });
   }
 
   private loadUnit(project: Project): void {
@@ -208,7 +234,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.unitService.get(unitId).subscribe({
+    this.unitService.loadDetails(unitId).subscribe({
       next: (unit) => {
         project.unit = unit;
         unit.studentCache.add(project);
@@ -224,6 +250,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     this.projectReady = true;
     this.globalStateService.setView(ViewType.PROJECT, project);
     this.projectSubject.next(project);
+    this.watchProjectEvents(project);
 
     const overdueTasks = project
       .activeTasks()
@@ -259,5 +286,38 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
         );
       }
     }
+  }
+
+  // Keeps each task's status and unread count in the list current
+  private watchProjectEvents(project: Project): void {
+    this.projectEventsSub?.unsubscribe();
+    this.projectEventsSub = this.taskEventsService
+      .projectEventsFor(project)
+      .pipe(
+        map(({event, taskDefinitionId}) => {
+          const task = project.findTaskForDefinition(taskDefinitionId);
+          const commentsInView =
+            this.selectedTaskDefinition$.value?.id === taskDefinitionId &&
+            !this.commentsPanelCollapsed &&
+            !document.hidden;
+          return {task, skip: event === 'comment_created' && commentsInView};
+        }),
+        // The visible comments viewer marks new comments read; refreshing too could race it back to unread
+        filter(({task, skip}) => !!task && !skip),
+        groupBy(({task}) => task.definition.id),
+        mergeMap((taskEvents) =>
+          taskEvents.pipe(
+            switchMap(({task}) =>
+              this.taskService.refreshTask(task).pipe(
+                catchError((error) => {
+                  console.error('Failed to refresh task after project event', error);
+                  return EMPTY;
+                }),
+              ),
+            ),
+          ),
+        ),
+      )
+      .subscribe();
   }
 }

@@ -109,7 +109,11 @@
                 </span>
               }
             </span>
-            @if (row.invalid) {
+            @if (row.invalid && row.tooLarge) {
+              <span class="text-sm text-red-600">
+                File is too large. The limit is {{ maxFileSizeMb }} MB per file.
+              </span>
+            } @else if (row.invalid) {
               <span class="text-sm text-red-600">
                 Invalid file. Accepts: {{ acceptedList(row) }}
               </span>

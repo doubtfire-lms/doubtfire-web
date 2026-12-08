@@ -62,6 +62,7 @@
 
         <f-submission-file-upload
           [files]="fileRequirements"
+          [maxFileSize]="maxFileSize"
           [onBeforeUpload]="onBeforeUpload"
           [onClickFailureCancel]="cancel"
           [onComplete]="onUploadComplete"

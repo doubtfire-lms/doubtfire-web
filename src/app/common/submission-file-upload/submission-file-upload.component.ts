@@ -42,6 +42,8 @@ export interface SubmissionFileRow {
   file: File | null;
   previewUrl: string | null;
   invalid: boolean;
+  /** True when the rejected file was over the size limit (otherwise it was the wrong type). */
+  tooLarge: boolean;
   dragOver: boolean;
   /** True while the row still holds the file kept from the last submission. */
   fromLastSubmission: boolean;
@@ -83,6 +85,8 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   @Input() payload?: unknown;
   /** Address of the last submission's files; set only when resubmitting after Fix & Resubmit. */
   @Input() previousFilesUrl?: string;
+  /** Per-file limit in bytes; larger files are rejected before upload. */
+  @Input() maxFileSize?: number | null;
 
   @Input() onBeforeUpload?: () => void;
   @Input() onSuccess?: (response) => void;
@@ -217,9 +221,18 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
     input.value = '';
   }
 
+  public get maxFileSizeMb(): number | null {
+    return this.maxFileSize ? Math.floor(this.maxFileSize / 1_000_000) : null;
+  }
+
   public setFile(row: SubmissionFileRow, file: File): void {
     if (!this.isAcceptedFile(row, file)) {
-      this.showInvalidFile(row);
+      this.showInvalidFile(row, false);
+      return;
+    }
+
+    if (this.maxFileSize && file.size > this.maxFileSize) {
+      this.showInvalidFile(row, true);
       return;
     }
 
@@ -384,6 +397,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
         file: null,
         previewUrl: null,
         invalid: false,
+        tooLarge: false,
         dragOver: false,
         fromLastSubmission: false,
         sha256: null,
@@ -523,13 +537,15 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
     return dot >= 0 ? fileName.slice(dot + 1).toLowerCase() : '';
   }
 
-  private showInvalidFile(row: SubmissionFileRow): void {
+  private showInvalidFile(row: SubmissionFileRow, tooLarge: boolean): void {
     this.clearInvalidFile(row);
     row.invalid = true;
+    row.tooLarge = tooLarge;
     this.invalidTimers.set(
       row.key,
       setTimeout(() => {
         row.invalid = false;
+        row.tooLarge = false;
         this.invalidTimers.delete(row.key);
       }, INVALID_FILE_MESSAGE_MS),
     );
@@ -542,6 +558,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
       this.invalidTimers.delete(row.key);
     }
     row.invalid = false;
+    row.tooLarge = false;
   }
 
   private revokePreview(row: SubmissionFileRow): void {
