@@ -4,7 +4,11 @@ import {OverseerImage, UnitService} from 'src/app/api/models/doubtfire-model';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {TeachingPeriod} from 'src/app/api/models/teaching-period';
 import {GradeDefinition, Unit} from 'src/app/api/models/unit';
-import {CompetencyService, UnitDefinitionOptionsDto} from 'src/app/api/services/competency.service';
+import {
+  CompetencyService,
+  UnitDefinitionAssignmentDto,
+  UnitDefinitionOptionsDto,
+} from 'src/app/api/services/competency.service';
 import {TaskDefinitionService} from 'src/app/api/services/task-definition.service';
 import {TeachingPeriodService} from 'src/app/api/services/teaching-period.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
@@ -40,6 +44,8 @@ export class UnitDetailsEditorComponent implements OnInit {
   public dockerImages: OverseerImage[];
   public unitDefinitionId: number | null = null;
   public unitDefinitionOptions: UnitDefinitionOptionsDto['options'] = [];
+  public unitDefinitionLoading = true;
+  public unitDefinitionSaving = false;
   public editingGradeId: string | null = null;
   public readonly gradeDefinitionColumns = ['index', 'label', 'abbreviation', 'order', 'actions'];
   private editingGradeDefinitions: GradeDefinition[] | null = null;
@@ -206,6 +212,7 @@ export class UnitDetailsEditorComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.unitDefinitionId = this.unit.unitDefinitionId ?? null;
     this.teachingPeriodService.query().subscribe((periods) => {
       this.teachingPeriods = [...periods].sort(
         (a, b) => b.startDate.getTime() - a.startDate.getTime(),
@@ -220,21 +227,32 @@ export class UnitDetailsEditorComponent implements OnInit {
       this.dockerImages = images;
     });
 
-    this.competencies.unitDefinitionOptions(this.unit.id).subscribe((result) => {
-      this.unitDefinitionId = result.unit_definition_id;
-      this.unitDefinitionOptions = result.options;
+    this.competencies.unitDefinitionOptions(this.unit.id).subscribe({
+      next: (result) => {
+        this.applyUnitDefinitionDetails(result);
+        this.unitDefinitionOptions = result.options;
+        this.unitDefinitionLoading = false;
+      },
+      error: () => {
+        this.alertsService.error(
+          'Could not load unit definition details. Reload to edit the unit.',
+          6000,
+        );
+      },
     });
   }
 
   setUnitDefinition(definitionId: number | null): void {
     const previousId = this.unitDefinitionId;
     this.unitDefinitionId = definitionId;
+    this.unitDefinitionSaving = true;
     const request = definitionId
       ? this.competencies.assignUnit(this.unit.id, definitionId)
       : this.competencies.unassignUnit(this.unit.id);
     request.subscribe({
       next: (assignment) => {
-        this.unitDefinitionId = assignment.unit_definition_id;
+        this.applyUnitDefinitionDetails(assignment);
+        this.unitDefinitionSaving = false;
         if (assignment.unit_definition_id === definitionId) {
           this.alertsService.success('Unit definition updated.', 2000);
         } else {
@@ -243,9 +261,18 @@ export class UnitDetailsEditorComponent implements OnInit {
       },
       error: (response) => {
         this.unitDefinitionId = previousId;
+        this.unitDefinitionSaving = false;
         this.alertsService.error(`Failed to update unit definition. ${response}`, 6000);
       },
     });
+  }
+
+  private applyUnitDefinitionDetails(details: UnitDefinitionAssignmentDto): void {
+    this.unitDefinitionId = details.unit_definition_id;
+    this.unit.unitDefinitionId = details.unit_definition_id;
+    this.unit.code = details.code;
+    this.unit.name = details.name;
+    this.unit.description = details.description;
   }
 
   addD2lData() {

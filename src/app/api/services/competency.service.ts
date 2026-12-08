@@ -104,14 +104,16 @@ export interface SkillProgressDto {
   }[];
 }
 
-export interface UnitDefinitionOptionsDto {
-  unit_definition_id: number | null;
+export interface UnitDefinitionOptionsDto extends UnitDefinitionAssignmentDto {
   options: {id: number; name: string; version: string; required_skill_count: number}[];
 }
 
 export interface UnitDefinitionAssignmentDto {
   unit_id: number;
   unit_definition_id: number | null;
+  code: string;
+  name: string;
+  description: string;
 }
 
 @Injectable({providedIn: 'root'})

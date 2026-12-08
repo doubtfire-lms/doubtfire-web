@@ -6,18 +6,39 @@
   <mat-card appearance="outlined" class="gap-1 p-4">
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Code</mat-label>
-      <input matInput required [(ngModel)]="unit.code" />
+      <input
+        matInput
+        required
+        [disabled]="unitDefinitionLoading || unitDefinitionSaving || unitDefinitionId !== null"
+        [(ngModel)]="unit.code"
+      />
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Name</mat-label>
-      <input matInput required [(ngModel)]="unit.name" />
+      <input
+        matInput
+        required
+        [disabled]="unitDefinitionLoading || unitDefinitionSaving || unitDefinitionId !== null"
+        [(ngModel)]="unit.name"
+      />
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Description</mat-label>
-      <textarea matInput required [(ngModel)]="unit.description"></textarea>
+      <textarea
+        matInput
+        required
+        [disabled]="unitDefinitionLoading || unitDefinitionSaving || unitDefinitionId !== null"
+        [(ngModel)]="unit.description"
+      ></textarea>
     </mat-form-field>
+    @if (unitDefinitionId !== null) {
+      <p class="text-sm text-gray-600">
+        Code, name and description are managed by the linked unit definition. Unlink it to edit
+        these details for this offering.
+      </p>
+    }
   </mat-card>
 
   <mat-card appearance="outlined" class="gap-1 p-4">
@@ -30,7 +51,11 @@
     </div>
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Unit definition version</mat-label>
-      <mat-select [ngModel]="unitDefinitionId" (ngModelChange)="setUnitDefinition($event)">
+      <mat-select
+        [disabled]="unitDefinitionLoading || unitDefinitionSaving"
+        [ngModel]="unitDefinitionId"
+        (ngModelChange)="setUnitDefinition($event)"
+      >
         <mat-option [value]="null">None</mat-option>
         @for (option of unitDefinitionOptions; track option.id) {
           <mat-option [value]="option.id">

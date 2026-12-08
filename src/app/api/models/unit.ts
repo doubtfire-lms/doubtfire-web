@@ -76,6 +76,7 @@ export class Unit extends Entity {
   code: string;
   name: string;
   description: string;
+  unitDefinitionId: number | null;
 
   active: boolean;
 

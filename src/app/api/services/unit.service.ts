@@ -93,6 +93,7 @@ export class UnitService extends CachedEntityService<Unit> {
       'code',
       'name',
       'description',
+      'unitDefinitionId',
       'active',
       'myRole',
       {
