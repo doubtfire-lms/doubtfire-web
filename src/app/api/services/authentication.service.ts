@@ -47,6 +47,8 @@ export class AuthenticationService implements OnDestroy {
   private tokenReceivedAt = 0;
   private visibleSince = Date.now();
   private readonly refreshJitterMs = Math.random() * 15_000;
+  private refreshGeneration = 0;
+  private refreshRequest?: Subscription;
   private refreshTokenInProgress = false;
   private refreshCallbacks: {
     callback: (result: boolean, transientFailure?: boolean) => void;
@@ -104,10 +106,14 @@ export class AuthenticationService implements OnDestroy {
       return;
     }
     this.refreshTokenInProgress = true;
+    const refreshGeneration = this.refreshGeneration;
 
     // Attempt to get an access token using the refresh token cookie
-    this.httpClient.post(this.AUTH_URL + '/access-token', {}).subscribe({
+    this.refreshRequest = this.httpClient.post(this.AUTH_URL + '/access-token', {}).subscribe({
       next: (response: AuthResponse | null) => {
+        if (refreshGeneration !== this.refreshGeneration) {
+          return;
+        }
         const callbacks = this.refreshCallbacks.splice(0);
         this.refreshTokenInProgress = false;
         if (response && response.auth_token) {
@@ -122,6 +128,9 @@ export class AuthenticationService implements OnDestroy {
         }
       },
       error: (error: unknown) => {
+        if (refreshGeneration !== this.refreshGeneration) {
+          return;
+        }
         const callbacks = this.refreshCallbacks.splice(0);
         this.refreshTokenInProgress = false;
         // Keep the session when the server could not answer; the refresh cookie may still be valid.
@@ -340,6 +349,12 @@ export class AuthenticationService implements OnDestroy {
     this.stopTaskTokenRefresh();
     // This function is called after the token is deleted...
     const doSignOut = () => {
+      // A refresh response that arrives after sign-out must not restore the user or Cable.
+      this.refreshGeneration += 1;
+      this.refreshRequest?.unsubscribe();
+      this.refreshRequest = undefined;
+      this.refreshTokenInProgress = false;
+      const refreshCallbacks = this.refreshCallbacks.splice(0);
       sessionStorage.removeItem('ltiLaunch');
       if (!returnTo) {
         sessionStorage.removeItem(RETURN_TO_KEY);
@@ -368,6 +383,7 @@ export class AuthenticationService implements OnDestroy {
       } else {
         this.angularRouter.navigateByUrl(signInUrl(returnTo));
       }
+      refreshCallbacks.forEach(({callback}) => callback(false, true));
     };
 
     // If we have a token, delete it...

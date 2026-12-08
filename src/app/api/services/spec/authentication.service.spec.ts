@@ -8,8 +8,20 @@ import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {AuthenticationService} from '../authentication.service';
 import {CableService} from '../cable.service';
 
+vi.mock('src/app/app-injector', () => ({
+  AppInjector: {
+    get: () => ({
+      clearUnitsAndProjects: () => undefined,
+      hideHeader: () => undefined,
+      setView: () => undefined,
+    }),
+  },
+}));
+
 describe('AuthenticationService task token refresh', () => {
   let service: AuthenticationService;
+  let userService: UserService;
+  let anonymousUser: {id?: number};
   let demand: BehaviorSubject<boolean>;
   let post: ReturnType<typeof vi.fn>;
   let cable: CableService;
@@ -36,9 +48,11 @@ describe('AuthenticationService task token refresh', () => {
       authenticationToken: 'old-token',
       authenticationTokenExpiry: new Date(Date.now() + 300_000).toISOString(),
     };
-    const userService = {
+    anonymousUser = {};
+    userService = {
       currentUser: user,
-      cache: {getOrCreate: vi.fn(() => user)},
+      anonymousUser,
+      cache: {getOrCreate: vi.fn(() => user), clear: vi.fn()},
     } as unknown as UserService;
     let tokenNumber = 0;
     post = vi.fn(() =>
@@ -49,10 +63,10 @@ describe('AuthenticationService task token refresh', () => {
       }),
     );
     service = new AuthenticationService(
-      {post} as unknown as HttpClient,
+      {post, delete: vi.fn(() => of(null))} as unknown as HttpClient,
       userService,
       {} as AlertService,
-      {} as Router,
+      {navigateByUrl: vi.fn()} as unknown as Router,
       {API_URL: '/api'} as DoubtfireConstants,
       cable,
     );
@@ -133,5 +147,31 @@ describe('AuthenticationService task token refresh', () => {
     pending.complete();
     expect(completed).toHaveBeenCalledWith(true);
     expect(cable.setUser).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores a refresh response that arrives after sign-out', () => {
+    const pending: Subject<{
+      user: {id: number};
+      auth_token: string;
+      auth_token_expiry: string;
+    }> = new Subject();
+    post.mockReturnValueOnce(pending);
+    demand.next(true);
+    vi.advanceTimersByTime(255_000);
+    const callback = vi.fn();
+    service.attemptLoginUsingRefreshToken(callback, false);
+
+    service.signOut(false);
+    pending.next({
+      user: {id: 1},
+      auth_token: 'late-token',
+      auth_token_expiry: new Date(Date.now() + 300_000).toISOString(),
+    });
+    pending.complete();
+
+    expect(userService.currentUser).toBe(anonymousUser);
+    expect(cable.clearUser).toHaveBeenCalledOnce();
+    expect(cable.setUser).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith(false, true);
   });
 });
