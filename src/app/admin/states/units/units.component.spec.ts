@@ -4,6 +4,7 @@ import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {ActivatedRoute} from '@angular/router';
 import {Project} from 'src/app/api/models/project';
 import {Unit} from 'src/app/api/models/unit';
+import {ProjectService} from 'src/app/api/services/project.service';
 import {UnitRoleService} from 'src/app/api/services/unit-role.service';
 import {UnitService} from 'src/app/api/services/unit.service';
 import {AlertService} from 'src/app/common/services/alert.service';
@@ -23,6 +24,7 @@ describe('FUnitsComponent', () => {
       providers: [
         {provide: CreateNewUnitModal, useValue: emptyProvider},
         {provide: GlobalStateService, useValue: emptyProvider},
+        {provide: ProjectService, useValue: emptyProvider},
         {provide: UnitRoleService, useValue: emptyProvider},
         {provide: UnitService, useValue: emptyProvider},
         {provide: ActivatedRoute, useValue: emptyProvider},

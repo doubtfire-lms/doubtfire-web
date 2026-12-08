@@ -200,10 +200,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
       )
       .subscribe({
         error: () => {
-          const cachedProject = this.projectService.cache.get(projectId);
-          if (cachedProject && !cachedProject.unit) {
-            this.projectService.cache.delete(projectId);
-          }
+          this.projectService.cache.delete(projectId);
           this.router.navigate(['/home']);
         },
       });
