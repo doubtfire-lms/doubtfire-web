@@ -234,7 +234,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.unitService.get(unitId).subscribe({
+    this.unitService.loadDetails(unitId).subscribe({
       next: (unit) => {
         project.unit = unit;
         unit.studentCache.add(project);
