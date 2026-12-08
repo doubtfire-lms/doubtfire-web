@@ -336,7 +336,7 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
   readonly availableRooms = signal<AvailableRoom[]>([]);
   readonly roomLookupError = signal('');
   private roomLookup?: Subscription;
-  readonly assignments = new Map<string, AvailableRoom>();
+  readonly assignments: Map<string, AvailableRoom> = new Map();
 
   private loadAvailableRooms(campusId: number): void {
     this.roomLookup?.unsubscribe();
@@ -548,7 +548,9 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
       .subscribe({
         next: (response) => {
           this.revision.set(response.revision);
-          for (const room of rooms) room.name = this.assignment(room)?.room_code ?? room.name;
+          for (const room of rooms) {
+            room.name = this.assignment(room)?.room_code ?? room.name;
+          }
           this.loadAvailableRooms(campusId);
           this.rememberRooms(rooms);
           this.savedLayerIds = layerIds;
