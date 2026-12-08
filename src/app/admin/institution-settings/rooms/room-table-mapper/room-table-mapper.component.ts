@@ -60,15 +60,19 @@ export class RoomTableMapperComponent {
     campus: new FormControl<Campus | null>(null, Validators.required),
     building: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)],
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(50)],
+    }),
+    buildingName: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)],
     }),
     level: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(50)],
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(10)],
     }),
     roomCode: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)],
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)],
     }),
   });
 
@@ -85,12 +89,14 @@ export class RoomTableMapperComponent {
         code.toLowerCase().includes(query) || full_name.toLowerCase().includes(query),
     );
   });
-  protected readonly levelOptions = computed(() => {
+  private readonly selectedBuilding = computed(() => {
     const code = this.buildingCode().trim().toLowerCase();
-    const building = this.buildings().find((item) => item.code.toLowerCase() === code);
+    return this.buildings().find((item) => item.code.toLowerCase() === code);
+  });
+  protected readonly levelOptions = computed(() => {
     const query = this.levelCode().trim().toLowerCase();
     return (
-      building?.floors.filter(
+      this.selectedBuilding()?.floors.filter(
         (floor) =>
           floor.code.toLowerCase().includes(query) ||
           floor.display_name.toLowerCase().includes(query),
@@ -127,13 +133,17 @@ export class RoomTableMapperComponent {
   constructor() {
     this.form.controls.building.valueChanges
       .pipe(distinctUntilChanged(), takeUntilDestroyed())
-      .subscribe(() => this.form.controls.level.reset());
+      .subscribe(() => {
+        this.form.controls.level.reset();
+        this.form.controls.buildingName.reset(this.savedBuildingName());
+      });
 
     this.form.controls.campus.valueChanges
       .pipe(
         distinctUntilChanged(),
         switchMap((campus) => {
           this.form.controls.building.reset();
+          this.form.controls.buildingName.reset();
           this.form.controls.level.reset();
           this.buildings.set([]);
           this.buildingStatus.set('');
@@ -143,7 +153,7 @@ export class RoomTableMapperComponent {
           return this.previewService.listBuildings(campus.id).pipe(
             catchError(() => {
               this.buildingStatus.set(
-                'Unable to load saved buildings. Enter the building code and level manually.',
+                'Unable to load saved buildings. Enter the building details manually.',
               );
               return of([]);
             }),
@@ -151,7 +161,13 @@ export class RoomTableMapperComponent {
         }),
         takeUntilDestroyed(),
       )
-      .subscribe((buildings) => this.buildings.set(buildings));
+      .subscribe((buildings) => {
+        this.buildings.set(buildings);
+        const name = this.savedBuildingName();
+        if (name && this.form.controls.buildingName.pristine) {
+          this.form.controls.buildingName.setValue(name);
+        }
+      });
 
     this.refreshSavedRooms
       .pipe(
@@ -242,8 +258,13 @@ export class RoomTableMapperComponent {
     });
   }
 
+  private savedBuildingName(): string {
+    const building = this.selectedBuilding();
+    return building && building.full_name !== building.code ? building.full_name : '';
+  }
+
   protected saveRoom(formDirective: FormGroupDirective): void {
-    const {campus, building, level, roomCode} = this.form.getRawValue();
+    const {campus, building, buildingName, level, roomCode} = this.form.getRawValue();
     const plan = this.plan();
     if (
       this.savedRoom.value ||
@@ -264,6 +285,7 @@ export class RoomTableMapperComponent {
         campus.id,
         {
           building,
+          building_name: buildingName.trim(),
           level,
           room_code: roomCode,
         },

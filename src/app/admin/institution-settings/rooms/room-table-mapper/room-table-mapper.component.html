@@ -20,7 +20,12 @@
           @for (room of savedRooms(); track room.id) {
             <tr class="border-b border-gray-300">
               <td class="p-2">{{ campusNames().get(room.campus_id) ?? room.campus_id }}</td>
-              <td class="p-2">{{ room.building }}</td>
+              <td class="p-2">
+                {{ room.building }}
+                @if (room.building_name && room.building_name !== room.building) {
+                  - {{ room.building_name }}
+                }
+              </td>
               <td class="p-2">{{ room.level }}</td>
               <td class="p-2">{{ room.room_code }}</td>
               <td class="p-2">
@@ -29,9 +34,7 @@
                   type="button"
                   [disabled]="saving()"
                   [attr.aria-pressed]="savedRoom.value?.id === room.id"
-                  [attr.aria-label]="
-                    'View layout for ' + room.building + ' / ' + room.level + ' / ' + room.room_code
-                  "
+                  [attr.aria-label]="'View layout for ' + room.building + ' / ' + room.level + ' / ' + room.room_code"
                   (click)="savedRoom.setValue(room)"
                 >
                   View layout
@@ -86,6 +89,11 @@
           </mat-option>
         }
       </mat-autocomplete>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">
+      <mat-label>Building name</mat-label>
+      <input formControlName="buildingName" matInput maxlength="255" required />
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">

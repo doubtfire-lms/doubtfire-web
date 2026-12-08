@@ -17,6 +17,7 @@ interface RoomPreview {
 export interface ImageRoom extends RoomPreview {
   id: number;
   campus_id: number;
+  building_name: string;
 }
 
 export interface RoomMarker extends Point {
@@ -54,12 +55,13 @@ export class RoomPreviewService {
 
   saveImageRoom(
     campusId: number,
-    room: RoomPreview,
+    room: RoomPreview & {building_name: string},
     image: File,
     tables: (Point & {label: string})[],
   ) {
     const data = new FormData();
     data.append('building', room.building);
+    data.append('building_name', room.building_name);
     data.append('level', room.level);
     data.append('room_code', room.room_code);
     data.append('image', image);
