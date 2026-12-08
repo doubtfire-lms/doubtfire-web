@@ -340,11 +340,15 @@ export class RoomTableMapperComponent {
           formDirective.resetForm();
           this.form.controls.campus.setValue(campus);
           this.clearPlan();
-          this.refreshSavedRooms.next();
+          this.reloadSavedRooms();
         },
         error: (err) =>
           this.roomError.set(err.error?.error ?? 'Unable to save the room and layout.'),
       });
+  }
+
+  reloadSavedRooms(): void {
+    this.refreshSavedRooms.next();
   }
 
   openRoomEditor(room: SavedRoomLayout): void {
@@ -382,7 +386,7 @@ export class RoomTableMapperComponent {
       .subscribe({
         next: () => {
           this.closeSavedLayout();
-          this.refreshSavedRooms.next();
+          this.reloadSavedRooms();
           this.savedStatus.set('Room changes saved.');
         },
         error: (err) => this.savedStatus.set(err.error?.error ?? 'Unable to save room changes.'),
@@ -403,7 +407,7 @@ export class RoomTableMapperComponent {
     }
 
     this.confirmation.show(
-      'Delete room layout?',
+      'Delete room layout',
       `Delete the saved image and table markers for ${room.building} / ${room.level} / ${room.room_code}? The room and its tutorial assignments will stay registered.`,
       () => {
         this.saving.set(true);

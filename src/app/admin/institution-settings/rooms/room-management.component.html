@@ -182,7 +182,7 @@
       mat-stroked-button
       type="button"
       [attr.aria-pressed]="mapper() === 'floor'"
-      (click)="mapper.set('floor')"
+      (click)="startFloor()"
     >
       Map a floor with SVG layers
     </button>
@@ -199,7 +199,12 @@
 
 <div [hidden]="mapper() !== 'floor'">
   @defer (when mapper() === 'floor') {
-    <df-floor-plan-mapper></df-floor-plan-mapper>
+    @for (session of [floorSession()]; track session) {
+      <df-floor-plan-mapper
+        [savedRoom]="session.room"
+        (planSaved)="floorSaved = true; roomMapper.reloadSavedRooms()"
+      ></df-floor-plan-mapper>
+    }
   }
 </div>
 

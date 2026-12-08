@@ -33,16 +33,20 @@
         Fit floor
       </button>
       <button
-        class="rounded border border-slate-300 px-3 py-2 text-sm"
+        class="rounded bg-blue-700 px-3 py-2 text-sm font-medium text-white enabled:hover:bg-blue-800 disabled:opacity-50"
         type="button"
-        (click)="downloadJson()"
+        [disabled]="!canSave || saving() || loading() || loadFailed()"
+        (click)="saveFloorPlan()"
       >
-        Download JSON
+        {{ saving() ? 'Saving…' : revision() || savedRoom() ? 'Update layout' : 'Save' }}
       </button>
     </div>
   </header>
 
-  <div class="flex flex-1 flex-col lg:flex-row">
+  <div
+    class="flex flex-1 flex-col lg:flex-row"
+    [attr.inert]="saving() || loading() || loadFailed() ? '' : null"
+  >
     <aside
       class="w-full shrink-0 space-y-5 overflow-y-auto border-r border-slate-200 bg-white p-4 lg:max-h-[calc(100vh-125px)] lg:w-80"
     >
@@ -58,7 +62,7 @@
             <mat-label>Campus</mat-label>
             <mat-select
               required
-              [disabled]="!campuses().length"
+              [disabled]="!!revision() || !campuses().length"
               [ngModel]="floor.campusId"
               [placeholder]="campusPrompt()"
               (ngModelChange)="selectCampus($event)"
@@ -72,6 +76,7 @@
             <button
               class="rounded border border-slate-300 px-3 py-2 text-sm"
               type="button"
+              [disabled]="!!revision()"
               (click)="buildingInfoInput.click()"
             >
               Upload info.txt (optional)
@@ -90,6 +95,7 @@
               <mat-label>Building</mat-label>
               <mat-select
                 required
+                [disabled]="!!revision()"
                 [ngModel]="selectedBuilding?.code ?? manualEntry"
                 (selectionChange)="selectBuilding($event.value === manualEntry ? '' : $event.value)"
               >
@@ -107,6 +113,7 @@
               <mat-label>Building code</mat-label>
               <input
                 matInput
+                [readonly]="!!revision()"
                 maxlength="100"
                 required
                 [ngModel]="floor.building"
@@ -120,6 +127,7 @@
               <mat-label>Level</mat-label>
               <mat-select
                 required
+                [disabled]="!!revision()"
                 [ngModel]="listedLevel ?? manualEntry"
                 (selectionChange)="floor.level = $event.value === manualEntry ? '' : $event.value"
               >
@@ -143,6 +151,7 @@
               <mat-label>Level code</mat-label>
               <input
                 matInput
+                [readonly]="!!revision()"
                 maxlength="50"
                 required
                 [ngModelOptions]="{updateOn: 'blur'}"
@@ -180,7 +189,10 @@
             />
           </label>
         </div>
-        <p class="text-xs text-slate-500">Floor layers and edits are temporary.</p>
+        <p class="text-xs text-slate-500">
+          To save, choose a campus, enter the building and level codes, upload at least one SVG
+          layer, and finish a room outline.
+        </p>
       </section>
 
       <section class="space-y-2 border-t border-slate-200 pt-4">
@@ -401,13 +413,6 @@
                 (click)="editRoom(room)"
               >
                 Edit mask
-              </button>
-              <button
-                class="rounded border border-slate-300 px-2 py-1"
-                type="button"
-                (click)="checkRoom(room)"
-              >
-                Check room and outline
               </button>
               <button
                 class="rounded bg-blue-700 px-2 py-1 text-white"

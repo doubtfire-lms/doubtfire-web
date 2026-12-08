@@ -28,8 +28,20 @@ import {RoomTableMapperComponent} from './room-table-mapper/room-table-mapper.co
 export class RoomManagementComponent {
   protected readonly mapper = signal<'floor' | 'room' | null>(null);
 
+  protected readonly floorSession = signal<{room: SavedRoomLayout | null}>({room: null});
+  protected floorSaved = false;
+
+  protected startFloor(): void {
+    if (this.floorSession().room || this.floorSaved) {
+      this.floorSession.set({room: null});
+      this.floorSaved = false;
+    }
+    this.mapper.set('floor');
+  }
+
   protected openSavedLayout(room: SavedRoomLayout, roomMapper: RoomTableMapperComponent): void {
     if (room.layout_kind === 'floor') {
+      this.floorSession.set({room});
       this.mapper.set('floor');
       return;
     }

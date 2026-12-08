@@ -8,6 +8,8 @@ import {
   OnInit,
   ViewChild,
   inject,
+  input,
+  output,
   signal,
 } from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
@@ -15,9 +17,16 @@ import {FormsModule} from '@angular/forms';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
-import {Subscription} from 'rxjs';
+import {Subscription, finalize, switchMap} from 'rxjs';
 import {Campus, CampusService} from 'src/app/api/models/doubtfire-model';
-import {CampusBuilding, RoomPreviewService} from 'src/app/api/services/room-preview.service';
+import {
+  CampusBuilding,
+  FloorLayerDetails,
+  FloorRoom as Room,
+  RoomPreviewService,
+  RoomTable,
+  SavedRoomLayout,
+} from 'src/app/api/services/room-preview.service';
 import {SvgLayer, importSvgShapes} from './floor-plan-svg-import';
 
 interface Point {
@@ -25,38 +34,12 @@ interface Point {
   y: number;
 }
 
-interface FloorLayer {
-  id: string;
-  name: string;
+interface FloorLayer extends FloorLayerDetails {
   source: string;
-  width: number;
-  height: number;
-  rotation: number;
-  scale: number;
-  offsetX: number;
-  offsetY: number;
-  opacity: number;
-  visible: boolean;
-}
-
-interface Room {
-  id: string;
-  name: string;
-  points: Point[];
-  tables?: RoomTable[];
-}
-
-interface RoomTable {
-  number: number;
-  label?: string;
-  layerId: string;
-  // Indices in the immutable SVG source's imported shape order.
-  edges: number[];
-  anchor: Point;
+  file: File;
 }
 
 interface FloorDraft {
-  version: 1;
   campus?: string;
   campusId?: number;
   building: string;
@@ -109,7 +92,15 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
   private importedBuildingCode?: string;
   private buildingLookup?: Subscription;
   private infoRequest = 0;
-  floor: FloorDraft = {version: 1, campus: '', building: '', level: '', layers: [], rooms: []};
+  floor: FloorDraft = {campus: '', building: '', level: '', layers: [], rooms: []};
+  readonly planSaved = output<void>();
+  readonly saving = signal(false);
+  readonly savedRoom = input<SavedRoomLayout | null>(null);
+  readonly loading = signal(false);
+  readonly loadFailed = signal(false);
+  readonly revision = signal<string | undefined>(undefined);
+  private planId: string = crypto.randomUUID();
+  private savedLayerIds = new Set<string>();
   mode: EditorMode = 'pan';
   selectedLayerId = '';
   selectedRoomId = '';
@@ -281,6 +272,8 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
   }
 
   ngOnInit(): void {
+    const room = this.savedRoom();
+    if (room) this.openFloorPlan(room);
     this.campusService
       .query()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -290,6 +283,42 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
           this.campusPrompt.set(campuses.length ? 'Select a campus' : 'No campuses configured');
         },
         error: () => this.campusPrompt.set('Unable to load campuses'),
+      });
+  }
+
+  private openFloorPlan(room: SavedRoomLayout): void {
+    this.loading.set(true);
+    this.message = 'Loading saved floor plan…';
+    this.previewService
+      .openFloorPlan(room)
+      .pipe(
+        switchMap(async (plan) => {
+          const layers = await Promise.all(
+            plan.layers.map(async ({blob, ...layer}) => {
+              const file = new File([blob], layer.name, {type: blob.type});
+              return {...layer, file, source: await this.readDataUrl(file)};
+            }),
+          );
+          return {plan, layers};
+        }),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: ({plan, layers}) => {
+          this.floor = {...plan, layers};
+          this.planId = plan.id;
+          this.revision.set(plan.revision);
+          this.savedLayerIds = new Set(layers.map((layer) => layer.id));
+          this.selectedLayerId = layers[0]?.id ?? '';
+          const selected = plan.rooms.find((item) => item.id === plan.selectedRoomId);
+          if (selected) this.viewRoom(selected);
+        },
+        error: (err) => {
+          this.loadFailed.set(true);
+          this.message =
+            err.error?.error ?? 'Unable to open the saved floor plan. Select its pencil to retry.';
+        },
       });
   }
 
@@ -413,39 +442,73 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    requestAnimationFrame(() => this.fitFloor());
+    if (!this.savedRoom()) requestAnimationFrame(() => this.fitFloor());
   }
 
-  checkRoom(room: Room): void {
-    const {campusId, building, level} = this.floor;
-    if (campusId == null || !building.trim() || !level.trim()) {
-      this.message = 'Choose a campus and enter the building and level to check this room.';
+  get canSave(): boolean {
+    const {campusId, building, level, layers, rooms} = this.floor;
+    return (
+      campusId != null &&
+      !!building.trim() &&
+      !!level.trim() &&
+      layers.some((layer) => this.isSvgLayer(layer)) &&
+      rooms.length > 0 &&
+      rooms.every((room) => new Set(room.points.map(({x, y}) => `${x},${y}`)).size >= 3)
+    );
+  }
+
+  saveFloorPlan(): void {
+    const {campusId, building, level, fullName, addressLine1, addressLine2, layers, rooms} =
+      this.floor;
+    if (!this.canSave || this.saving() || campusId == null) {
       return;
     }
+
+    const revision = this.revision();
+    const data = new FormData();
+    const layerIds = new Set(layers.map((layer) => layer.id));
+    const planLayers = layers.map(
+      ({id, name, file, width, height, rotation, scale, offsetX, offsetY, opacity, visible}) => {
+        if (!this.savedLayerIds.has(id)) {
+          data.append(`uploads[${id}]`, file);
+        }
+        return {id, name, width, height, rotation, scale, offsetX, offsetY, opacity, visible};
+      },
+    );
+    data.append(
+      'plan',
+      JSON.stringify({
+        id: this.planId,
+        revision,
+        building,
+        level,
+        fullName,
+        addressLine1,
+        addressLine2,
+        layers: planLayers,
+        rooms,
+      }),
+    );
+
+    this.saving.set(true);
     this.previewService
-      .preview(campusId, {building, level, room_code: room.name, mask_points: room.points})
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .saveFloorPlan(campusId, data)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
       .subscribe({
-        next: (draft) => {
-          this.message = `Room ${draft.room_code} and its outline passed validation.`;
-          this.changeDetector.markForCheck();
+        next: (response) => {
+          this.revision.set(response.revision);
+          this.savedLayerIds = layerIds;
+          this.message = revision ? 'Layout updated.' : 'Floor plan saved.';
+          this.planSaved.emit();
         },
         error: (err) => {
-          this.message = err.error?.error ?? 'Unable to validate the room.';
-          this.changeDetector.markForCheck();
+          this.message =
+            err.error?.error ?? 'Unable to save the floor plan. Your edits are still here.';
         },
       });
-  }
-
-  downloadJson(): void {
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(this.floor, null, 2)], {type: 'application/json'}),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${this.floor.building}-${this.floor.level}-rooms.json`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   async uploadLayers(event: Event): Promise<void> {
@@ -470,6 +533,7 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
           id: crypto.randomUUID(),
           name: file.name,
           source,
+          file,
           width,
           height: width / aspect,
           rotation: 0,

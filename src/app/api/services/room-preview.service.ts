@@ -1,11 +1,55 @@
 import {HttpClient} from '@angular/common/http';
 import {Injectable, inject} from '@angular/core';
-import {forkJoin} from 'rxjs';
+import {forkJoin, map, switchMap} from 'rxjs';
 import API_URL from 'src/app/config/constants/apiUrl';
 
 interface Point {
   x: number;
   y: number;
+}
+
+export interface FloorLayerDetails {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  rotation: number;
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+  opacity: number;
+  visible: boolean;
+}
+
+export interface FloorRoom {
+  id: string;
+  name: string;
+  points: Point[];
+  tables?: RoomTable[];
+}
+
+export interface RoomTable {
+  number: number;
+  label?: string;
+  layerId: string;
+  // Indices in the immutable SVG source's imported shape order.
+  edges: number[];
+  anchor: Point;
+}
+
+interface SavedFloorPlan {
+  id: string;
+  revision: string;
+  selectedRoomId: string;
+  campusId: number;
+  campus: string;
+  building: string;
+  level: string;
+  fullName: string;
+  addressLine1?: string;
+  addressLine2?: string;
+  rooms: FloorRoom[];
+  layers: (FloorLayerDetails & {layer_id: number})[];
 }
 
 interface RoomPreview {
@@ -49,6 +93,27 @@ export class RoomPreviewService {
 
   listBuildings(campusId: number) {
     return this.http.get<CampusBuilding[]>(`${API_URL}/campuses/${campusId}/buildings`);
+  }
+
+  openFloorPlan(room: SavedRoomLayout) {
+    const url = `${API_URL}/campuses/${room.campus_id}/rooms/${room.id}/floor_plan`;
+    return this.http
+      .get<SavedFloorPlan>(url)
+      .pipe(
+        switchMap((plan) =>
+          forkJoin(
+            plan.layers.map(({layer_id, ...layer}) =>
+              this.http
+                .get(`${url}/layers/${layer_id}`, {responseType: 'blob'})
+                .pipe(map((blob) => ({...layer, blob}))),
+            ),
+          ).pipe(map((layers) => ({...plan, layers}))),
+        ),
+      );
+  }
+
+  saveFloorPlan(campusId: number, data: FormData) {
+    return this.http.put<{revision: string}>(`${API_URL}/campuses/${campusId}/floor_plan`, data);
   }
 
   listSavedRoomLayouts() {
@@ -103,18 +168,5 @@ export class RoomPreviewService {
       data.append('tables[][y]', String(y));
     }
     return this.http.post<RoomPreview>(`${API_URL}/campuses/${campusId}/rooms`, data);
-  }
-
-  preview(
-    campusId: number,
-    room: RoomPreview & {
-      mask_points?: Point[];
-      tables?: (Point & {label: string})[];
-    },
-  ) {
-    return this.http.post<RoomPreview & {geometry: {mask_points?: Point[]}}>(
-      `${API_URL}/campuses/${campusId}/rooms/preview`,
-      room,
-    );
   }
 }
