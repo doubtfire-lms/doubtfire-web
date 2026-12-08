@@ -46,6 +46,18 @@
         certification is decided separately during portfolio marking.
       </p>
 
+      @if (hasHiddenAboveTargetTasks()) {
+        <div class="mt-4 max-w-xl rounded-lg border border-gray-200 p-2">
+          <f-setting-toggle
+            label="Show tasks above target grade"
+            [checked]="showTasksAboveTargetGrade()"
+            (changed)="showTasksAboveTargetGrade.set($event.checked)"
+          >
+            Tasks with skill evidence are always shown.
+          </f-setting-toggle>
+        </div>
+      }
+
       @if (skillColumns().length || sortedTasks().length) {
         <div class="mt-5 overflow-x-auto rounded-lg border border-gray-200">
           <table class="w-full min-w-max border-separate border-spacing-0 text-left">

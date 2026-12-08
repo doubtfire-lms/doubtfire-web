@@ -65,7 +65,21 @@ export class ProjectSkillsComponent implements OnInit {
   progress = signal<SkillProgressDto | null>(null);
   error = signal('');
   selectedStamp = signal<SelectedStamp | null>(null);
+  showTasksAboveTargetGrade = signal(false);
+  hasHiddenAboveTargetTasks = computed(() =>
+    (this.progress()?.tasks ?? []).some(
+      (task) => this.taskGradeFor(task) > this.project.targetGrade && !task.evidence.length,
+    ),
+  );
   visibleTasks = computed<SkillTask[]>(() =>
+    (this.progress()?.tasks ?? []).filter(
+      (task) =>
+        this.taskGradeFor(task) <= this.project.targetGrade ||
+        task.evidence.length > 0 ||
+        this.showTasksAboveTargetGrade(),
+    ),
+  );
+  ringTasks = computed<SkillTask[]>(() =>
     (this.progress()?.tasks ?? []).filter(
       (task) => this.taskGradeFor(task) <= this.project.targetGrade,
     ),
@@ -113,7 +127,7 @@ export class ProjectSkillsComponent implements OnInit {
         continue;
       }
 
-      const opportunities = this.visibleTasks().filter(
+      const opportunities = this.ringTasks().filter(
         (task) =>
           task.skills.some((level) => level.skill_id === column.skillId) ||
           task.evidence.some((evidence) => evidence.skill_id === column.skillId),
