@@ -302,6 +302,10 @@ describe('NotificationService', () => {
   it('polls only while the notification channel is unavailable', () => {
     vi.useFakeTimers();
     authenticated = true;
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
     service.startCountUpdates();
     httpMock
       .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
@@ -325,8 +329,10 @@ describe('NotificationService', () => {
     httpMock
       .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
       .flush({count: 3});
+    expect(latestCount).toBe(3);
 
     service.stopCountUpdates();
+    subscription.unsubscribe();
     vi.useRealTimers();
   });
 
@@ -334,6 +340,10 @@ describe('NotificationService', () => {
     vi.useFakeTimers();
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     authenticated = true;
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
     service.startCountUpdates();
     httpMock
       .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
@@ -342,14 +352,17 @@ describe('NotificationService', () => {
     hidden.mockReturnValue(true);
     vi.advanceTimersByTime(10 * 60_000);
     httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
+    expect(latestCount).toBe(1);
 
     hidden.mockReturnValue(false);
     document.dispatchEvent(new Event('visibilitychange'));
     httpMock
       .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
       .flush({count: 2});
+    expect(latestCount).toBe(2);
 
     service.stopCountUpdates();
+    subscription.unsubscribe();
     hidden.mockRestore();
     vi.useRealTimers();
   });
@@ -357,6 +370,10 @@ describe('NotificationService', () => {
   it('does not start another fallback request while one is pending', () => {
     vi.useFakeTimers();
     authenticated = true;
+    let latestCount = 0;
+    const subscription = service.unreadCount$.subscribe((count) => {
+      latestCount = count;
+    });
     service.startCountUpdates();
     httpMock
       .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
@@ -368,14 +385,17 @@ describe('NotificationService', () => {
     );
     vi.advanceTimersByTime(5 * 60_000);
     httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
+    expect(latestCount).toBe(1);
 
     pending.flush({count: 2});
     vi.advanceTimersByTime(5 * 60_000);
     httpMock
       .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
       .flush({count: 3});
+    expect(latestCount).toBe(3);
 
     service.stopCountUpdates();
+    subscription.unsubscribe();
     vi.useRealTimers();
   });
 
