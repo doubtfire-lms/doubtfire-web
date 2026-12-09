@@ -12,10 +12,7 @@ interface InstitutionStatistics {
   diskSpaceGb: number | null;
   studentWorkStorage: {usedGb: number; totalGb: number} | null;
   studentWorkUsage: {
-    usedGb: number;
-    usedBytes?: number;
-    currentBytes?: number;
-    checkpointBytes?: number;
+    currentBytes: number;
     categories?: Record<string, number>;
     fileTypes?: Record<string, number>;
     fileCount?: number;

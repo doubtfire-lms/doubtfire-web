@@ -117,39 +117,28 @@
 
       <mat-card appearance="outlined" class="p-6">
         <p class="mb-1 text-sm text-gray-600">Student work</p>
-        @if (statistics.studentWorkUsage; as usage) {
+        @if (statistics.studentWorkStorage; as storage) {
           <p class="m-0 text-2xl font-semibold">
-            {{ formatSize(usage.usedGb) }}
-            @if (statistics.studentWorkStorage; as storage) {
-              / {{ formatSize(storage.totalGb) }}
-            }
+            {{ formatSize(storage.usedGb) }} / {{ formatSize(storage.totalGb) }}
           </p>
-          <p class="mt-1 mb-0 text-sm text-gray-500">
-            last checked {{ usage.calculatedAt | date: 'medium' }}
-          </p>
-        } @else if (statistics.studentWorkStorage; as storage) {
-          <p class="m-0 text-2xl font-semibold">Usage unavailable</p>
-          <p class="mt-1 mb-0 text-sm text-gray-500">
-            of {{ formatSize(storage.totalGb) }} total storage
-          </p>
+          <p class="mt-1 mb-0 text-sm text-gray-500">filesystem usage</p>
+        } @else if (statistics.studentWorkUsage; as usage) {
+          <p class="m-0 text-2xl font-semibold">{{ formatBytes(usage.currentBytes) }}</p>
+          <p class="mt-1 mb-0 text-sm text-gray-500">current files · storage unavailable</p>
         } @else {
           <p class="m-0 text-2xl font-semibold">Unavailable</p>
         }
       </mat-card>
     </div>
 
-    <h2 class="mt-8 mb-3">Student work storage breakdown</h2>
+    <h2 class="mt-8 mb-3">Current student work breakdown</h2>
     @if (statistics.studentWorkUsage; as usage) {
-      @if (usage.categories && usage.usedBytes) {
+      @if (usage.categories && usage.currentBytes !== undefined) {
         <mat-card appearance="outlined" class="p-6">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <p class="m-0 text-sm text-gray-600">
-              {{ formatBytes(usage.currentBytes ?? usage.usedBytes ?? 0) }} current across
-              {{ usage.currentFileCount ?? usage.fileCount | number }} files
-              @if (usage.checkpointBytes) {
-                · {{ formatBytes(usage.checkpointBytes) }} checkpoints
-              }
-              · {{ formatSize(usage.usedGb) }} total · checked
+              {{ formatBytes(usage.currentBytes) }} current across
+              {{ usage.currentFileCount ?? usage.fileCount | number }} files · checked
               {{ usage.calculatedAt | date: 'medium' }}
             </p>
             <mat-button-toggle-group
@@ -180,9 +169,7 @@
               <div
                 class="pointer-events-none absolute inset-[26%] flex flex-col items-center justify-center rounded-full bg-white text-center"
               >
-                <span class="text-xl font-semibold">{{
-                  formatBytes(usage.currentBytes ?? usage.usedBytes ?? 0)
-                }}</span>
+                <span class="text-xl font-semibold">{{ formatBytes(usage.currentBytes) }}</span>
                 <span class="text-xs text-gray-600">current files</span>
               </div>
             </div>
@@ -213,11 +200,10 @@
               separately.
             </p>
           }
-          @if (usage.checkpointBytes) {
-            <p class="mt-2 mb-0 text-xs text-gray-600">
-              Checkpoint copies are included in total storage and excluded from both charts.
-            </p>
-          }
+          <p class="mt-2 mb-0 text-xs text-gray-600">
+            Checkpoint snapshots are excluded from both charts. Their actual storage cost is
+            included in filesystem usage above, but cannot be determined from their file sizes.
+          </p>
         </mat-card>
       } @else {
         <mat-card appearance="outlined" class="p-6 text-sm text-gray-600">
