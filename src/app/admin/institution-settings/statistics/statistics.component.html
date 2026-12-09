@@ -117,26 +117,104 @@
 
       <mat-card appearance="outlined" class="p-6">
         <p class="mb-1 text-sm text-gray-600">Student work</p>
-        @if (statistics.studentWorkUsage; as usage) {
+        @if (statistics.studentWorkStorage; as storage) {
           <p class="m-0 text-2xl font-semibold">
-            {{ formatSize(usage.usedGb) }}
-            @if (statistics.studentWorkStorage; as storage) {
-              / {{ formatSize(storage.totalGb) }}
-            }
+            {{ formatSize(storage.usedGb) }} / {{ formatSize(storage.totalGb) }}
           </p>
-          <p class="mt-1 mb-0 text-sm text-gray-500">
-            last checked {{ usage.calculatedAt | date: 'medium' }}
-          </p>
-        } @else if (statistics.studentWorkStorage; as storage) {
-          <p class="m-0 text-2xl font-semibold">Usage unavailable</p>
-          <p class="mt-1 mb-0 text-sm text-gray-500">
-            of {{ formatSize(storage.totalGb) }} total storage
-          </p>
+          <p class="mt-1 mb-0 text-sm text-gray-500">filesystem usage</p>
+        } @else if (statistics.studentWorkUsage; as usage) {
+          <p class="m-0 text-2xl font-semibold">{{ formatBytes(usage.currentBytes) }}</p>
+          <p class="mt-1 mb-0 text-sm text-gray-500">current files · storage unavailable</p>
         } @else {
           <p class="m-0 text-2xl font-semibold">Unavailable</p>
         }
       </mat-card>
     </div>
+
+    <h2 class="mt-8 mb-3">Current student work breakdown</h2>
+    @if (statistics.studentWorkUsage; as usage) {
+      @if (usage.categories && usage.currentBytes !== undefined) {
+        <mat-card appearance="outlined" class="p-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <p class="m-0 text-sm text-gray-600">
+              {{ formatBytes(usage.currentBytes) }} current across
+              {{ usage.currentFileCount ?? usage.fileCount | number }} files · checked
+              {{ usage.calculatedAt | date: 'medium' }}
+            </p>
+            <mat-button-toggle-group
+              aria-label="Storage breakdown view"
+              hideSingleSelectionIndicator
+              [value]="storageMode"
+              (change)="setStorageMode($event.value)"
+            >
+              <mat-button-toggle value="resources">Resources</mat-button-toggle>
+              <mat-button-toggle value="types">File types</mat-button-toggle>
+            </mat-button-toggle-group>
+          </div>
+          <div class="mt-6 grid items-center gap-8 lg:grid-cols-[minmax(0,18rem)_1fr]">
+            <div aria-hidden="true" class="relative mx-auto aspect-square w-full max-w-64">
+              <ng-charts-pie-chart
+                class="block size-full"
+                [animations]="false"
+                [arcWidth]="0.44"
+                [customColors]="storageChartColors"
+                [doughnut]="true"
+                [labels]="false"
+                [legend]="false"
+                [results]="storageChartData"
+                [tooltipText]="storageTooltipText"
+                (activate)="onStorageSliceActivate($event)"
+                (deactivate)="onStorageSliceDeactivate($event)"
+              ></ng-charts-pie-chart>
+              <div
+                class="pointer-events-none absolute inset-[26%] flex flex-col items-center justify-center rounded-full bg-white text-center"
+              >
+                <span class="text-xl font-semibold">{{ formatBytes(usage.currentBytes) }}</span>
+                <span class="text-xs text-gray-600">current files</span>
+              </div>
+            </div>
+            <div class="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+              @for (slice of storageSlices; track slice.key) {
+                <div
+                  class="-mx-2 flex items-start justify-between gap-3 rounded-md px-2 py-1 text-sm transition-colors"
+                  [class.bg-slate-100]="activeStorageSlice === slice.label"
+                  [class.font-semibold]="activeStorageSlice === slice.label"
+                >
+                  <span class="flex min-w-0 items-start gap-2">
+                    <span
+                      class="mt-1 size-3 shrink-0 rounded-sm"
+                      [style.backgroundColor]="slice.color"
+                    ></span>
+                    <span>{{ slice.label }}</span>
+                  </span>
+                  <span class="shrink-0 text-right text-gray-600">
+                    {{ formatBytes(slice.bytes) }} · {{ storagePercentage(slice.bytes) }}
+                  </span>
+                </div>
+              }
+            </div>
+          </div>
+          @if (storageMode === 'types') {
+            <p class="mt-5 mb-0 text-xs text-gray-600">
+              File types refer to stored files. Files inside submission zips are not counted
+              separately.
+            </p>
+          }
+          <p class="mt-2 mb-0 text-xs text-gray-600">
+            Checkpoint snapshots are excluded from both charts. Their actual storage cost is
+            included in filesystem usage above, but cannot be determined from their file sizes.
+          </p>
+        </mat-card>
+      } @else {
+        <mat-card appearance="outlined" class="p-6 text-sm text-gray-600">
+          Breakdown will be available after the next nightly storage calculation.
+        </mat-card>
+      }
+    } @else {
+      <mat-card appearance="outlined" class="p-6 text-sm text-gray-600">
+        Student work usage is unavailable.
+      </mat-card>
+    }
 
     <h2 class="mt-8 mb-3">Sidekiq</h2>
     @if (statistics.sidekiq; as sidekiq) {
