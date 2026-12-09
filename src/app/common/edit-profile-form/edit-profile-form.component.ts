@@ -109,6 +109,12 @@ export class EditProfileFormComponent implements OnInit {
     return this.user.id === this.userService.currentUser.id;
   }
 
+  public get canEditIdentityFields(): boolean {
+    return (
+      this.newUser || this.isCurrentUser || this.userService.currentUser.systemRole === 'Admin'
+    );
+  }
+
   public get canEditSystemRole(): boolean {
     return !(this.user.id === this.userService.currentUser.id);
   }
@@ -151,7 +157,8 @@ export class EditProfileFormComponent implements OnInit {
         error: (error) => this.showSaveError(error, 'Unable to create user.'),
       });
     } else {
-      this.userService.update(this.user).subscribe({
+      const ignoreKeys = this.mode === 'create' ? ['studentId'] : [];
+      this.userService.update(this.user, {ignoreKeys}).subscribe({
         next: (updatedUser) => {
           if (this.mode === 'create') {
             this.router.navigateByUrl('/home');

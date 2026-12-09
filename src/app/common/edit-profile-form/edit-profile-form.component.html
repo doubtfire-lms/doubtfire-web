@@ -42,14 +42,27 @@
       <div fxFlexFill fxLayout="row">
         <mat-form-field appearance="outline" fxFlex="48" fxFlexAlign="start">
           <mat-label>First Name</mat-label>
-          <input class="outline-none" matInput name="first" required [(ngModel)]="user.firstName" />
+          <input
+            class="outline-none"
+            matInput
+            name="first"
+            required
+            [disabled]="!canEditIdentityFields"
+            [(ngModel)]="user.firstName"
+          />
         </mat-form-field>
 
         <div fxFlex></div>
 
         <mat-form-field appearance="outline" fxFlex="48" fxFlexAlign="end">
           <mat-label>Second Name</mat-label>
-          <input matInput name="last" required [(ngModel)]="user.lastName" />
+          <input
+            matInput
+            name="last"
+            required
+            [disabled]="!canEditIdentityFields"
+            [(ngModel)]="user.lastName"
+          />
         </mat-form-field>
       </div>
 
@@ -67,7 +80,12 @@
         <div fxFlex="3"></div> -->
         <mat-form-field appearance="outline" fxFlexFill>
           <mat-label>Preferred Name</mat-label>
-          <input matInput name="preferred_name" [(ngModel)]="user.nickname" />
+          <input
+            matInput
+            name="preferred_name"
+            [disabled]="!canEditIdentityFields"
+            [(ngModel)]="user.nickname"
+          />
         </mat-form-field>
       </div>
 
@@ -86,13 +104,25 @@
       @if (user.systemRole === 'Student') {
         <mat-form-field appearance="outline" fxFlexFill>
           <mat-label>Student ID</mat-label>
-          <input matInput name="student_id" required [(ngModel)]="user.studentId" />
+          <input
+            matInput
+            name="student_id"
+            [disabled]="mode === 'create'"
+            [(ngModel)]="user.studentId"
+          />
         </mat-form-field>
       }
 
       <mat-form-field appearance="outline" fxFlexFill>
         <mat-label>Email</mat-label>
-        <input matInput name="email" required type="email" [(ngModel)]="user.email" />
+        <input
+          matInput
+          name="email"
+          required
+          type="email"
+          [disabled]="!canEditIdentityFields"
+          [(ngModel)]="user.email"
+        />
       </mat-form-field>
 
       @if (canSeeSystemRole) {
