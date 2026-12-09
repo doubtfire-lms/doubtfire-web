@@ -144,7 +144,12 @@
         <mat-card appearance="outlined" class="p-6">
           <div class="flex flex-wrap items-center justify-between gap-4">
             <p class="m-0 text-sm text-gray-600">
-              {{ formatSize(usage.usedGb) }} across {{ usage.fileCount | number }} files · checked
+              {{ formatBytes(usage.currentBytes ?? usage.usedBytes ?? 0) }} current across
+              {{ usage.currentFileCount ?? usage.fileCount | number }} files
+              @if (usage.checkpointBytes) {
+                · {{ formatBytes(usage.checkpointBytes) }} checkpoints
+              }
+              · {{ formatSize(usage.usedGb) }} total · checked
               {{ usage.calculatedAt | date: 'medium' }}
             </p>
             <mat-button-toggle-group
@@ -175,8 +180,10 @@
               <div
                 class="pointer-events-none absolute inset-[26%] flex flex-col items-center justify-center rounded-full bg-white text-center"
               >
-                <span class="text-xl font-semibold">{{ formatSize(usage.usedGb) }}</span>
-                <span class="text-xs text-gray-600">student work</span>
+                <span class="text-xl font-semibold">{{
+                  formatBytes(usage.currentBytes ?? usage.usedBytes ?? 0)
+                }}</span>
+                <span class="text-xs text-gray-600">current files</span>
               </div>
             </div>
             <div class="grid gap-x-8 gap-y-3 sm:grid-cols-2">
@@ -204,6 +211,11 @@
             <p class="mt-5 mb-0 text-xs text-gray-600">
               File types refer to stored files. Files inside submission zips are not counted
               separately.
+            </p>
+          }
+          @if (usage.checkpointBytes) {
+            <p class="mt-2 mb-0 text-xs text-gray-600">
+              Checkpoint copies are included in total storage and excluded from both charts.
             </p>
           }
         </mat-card>
