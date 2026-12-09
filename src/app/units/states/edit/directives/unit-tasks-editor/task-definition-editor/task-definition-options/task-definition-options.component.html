@@ -32,13 +32,20 @@
     Tutors cannot mark this task as complete unless it has first been marked as discussed in class.
   </f-setting-toggle>
 
-  <f-setting-toggle
-    class="border-t border-gray-200"
-    label="Graded"
-    [(checked)]="taskDefinition.isGraded"
-  >
-    Provide a grade along with the complete or discuss status. We recommend avoiding this practice.
-  </f-setting-toggle>
+  @if (unitTask; as task) {
+    <f-setting-toggle class="border-t border-gray-200" label="Graded" [(checked)]="task.isGraded">
+      Provide a grade along with the complete or discuss status. We recommend avoiding this
+      practice.
+    </f-setting-toggle>
+  } @else {
+    <f-setting-toggle
+      class="border-t border-gray-200"
+      label="Lock assessments to the tutorial stream"
+      [(checked)]="taskDefinition.lockAssessmentsToTutorialStream"
+    >
+      Only tutors in the unit's selected stream can assess the task.
+    </f-setting-toggle>
+  }
 
   <div class="flex w-full border-t border-gray-200 px-2 py-3">
     <mat-form-field appearance="outline" class="w-full">

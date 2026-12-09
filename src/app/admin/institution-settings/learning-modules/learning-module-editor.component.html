@@ -1,583 +1,344 @@
-<div class="flex w-full flex-col gap-4 pb-12">
-  <div class="flex flex-wrap items-center justify-between gap-4">
+<div class="flex w-full flex-col">
+  <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
     <div>
-      <h1 class="mb-1">Learning modules</h1>
-      <p class="m-0 text-gray-600">Shared task definitions for units to use.</p>
+      <h3>Learning Modules</h3>
+      <p>Manage shared task definitions for units.</p>
     </div>
-    <button mat-stroked-button type="button" (click)="showNewModuleForm = !showNewModuleForm">
-      <mat-icon>add</mat-icon>New module
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="loadingModules || creatingModule"
+      (click)="showNewModuleForm = !showNewModuleForm"
+    >
+      <mat-icon>add</mat-icon>New Module
     </button>
   </div>
 
   @if (showNewModuleForm) {
-    <div class="flex flex-wrap items-center gap-3 rounded-xl bg-gray-50 p-4">
-      <mat-form-field appearance="outline" class="min-w-64 flex-1">
-        <mat-label>New module name</mat-label>
-        <input matInput [(ngModel)]="newModuleName" (keyup.enter)="addModule()" />
+    <form class="flex flex-wrap items-start gap-2.5 py-2" (ngSubmit)="addModule()">
+      <mat-form-field appearance="outline" class="w-full md:w-96">
+        <mat-label>Module name</mat-label>
+        <input matInput name="moduleName" required [(ngModel)]="newModuleName" />
       </mat-form-field>
       <button
         color="primary"
         mat-raised-button
-        [disabled]="!newModuleName.trim()"
-        (click)="addModule()"
+        type="submit"
+        [disabled]="!newModuleName.trim() || creatingModule"
       >
-        Create module
+        {{ creatingModule ? 'Creating…' : 'Create module' }}
       </button>
-    </div>
+      <button
+        mat-button
+        type="button"
+        [disabled]="creatingModule"
+        (click)="showNewModuleForm = false"
+      >
+        Cancel
+      </button>
+    </form>
   }
 
-  @if (modules.length) {
-    <div class="flex flex-wrap items-center gap-3">
-      <mat-form-field appearance="outline" class="w-full md:w-96">
+  @if (selectedModule; as module) {
+    <div class="my-2 flex flex-wrap items-center gap-2.5">
+      <mat-form-field appearance="outline" class="w-full md:w-96" subscriptSizing="dynamic">
         <mat-label>Learning module</mat-label>
-        <mat-select [value]="selectedModule" (selectionChange)="selectModule($event.value)">
-          @for (module of modules; track module.id) {
-            <mat-option [value]="module">{{ module.name }}</mat-option>
+        <mat-select [value]="module" (selectionChange)="selectModule($event.value)">
+          @for (item of modules; track item.id) {
+            <mat-option [value]="item">{{ item.name }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
-      @if (selectedModule) {
-        <button mat-button type="button" (click)="showModuleDetails = !showModuleDetails">
-          <mat-icon>{{ showModuleDetails ? 'expand_less' : 'edit' }}</mat-icon>
-          {{ showModuleDetails ? 'Hide module details' : 'Edit module details' }}
-        </button>
-      }
+      <button mat-button type="button" (click)="showModuleDetails = !showModuleDetails">
+        <mat-icon>{{ showModuleDetails ? 'expand_less' : 'edit' }}</mat-icon>
+        {{ showModuleDetails ? 'Hide module details' : 'Edit module details' }}
+      </button>
+      <div class="grow"></div>
+      <button
+        color="primary"
+        mat-raised-button
+        type="button"
+        [disabled]="!!savingTask"
+        (click)="addTask()"
+      >
+        Add Task
+      </button>
     </div>
-  }
 
-  @if (selectedModule) {
     @if (showModuleDetails) {
-      <section class="rounded-xl bg-white p-2.5">
-        <h3 class="mt-0">Module details</h3>
-        <p class="pb-1 font-normal text-gray-500">Name and describe this collection of tasks.</p>
-        <div class="flex flex-wrap items-start gap-3">
-          <mat-form-field appearance="outline" class="min-w-56 flex-1">
-            <mat-label>Name</mat-label>
-            <input matInput [(ngModel)]="selectedModule.name" />
-          </mat-form-field>
-          <mat-form-field appearance="outline" class="min-w-64 flex-2">
-            <mat-label>Description</mat-label>
-            <textarea matInput rows="2" [(ngModel)]="selectedModule.description"></textarea>
-          </mat-form-field>
-          <button color="primary" mat-raised-button (click)="saveModule()">
-            <mat-icon>save</mat-icon>Save module
-          </button>
-        </div>
-      </section>
-      <mat-divider></mat-divider>
+      <form class="flex flex-wrap items-start gap-2.5 py-2" (ngSubmit)="saveModule()">
+        <mat-form-field appearance="outline" class="min-w-0 flex-1">
+          <mat-label>Module name</mat-label>
+          <input matInput name="name" required [(ngModel)]="module.name" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="min-w-0 flex-2">
+          <mat-label>Description</mat-label>
+          <textarea matInput name="description" [(ngModel)]="module.description"></textarea>
+        </mat-form-field>
+        <button color="primary" mat-raised-button type="submit" [disabled]="!module.name.trim()">
+          Save module
+        </button>
+      </form>
     }
 
-    <div class="flex flex-col items-start gap-2.5 md:flex-row">
-      <aside class="w-full self-start md:sticky md:top-2.5 md:w-64 md:shrink-0">
+    <div class="flex flex-col items-start gap-2.5 xl:flex-row">
+      <aside
+        class="w-full self-start xl:sticky xl:top-2.5 xl:shrink-0"
+        [ngClass]="{'xl:w-72': !isTaskListCollapsed, 'xl:w-[92px]': isTaskListCollapsed}"
+      >
         <div
-          class="overflow-hidden rounded-2xl bg-white md:flex md:max-h-[calc(100vh-2rem)] md:flex-col"
+          class="overflow-hidden rounded-2xl bg-white xl:flex xl:max-h-[calc(100vh-2rem)] xl:flex-col"
         >
-          <div class="flex items-center justify-between px-3 py-2">
-            <h3 class="m-0 text-lg">Tasks</h3>
+          <div class="flex items-center px-0.5" [ngClass]="{'justify-center': isTaskListCollapsed}">
             <button
-              aria-label="Add task definition"
               mat-icon-button
-              type="button"
-              (click)="showNewTaskForm = !showNewTaskForm"
+              [attr.aria-label]="isTaskListCollapsed ? 'Expand task list' : 'Collapse task list'"
+              (click)="isTaskListCollapsed = !isTaskListCollapsed"
             >
-              <mat-icon>add</mat-icon>
+              <mat-icon>{{ isTaskListCollapsed ? 'chevron_right' : 'chevron_left' }}</mat-icon>
             </button>
+            @if (!isTaskListCollapsed) {
+              <mat-icon class="mx-2 shrink-0 text-gray-500">search</mat-icon>
+              <input
+                aria-label="Search Tasks"
+                autocomplete="off"
+                class="min-w-0 grow border-0 bg-transparent p-2 outline-none"
+                placeholder="Search Tasks"
+                type="search"
+                [(ngModel)]="filter"
+              />
+            }
           </div>
-          <mat-divider></mat-divider>
-          @if (showNewTaskForm) {
-            <div class="flex flex-col gap-2 bg-gray-50 p-3">
-              <mat-form-field appearance="outline" class="w-full">
-                <mat-label>Task name</mat-label>
-                <input matInput [(ngModel)]="newTaskName" />
-              </mat-form-field>
-              <mat-form-field appearance="outline" class="w-full">
-                <mat-label>Abbreviation</mat-label>
-                <input matInput [(ngModel)]="newTaskAbbreviation" (keyup.enter)="addTask()" />
-              </mat-form-field>
+
+          <div class="max-h-72 overflow-y-auto xl:max-h-none xl:flex-1">
+            @for (task of filteredTasks; track task.id) {
               <button
-                color="primary"
-                mat-raised-button
-                [disabled]="!newTaskName.trim() || !newTaskAbbreviation.trim()"
-                (click)="addTask()"
-              >
-                Add task
-              </button>
-            </div>
-            <mat-divider></mat-divider>
-          }
-          <div class="max-h-96 overflow-y-auto p-1 md:max-h-none md:flex-1">
-            @for (task of selectedModule.taskDefinitions; track task.id) {
-              <button
-                class="flex w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2 py-3 text-left transition-colors"
+                class="flex h-15 w-full cursor-pointer items-center gap-2.5 rounded-[6px] border-0 bg-transparent px-[6px] text-left hover:bg-gray-50"
+                matTooltipPosition="above"
                 type="button"
-                [ngClass]="{'hover:bg-gray-100': selectedTask?.id !== task.id}"
-                [style.backgroundColor]="selectedTask?.id === task.id ? '#e7e7ff' : null"
+                [attr.aria-current]="selectedTask === task ? 'true' : null"
+                [attr.aria-label]="task.name"
+                [matTooltip]="task.name"
+                [matTooltipDisabled]="!isTaskListCollapsed"
+                [ngClass]="{'justify-center': isTaskListCollapsed}"
+                [style.backgroundColor]="selectedTask === task ? '#e7e7ff' : null"
                 (click)="selectTask(task, true)"
               >
                 <f-task-badge
                   [abbreviationText]="task.abbreviation"
-                  [highlight]="selectedTask?.id === task.id"
+                  [highlight]="selectedTask === task"
                 ></f-task-badge>
-                <span class="min-w-0">
-                  <span class="block truncate font-medium">{{ task.name }}</span>
-                  <span class="block text-xs text-gray-500">Shared task</span>
-                </span>
+                @if (!isTaskListCollapsed) {
+                  <span class="min-w-0 truncate text-[15px] font-medium">{{ task.name }}</span>
+                }
               </button>
             } @empty {
-              <p class="p-3 text-sm text-gray-500">No tasks yet. Add the first task above.</p>
+              @if (filter.trim()) {
+                <p class="px-3 text-sm text-gray-500">No matching tasks</p>
+              }
             }
           </div>
         </div>
       </aside>
 
-      @if (selectedTask) {
-        <main class="w-full min-w-0 flex-1">
-          <div class="sticky top-0 z-10 w-full bg-white pb-2" id="module-task-head">
-            <h3>Details for {{ selectedTask.abbreviation }} - {{ selectedTask.name }}</h3>
-            <mat-divider></mat-divider>
-          </div>
+      <div #taskWorkspace class="w-full min-w-0 flex-1">
+        @if (selectedTask; as task) {
+          @if (selectedDraft; as draft) {
+            <f-task-definition-editor
+              [moduleDiscussionPrompts]="discussionPrompts"
+              [moduleOverseer]="overseer"
+              [modulePrerequisites]="prerequisites"
+              [moduleTask]="task"
+              [savingModuleTask]="savingTask === task"
+              (saveModuleTask)="saveTask()"
+            ></f-task-definition-editor>
 
-          <div class="flex flex-col items-start gap-2.5 lg:flex-row">
-            <aside class="sticky top-0 z-9 w-full self-start lg:top-12 lg:w-50 lg:shrink-0">
-              <nav
-                aria-label="Task sections"
-                class="flex flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-xl bg-white p-1"
-              >
-                @for (section of taskSections; track section.id) {
-                  <button
-                    class="w-full cursor-pointer rounded-lg border-0 bg-transparent px-2 py-3 text-left whitespace-nowrap transition-colors"
-                    type="button"
-                    [ngClass]="{
-                      'font-semibold': activeSectionId === section.id,
-                      'text-gray-700 hover:bg-gray-100': activeSectionId !== section.id,
-                    }"
-                    [style.backgroundColor]="activeSectionId === section.id ? '#e7e7ff' : null"
-                    [style.color]="
-                      activeSectionId === section.id ? 'var(--mat-theme-primary, #3939ff)' : null
-                    "
-                    (click)="scrollToSection(section.id)"
+            <ng-template #prerequisites>
+              @for (
+                prerequisite of draft.prerequisites;
+                track prerequisite.prerequisiteId;
+                let index = $index
+              ) {
+                <div
+                  class="flex items-center justify-between gap-2.5 border-b border-gray-200 py-1"
+                >
+                  <span
+                    >{{ taskName(prerequisite.prerequisiteId) }} ·
+                    {{ prerequisite.requiredState }}</span
                   >
-                    {{ section.label }}
+                  <button
+                    aria-label="Remove prerequisite"
+                    mat-icon-button
+                    (click)="draft.prerequisites.splice(index, 1)"
+                  >
+                    <mat-icon>delete</mat-icon>
                   </button>
-                }
-              </nav>
-            </aside>
-
-            <div class="w-full min-w-0 flex-1 pr-0.5 pb-28 md:pb-40">
-              <section class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5" id="module-task-details">
-                <h3>Task Details</h3>
-                <p class="pb-1 font-normal text-gray-500">
-                  Name and describe the task for students and staff.
-                </p>
-                <div class="grid gap-3 md:grid-cols-2">
-                  <mat-form-field appearance="outline" class="w-full">
-                    <mat-label>Name</mat-label><input matInput [(ngModel)]="selectedTask.name" />
-                  </mat-form-field>
-                  <mat-form-field appearance="outline" class="w-full">
-                    <mat-label>Abbreviation</mat-label
-                    ><input matInput [(ngModel)]="selectedTask.abbreviation" />
-                  </mat-form-field>
                 </div>
-                <mat-form-field appearance="outline" class="w-full">
-                  <mat-label>Description</mat-label>
-                  <textarea matInput rows="4" [(ngModel)]="selectedTask.description"></textarea>
+              }
+              <div class="mt-3 flex flex-wrap items-start gap-2.5">
+                <mat-form-field appearance="outline" class="min-w-48 grow">
+                  <mat-label>Required task</mat-label>
+                  <mat-select [(ngModel)]="prerequisiteId">
+                    @for (candidate of availablePrerequisites; track candidate.id) {
+                      <mat-option [value]="candidate.id"
+                        >{{ candidate.learningModule?.name }} · {{ candidate.abbreviation }}
+                        {{ candidate.name }}</mat-option
+                      >
+                    }
+                  </mat-select>
                 </mat-form-field>
-              </section>
-              <mat-divider class="my-[25px]"></mat-divider>
-
-              <section class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5" id="module-task-uploads">
-                <h3>Upload Requirements</h3>
-                <p class="pb-1 font-normal text-gray-500">
-                  Choose the files students submit for this task.
-                </p>
-                <div class="flex flex-col gap-3">
-                  @for (
-                    requirement of selectedTask.uploadRequirements;
-                    track requirement.key;
-                    let index = $index
-                  ) {
-                    <div
-                      class="grid items-center gap-3 border-b border-gray-200 py-3 md:grid-cols-[minmax(0,1fr)_160px_auto_auto]"
-                    >
-                      <mat-form-field appearance="outline" class="w-full">
-                        <mat-label>File name</mat-label
-                        ><input matInput [(ngModel)]="requirement.name" />
-                      </mat-form-field>
-                      <mat-form-field appearance="outline" class="w-full">
-                        <mat-label>File type</mat-label>
-                        <mat-select [(ngModel)]="requirement.type">
-                          <mat-option value="document">Document</mat-option>
-                          <mat-option value="image">Image</mat-option>
-                          <mat-option value="code">Code</mat-option>
-                          <mat-option value="zip">Zip archive</mat-option>
-                        </mat-select>
-                      </mat-form-field>
-                      <mat-checkbox [(ngModel)]="requirement.submission_history"
-                        >Keep history</mat-checkbox
-                      >
-                      <button
-                        aria-label="Remove upload requirement"
-                        mat-icon-button
-                        (click)="removeUploadRequirement(index)"
-                      >
-                        <mat-icon>delete</mat-icon>
-                      </button>
-                    </div>
-                  } @empty {
-                    <p class="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
-                      No upload requirements added.
-                    </p>
-                  }
-                </div>
-                <button class="mt-3" mat-stroked-button (click)="addUploadRequirement()">
-                  <mat-icon>add</mat-icon>Add upload requirement
+                <mat-form-field appearance="outline" class="w-40">
+                  <mat-label>Required status</mat-label>
+                  <mat-select [(ngModel)]="prerequisiteState">
+                    <mat-option value="submitted">Submitted</mat-option>
+                    <mat-option value="complete">Complete</mat-option>
+                  </mat-select>
+                </mat-form-field>
+                <button
+                  mat-stroked-button
+                  [disabled]="!prerequisiteId"
+                  (click)="addPrerequisite(draft)"
+                >
+                  Add prerequisite
                 </button>
-              </section>
-              <mat-divider class="my-[25px]"></mat-divider>
+              </div>
+            </ng-template>
 
-              <section
-                class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-                id="module-task-resources"
-              >
-                <h3>Task Resources</h3>
-                <p class="pb-1 font-normal text-gray-500">
-                  Upload the shared task sheet and resource files.
-                </p>
-                <div class="grid gap-6 md:grid-cols-2">
-                  <div>
-                    <h4>Task sheet</h4>
-                    <p class="text-sm text-gray-500">
-                      {{ selectedTask.hasTaskSheet ? 'Uploaded' : 'No file uploaded' }}
-                    </p>
-                    <f-file-drop
-                      accept="application/pdf"
-                      mode="event"
-                      [desiredFileName]="'Task ' + selectedTask.abbreviation + ' pdf'"
-                      (filesDropped)="uploadFile('task_sheet', $event)"
-                    ></f-file-drop>
-                  </div>
-                  <div>
-                    <h4>Task resources</h4>
-                    <p class="text-sm text-gray-500">
-                      {{ selectedTask.hasTaskResources ? 'Uploaded' : 'No file uploaded' }}
-                    </p>
-                    <f-file-drop
-                      accept="application/zip,application/x-zip-compressed"
-                      mode="event"
-                      [desiredFileName]="'Task ' + selectedTask.abbreviation + ' zip'"
-                      (filesDropped)="uploadFile('task_resources', $event)"
-                    ></f-file-drop>
-                  </div>
-                  <div>
-                    <h4>Assessment resources</h4>
-                    <p class="text-sm text-gray-500">
-                      {{ selectedTask.hasAssessmentResources ? 'Uploaded' : 'No file uploaded' }}
-                    </p>
-                    <f-file-drop
-                      accept="application/zip,application/x-zip-compressed"
-                      desiredFileName="Assessment resources zip"
-                      mode="event"
-                      (filesDropped)="uploadFile('assessment_resources', $event)"
-                    ></f-file-drop>
-                  </div>
-                  <div>
-                    <h4>Assessment script</h4>
-                    <p class="text-sm text-gray-500">Text file for Overseer</p>
-                    <f-file-drop
-                      accept="text/plain"
-                      desiredFileName="Assessment script txt"
-                      mode="event"
-                      (filesDropped)="uploadFile('assessment_script', $event)"
-                    ></f-file-drop>
-                  </div>
-                </div>
-              </section>
-              <mat-divider class="my-[25px]"></mat-divider>
-
-              <section
-                class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-                id="module-task-prerequisites"
-              >
-                <h3>Prerequisite Tasks</h3>
-                <p class="pb-1 font-normal text-gray-500">
-                  Required tasks are added automatically when a convenor adds this task to a unit.
-                </p>
-                <div class="mb-3 flex flex-col gap-2">
-                  @for (prerequisite of selectedTask.prerequisites; track prerequisite.id) {
-                    <div
-                      class="flex items-center justify-between gap-3 border-b border-gray-200 p-2"
-                    >
-                      <span
-                        >{{ taskName(prerequisite.prerequisiteId) }} ·
-                        {{ prerequisite.requiredState }}</span
-                      >
-                      <button
-                        aria-label="Remove prerequisite"
-                        mat-icon-button
-                        (click)="removePrerequisite(prerequisite)"
-                      >
-                        <mat-icon>delete</mat-icon>
-                      </button>
-                    </div>
-                  } @empty {
-                    <p class="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
-                      This task has no prerequisites.
-                    </p>
-                  }
-                </div>
-                <div class="flex flex-wrap items-center gap-3">
-                  <mat-form-field appearance="outline" class="min-w-56 flex-1">
-                    <mat-label>Required task</mat-label>
-                    <mat-select [(ngModel)]="prerequisiteId">
-                      @for (task of availablePrerequisites; track task.id) {
-                        <mat-option [value]="task.id"
-                          >{{ task.learningModule?.name }} · {{ task.abbreviation }}
-                          {{ task.name }}</mat-option
-                        >
-                      }
-                    </mat-select>
+            <ng-template #discussionPrompts>
+              @for (prompt of draft.discussionPrompts; track prompt; let index = $index) {
+                <div class="flex flex-wrap items-start gap-2.5 border-b border-gray-200 py-2.5">
+                  <mat-form-field appearance="outline" class="min-w-48 grow">
+                    <mat-label>Discussion Prompt</mat-label>
+                    <textarea matInput required [(ngModel)]="prompt.content"></textarea>
                   </mat-form-field>
-                  <mat-form-field appearance="outline" class="min-w-40">
-                    <mat-label>Required status</mat-label>
-                    <mat-select [(ngModel)]="prerequisiteState">
-                      <mat-option value="submitted">Submitted</mat-option>
-                      <mat-option value="complete">Complete</mat-option>
-                    </mat-select>
+                  <mat-form-field appearance="outline" class="w-32">
+                    <mat-label>Priority</mat-label>
+                    <input matInput required type="number" [(ngModel)]="prompt.priority" />
                   </mat-form-field>
                   <button
-                    mat-stroked-button
-                    [disabled]="!prerequisiteId"
-                    (click)="addPrerequisite()"
+                    aria-label="Remove discussion prompt"
+                    mat-icon-button
+                    (click)="draft.discussionPrompts.splice(index, 1)"
                   >
-                    Add prerequisite
+                    <mat-icon>delete</mat-icon>
                   </button>
                 </div>
-              </section>
-              <mat-divider class="my-[25px]"></mat-divider>
+              } @empty {
+                <p class="text-center text-gray-500">No discussion prompts</p>
+              }
+              <div class="my-3 flex justify-end">
+                <button color="primary" mat-flat-button (click)="addDiscussionPrompt(draft)">
+                  <mat-icon>add</mat-icon>Add Discussion Prompt
+                </button>
+              </div>
+            </ng-template>
 
-              <section
-                class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-                id="module-task-discussion"
+            <ng-template #overseer>
+              <f-setting-toggle
+                label="Enable automated assessment"
+                [(checked)]="task.assessmentEnabled"
               >
-                <h3>Discussion Prompts</h3>
-                <p class="pb-1 font-normal text-gray-500">
-                  Prompts available to tutors in every unit using this task.
-                </p>
-                <div class="flex flex-col gap-3">
-                  @for (
-                    prompt of discussionPrompts;
-                    track prompt.id ?? $index;
-                    let index = $index
-                  ) {
-                    <div
-                      class="grid items-center gap-3 border-b border-gray-200 py-3 md:grid-cols-[minmax(0,1fr)_120px_auto]"
-                    >
-                      <mat-form-field appearance="outline" class="w-full">
-                        <mat-label>Prompt</mat-label><input matInput [(ngModel)]="prompt.content" />
-                      </mat-form-field>
-                      <mat-form-field appearance="outline" class="w-full">
-                        <mat-label>Priority</mat-label
-                        ><input matInput type="number" [(ngModel)]="prompt.priority" />
-                      </mat-form-field>
-                      <button
-                        aria-label="Remove discussion prompt"
-                        mat-icon-button
-                        (click)="removeDiscussionPrompt(index)"
-                      >
-                        <mat-icon>delete</mat-icon>
-                      </button>
-                    </div>
-                  } @empty {
-                    <p class="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
-                      No discussion prompts added.
-                    </p>
+                Run submitted work through Overseer.
+              </f-setting-toggle>
+              <mat-form-field appearance="outline" class="mt-3 w-full">
+                <mat-label>Overseer image</mat-label>
+                <mat-select [(ngModel)]="task.overseerImageId">
+                  <mat-option [value]="null">None</mat-option>
+                  @for (image of images | async; track image.id) {
+                    <mat-option [value]="image.id">{{ image.description }}</mat-option>
                   }
+                </mat-select>
+              </mat-form-field>
+              @if (task.id) {
+                <div class="mb-4 grid gap-2.5 2xl:grid-cols-2">
+                  <f-file-drop
+                    accept="application/zip,application/x-zip-compressed"
+                    desiredFileName="Assessment resources zip"
+                    mode="event"
+                    (filesDropped)="uploadAssessmentFile(task, 'assessment_resources', $event)"
+                  />
+                  <f-file-drop
+                    accept="text/plain"
+                    desiredFileName="Assessment script txt"
+                    mode="event"
+                    (filesDropped)="uploadAssessmentFile(task, 'assessment_script', $event)"
+                  />
                 </div>
-                <div class="mt-3 flex flex-wrap gap-2">
-                  <button mat-stroked-button (click)="addDiscussionPrompt()">
-                    <mat-icon>add</mat-icon>Add prompt
-                  </button>
-                  <button color="primary" mat-raised-button (click)="saveDiscussionPrompts()">
-                    Save prompts
-                  </button>
-                </div>
-              </section>
-              <mat-divider class="my-[25px]"></mat-divider>
-
-              <section
-                class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-                id="module-task-overseer"
-              >
-                <h3>Overseer</h3>
-                <p class="pb-1 font-normal text-gray-500">
-                  Configure shared automated assessment for this task.
-                </p>
-                <div class="mb-3 grid gap-3 md:grid-cols-2">
-                  <mat-form-field appearance="outline" class="w-full">
-                    <mat-label>Overseer image</mat-label>
-                    <mat-select [(ngModel)]="selectedTask.overseerImageId">
-                      <mat-option [value]="null">None</mat-option>
-                      @for (image of images | async; track image.id) {
-                        <mat-option [value]="image.id">{{ image.description }}</mat-option>
-                      }
-                    </mat-select>
-                  </mat-form-field>
-                  <div class="flex items-center">
-                    <mat-checkbox [(ngModel)]="selectedTask.assessmentEnabled"
-                      >Assessment enabled</mat-checkbox
-                    >
-                  </div>
-                </div>
-                <h4>Assessment steps</h4>
-                <div class="flex flex-col gap-3">
-                  @for (step of overseerSteps; track step.id ?? $index; let index = $index) {
-                    <div class="rounded-lg border border-gray-200 p-4">
-                      <div class="grid gap-3 md:grid-cols-2">
-                        <mat-form-field appearance="outline" class="w-full">
-                          <mat-label>Step name</mat-label><input matInput [(ngModel)]="step.name" />
-                        </mat-form-field>
-                        <mat-form-field appearance="outline" class="w-full">
-                          <mat-label>Displayed name</mat-label
-                          ><input matInput [(ngModel)]="step.displayName" />
-                        </mat-form-field>
-                        <mat-form-field appearance="outline" class="w-full">
-                          <mat-label>Step type</mat-label>
-                          <mat-select [(ngModel)]="step.stepType">
-                            <mat-option value="status_check">Status check</mat-option>
-                            <mat-option value="output_diff">Output difference</mat-option>
-                          </mat-select>
-                        </mat-form-field>
-                        <mat-form-field appearance="outline" class="w-full">
-                          <mat-label>Command</mat-label
-                          ><input matInput [(ngModel)]="step.runCommand" />
-                        </mat-form-field>
-                        <mat-form-field appearance="outline" class="w-full">
-                          <mat-label>Timeout (seconds)</mat-label
-                          ><input matInput type="number" [(ngModel)]="step.timeout" />
-                        </mat-form-field>
-                        <mat-form-field appearance="outline" class="w-full">
-                          <mat-label>Order</mat-label
-                          ><input matInput type="number" [(ngModel)]="step.sortOrder" />
-                        </mat-form-field>
-                      </div>
-                      <div class="flex items-center justify-between gap-3">
-                        <mat-checkbox [(ngModel)]="step.enabled">Enabled</mat-checkbox>
-                        <button mat-button (click)="removeOverseerStep(index)">Remove step</button>
-                      </div>
-                    </div>
-                  } @empty {
-                    <p class="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
-                      No Overseer steps added.
-                    </p>
-                  }
-                </div>
-                <div class="mt-3 flex flex-wrap gap-2">
-                  <button mat-stroked-button (click)="addOverseerStep()">
-                    <mat-icon>add</mat-icon>Add Overseer step
-                  </button>
-                  <button color="primary" mat-raised-button (click)="saveOverseerSteps()">
-                    Save Overseer steps
-                  </button>
-                </div>
-              </section>
-              <mat-divider class="my-[25px]"></mat-divider>
-
-              <section class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5" id="module-task-scorm">
-                <h3>SCORM Test</h3>
-                <p class="pb-1 font-normal text-gray-500">
-                  Use the same SCORM package and rules wherever this task appears.
-                </p>
-                <mat-checkbox [(ngModel)]="selectedTask.scormEnabled">SCORM enabled</mat-checkbox>
-                @if (selectedTask.scormEnabled) {
-                  <div class="mt-3 flex flex-col gap-3">
-                    <mat-checkbox [(ngModel)]="selectedTask.scormAllowReview"
-                      >Allow SCORM review</mat-checkbox
-                    >
-                    <mat-checkbox [(ngModel)]="selectedTask.scormBypassTest"
-                      >Allow upload before SCORM pass</mat-checkbox
-                    >
-                    <mat-checkbox [(ngModel)]="selectedTask.scormTimeDelayEnabled"
-                      >Delay repeat SCORM attempts</mat-checkbox
-                    >
-                    <mat-form-field appearance="outline" class="w-full md:max-w-56">
-                      <mat-label>SCORM attempt limit</mat-label
-                      ><input matInput type="number" [(ngModel)]="selectedTask.scormAttemptLimit" />
-                    </mat-form-field>
-                    <div>
-                      <h4>SCORM package</h4>
-                      <p class="text-sm text-gray-500">
-                        {{ selectedTask.hasScormData ? 'Uploaded' : 'No file uploaded' }}
-                      </p>
-                      <f-file-drop
-                        accept="application/zip,application/x-zip-compressed"
-                        desiredFileName="SCORM package zip"
-                        mode="event"
-                        (filesDropped)="uploadFile('scorm_data', $event)"
-                      ></f-file-drop>
-                    </div>
-                  </div>
+                @if (task.hasAssessmentResources) {
+                  <p class="text-sm text-gray-500">Assessment resources uploaded</p>
                 }
-              </section>
-              <mat-divider class="my-[25px]"></mat-divider>
-
-              <section class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5" id="module-task-options">
-                <h3>Optional Settings</h3>
-                <p class="pb-1 font-normal text-gray-500">
-                  These settings apply in every unit using this task.
-                </p>
-                <div class="mb-4 grid gap-3 md:grid-cols-2">
-                  <mat-form-field appearance="outline" class="w-full">
-                    <mat-label>Maximum quality points</mat-label
-                    ><input matInput type="number" [(ngModel)]="selectedTask.maxQualityPts" />
-                  </mat-form-field>
-                  <mat-form-field appearance="outline" class="w-full">
-                    <mat-label>Plagiarism warning threshold (%)</mat-label
-                    ><input matInput type="number" [(ngModel)]="selectedTask.plagiarismWarnPct" />
-                  </mat-form-field>
-                  <mat-form-field appearance="outline" class="w-full">
-                    <mat-label>Similarity language</mat-label
-                    ><input matInput [(ngModel)]="selectedTask.similarityLanguage" />
-                  </mat-form-field>
+              } @else {
+                <p class="text-sm text-gray-500">Save the task to upload assessment files.</p>
+              }
+              <h4>Assessment Steps</h4>
+              @for (step of draft.overseerSteps; track step; let index = $index) {
+                <div class="border-b border-gray-200 py-3">
+                  <div class="grid gap-x-2.5 md:grid-cols-2">
+                    <mat-form-field appearance="outline">
+                      <mat-label>Step name</mat-label>
+                      <input matInput required [(ngModel)]="step.name" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Displayed name</mat-label>
+                      <input matInput required [(ngModel)]="step.displayName" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Step type</mat-label>
+                      <mat-select [(ngModel)]="step.stepType">
+                        <mat-option value="status_check">Status check</mat-option>
+                        <mat-option value="output_diff">Output difference</mat-option>
+                      </mat-select>
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Command</mat-label>
+                      <input matInput [(ngModel)]="step.runCommand" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Timeout (seconds)</mat-label>
+                      <input matInput type="number" [(ngModel)]="step.timeout" />
+                    </mat-form-field>
+                    <mat-form-field appearance="outline">
+                      <mat-label>Order</mat-label>
+                      <input matInput type="number" [(ngModel)]="step.sortOrder" />
+                    </mat-form-field>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <mat-checkbox [(ngModel)]="step.enabled">Enabled</mat-checkbox>
+                    <button
+                      aria-label="Remove Overseer step"
+                      mat-icon-button
+                      (click)="draft.overseerSteps.splice(index, 1)"
+                    >
+                      <mat-icon>delete</mat-icon>
+                    </button>
+                  </div>
                 </div>
-                <div class="grid gap-3 md:grid-cols-2">
-                  <mat-checkbox [(ngModel)]="selectedTask.requiresDiscussion"
-                    >Requires discussion</mat-checkbox
-                  >
-                  <mat-checkbox [(ngModel)]="selectedTask.staffManagedTask"
-                    >Staff managed task</mat-checkbox
-                  >
-                  <mat-checkbox [(ngModel)]="selectedTask.restrictStatusUpdates"
-                    >Restrict status updates</mat-checkbox
-                  >
-                  <mat-checkbox [(ngModel)]="selectedTask.assessInPortfolioOnly"
-                    >Assess in portfolio only</mat-checkbox
-                  >
-                  <mat-checkbox [(ngModel)]="selectedTask.useResourcesForJplagBaseCode"
-                    >Use resources as similarity base code</mat-checkbox
-                  >
-                  <mat-checkbox [(ngModel)]="selectedTask.lockAssessmentsToTutorialStream"
-                    >Lock assessments to tutorial stream</mat-checkbox
-                  >
-                </div>
-              </section>
-              <div aria-hidden="true" class="h-[725px]"></div>
+              } @empty {
+                <p class="text-center text-gray-500">No Overseer steps</p>
+              }
+              <div class="my-3 flex justify-end">
+                <button color="primary" mat-flat-button (click)="addOverseerStep(draft)">
+                  <mat-icon>add</mat-icon>Add Overseer Step
+                </button>
+              </div>
+            </ng-template>
+          }
+        } @else {
+          <div class="flex min-h-105 flex-col items-center justify-center gap-4 p-10 text-center">
+            <mat-icon aria-hidden="true" class="size-14 text-[56px] text-gray-400"
+              >assignment</mat-icon
+            >
+            <div>
+              <h4 class="m-0 text-base font-bold text-gray-900">No tasks yet</h4>
+              <p class="m-0 text-sm text-gray-600">Use Add Task to create the first one.</p>
             </div>
           </div>
-        </main>
-        <div class="fixed right-[50px] bottom-[50px] z-50">
-          <button aria-label="Save task details" color="primary" mat-fab (click)="saveTask()">
-            <mat-icon>save</mat-icon>
-          </button>
-        </div>
-      } @else {
-        <div class="flex min-h-96 w-full items-center justify-center text-center text-gray-600">
-          Add a task to define its content and requirements.
-        </div>
-      }
+        }
+      </div>
     </div>
-  } @else {
-    <div class="flex min-h-96 items-center justify-center text-center text-gray-600">
-      Create a learning module to organise shared tasks.
-    </div>
+  } @else if (loadingModules) {
+    <p class="py-8 text-center text-gray-500">Loading learning modules…</p>
+  } @else if (!showNewModuleForm) {
+    <p class="py-8 text-center text-gray-500">Create a learning module to start adding tasks.</p>
   }
 </div>

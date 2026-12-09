@@ -1,4 +1,10 @@
-<div class="institution-settings-container">
+<div
+  [ngClass]="
+    currentTab.routeSegment === 'learning-modules'
+      ? 'px-3 lg:px-8'
+      : 'institution-settings-container'
+  "
+>
   <!-- <h1 class="py-2 text-center text-gray-800">Institution settings</h1> -->
   <mat-tab-group
     class="mx-auto mb-6 max-w-fit"

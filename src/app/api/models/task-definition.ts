@@ -113,6 +113,9 @@ export class TaskDefinition extends Entity {
     const svc = AppInjector.get(TaskDefinitionService);
 
     if (this.isNew) {
+      if (this.moduleTaskDefinitionId) {
+        return svc.placeModuleTask(this);
+      }
       // TODO: add progress modal
       return svc.create(
         {

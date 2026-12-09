@@ -1,4 +1,4 @@
-@if (unit.hasGroupwork()) {
+@if (unit.hasGroupwork() && !taskDefinition.moduleTaskDefinitionId) {
   <mat-form-field appearance="outline" class="flex grow">
     <mat-label>Is this an individual or group task? Select group that submits</mat-label>
     <mat-select required [(value)]="taskDefinition.groupSet">
@@ -59,6 +59,7 @@
 
 <f-setting-toggle
   label="Restrict assessment to this stream"
+  [disabled]="!!taskDefinition.moduleTaskDefinitionId"
   [(checked)]="taskDefinition.lockAssessmentsToTutorialStream"
 >
   When enabled, only tutors who run a tutorial in the selected tutorial stream can assess this task.

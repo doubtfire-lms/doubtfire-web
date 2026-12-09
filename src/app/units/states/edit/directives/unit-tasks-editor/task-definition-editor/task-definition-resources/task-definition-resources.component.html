@@ -1,38 +1,47 @@
-<div class="flex flex-row gap-2.5">
-  <div class="flex basis-1/2 flex-col">
-    <f-file-drop
-      accept="application/pdf"
-      mode="event"
-      [desiredFileName]="'Task ' + taskDefinition.abbreviation + ' pdf'"
-      (filesDropped)="uploadTaskSheet($event)"
-    />
-    @if (taskDefinition.hasTaskSheet) {
-      <div class="flex flex-row gap-2.5 pt-2.5">
-        <button class="me-4 grow" color="warn" mat-flat-button (click)="removeTaskSheet()">
-          Delete Task Sheet
-        </button>
-        <button class="ms-4 grow" color="accent" mat-flat-button (click)="downloadTaskSheet()">
-          Download Task Sheet
-        </button>
-      </div>
-    }
+@if (canUpload) {
+  <div class="flex flex-row gap-2.5">
+    <div class="flex basis-1/2 flex-col">
+      <f-file-drop
+        accept="application/pdf"
+        mode="event"
+        [desiredFileName]="'Task ' + taskDefinition.abbreviation + ' pdf'"
+        (filesDropped)="uploadTaskSheet($event)"
+      />
+      @if (taskDefinition.hasTaskSheet) {
+        <div class="flex flex-row gap-2.5 pt-2.5">
+          <button class="me-4 grow" color="warn" mat-flat-button (click)="removeTaskSheet()">
+            Delete Task Sheet
+          </button>
+          <button class="ms-4 grow" color="accent" mat-flat-button (click)="downloadTaskSheet()">
+            Download Task Sheet
+          </button>
+        </div>
+      }
+    </div>
+    <div class="flex basis-1/2 flex-col">
+      <f-file-drop
+        accept="application/zip,application/x-zip-compressed"
+        mode="event"
+        [desiredFileName]="'Task ' + taskDefinition.abbreviation + ' zip'"
+        (filesDropped)="uploadTaskResources($event)"
+      />
+      @if (taskDefinition.hasTaskResources) {
+        <div class="flex flex-row gap-2.5 pt-2.5">
+          <button class="me-4 grow" color="warn" mat-flat-button (click)="removeTaskResources()">
+            Delete Task Zip
+          </button>
+          <button
+            class="ms-4 grow"
+            color="accent"
+            mat-flat-button
+            (click)="downloadTaskResources()"
+          >
+            Download Task Zip
+          </button>
+        </div>
+      }
+    </div>
   </div>
-  <div class="flex basis-1/2 flex-col">
-    <f-file-drop
-      accept="application/zip,application/x-zip-compressed"
-      mode="event"
-      [desiredFileName]="'Task ' + taskDefinition.abbreviation + ' zip'"
-      (filesDropped)="uploadTaskResources($event)"
-    />
-    @if (taskDefinition.hasTaskResources) {
-      <div class="flex flex-row gap-2.5 pt-2.5">
-        <button class="me-4 grow" color="warn" mat-flat-button (click)="removeTaskResources()">
-          Delete Task Zip
-        </button>
-        <button class="ms-4 grow" color="accent" mat-flat-button (click)="downloadTaskResources()">
-          Download Task Zip
-        </button>
-      </div>
-    }
-  </div>
-</div>
+} @else {
+  <p class="text-sm text-gray-500">Save the task to upload its task sheet and resources.</p>
+}

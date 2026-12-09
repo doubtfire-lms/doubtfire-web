@@ -12,6 +12,7 @@ export class ModuleOverseerStepService extends EntityService<ModuleOverseerStep>
 
   constructor(private http: HttpClient) {
     super(http, API_URL);
+    this.mapping.onlyMapChanges = false;
     this.mapping.addKeys(
       'id',
       'name',
@@ -52,6 +53,7 @@ export class ModuleDiscussionPromptService extends EntityService<ModuleDiscussio
 
   constructor(private http: HttpClient) {
     super(http, API_URL);
+    this.mapping.onlyMapChanges = false;
     this.mapping.addKeys('id', 'content', 'priority');
     this.mapping.mapAllKeysToJsonExcept('id');
   }

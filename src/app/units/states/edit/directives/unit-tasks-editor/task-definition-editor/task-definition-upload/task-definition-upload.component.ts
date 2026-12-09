@@ -1,7 +1,7 @@
 import {ChangeDetectionStrategy, Component, Input, ViewChild} from '@angular/core';
 import {MatTable} from '@angular/material/table';
+import {ModuleTaskDefinition} from 'src/app/api/models/learning-module';
 import {TaskDefinition, UploadRequirement} from 'src/app/api/models/task-definition';
-import {Unit} from 'src/app/api/models/unit';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 
 @Component({
@@ -12,7 +12,7 @@ import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
   standalone: false,
 })
 export class TaskDefinitionUploadComponent {
-  @Input() public taskDefinition: TaskDefinition;
+  @Input() public taskDefinition: TaskDefinition | ModuleTaskDefinition;
   @ViewChild('upreqTable', {static: true}) table: MatTable<UploadRequirement>;
 
   public columns: string[] = [
@@ -25,10 +25,6 @@ export class TaskDefinitionUploadComponent {
   ];
 
   constructor(private constants: DoubtfireConstants) {}
-
-  public get unit(): Unit {
-    return this.taskDefinition?.unit;
-  }
 
   public addUpReq() {
     this.taskDefinition.uploadRequirements.push({

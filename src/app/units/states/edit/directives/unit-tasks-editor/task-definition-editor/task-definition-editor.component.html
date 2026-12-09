@@ -1,6 +1,13 @@
 <div class="sticky top-0 z-10 w-full bg-white pb-2" id="task-def-head">
-  <h3>Details for {{ taskDefinition.abbreviation }} - {{ taskDefinition.name }}</h3>
-  @if (taskDefinition.moduleTaskDefinitionId) {
+  <h3>
+    Details for {{ (moduleTask || taskDefinition).abbreviation }} -
+    {{ (moduleTask || taskDefinition).name }}
+  </h3>
+  @if (taskDefinition?.moduleTaskDefinitionId && taskDefinition.isNew) {
+    <p class="text-sm text-gray-600">
+      Save to add this task and its required prerequisites to the unit.
+    </p>
+  } @else if (taskDefinition?.moduleTaskDefinitionId) {
     <p class="text-sm text-gray-600">
       This task's content and assessment settings are managed in its learning module.
     </p>
@@ -31,164 +38,138 @@
     </div>
   </aside>
 
-  <div #sectionScrollContainer class="w-full flex-1 pr-0.5 pb-28 md:pb-40">
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="task-details"
-    >
-      <h3>Task Details</h3>
-      <p class="pb-1 font-normal text-gray-500">Name the task and set target grade</p>
-      <f-task-definition-general [taskDefinition]="taskDefinition"></f-task-definition-general>
-    </section>
-    <mat-divider class="my-[25px]"></mat-divider>
-
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="task-learning-outcomes"
-    >
-      <h3>Task Learning Outcomes</h3>
-      <p class="pb-1 font-normal text-gray-500">Add learning outcomes for this task</p>
-      <f-learning-outcome-editor [context]="taskDefinition"></f-learning-outcome-editor>
-    </section>
-    <mat-divider class="my-[25px]"></mat-divider>
-
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="inbox"
-    >
-      <h3>Inbox</h3>
-      <p class="pb-1 font-normal text-gray-500">
-        Who assesses {{ unit.hasGroupwork() ? 'and submits ' : '' }}this task?
-      </p>
-      <f-task-definition-who [taskDefinition]="taskDefinition"></f-task-definition-who>
-    </section>
-    <mat-divider class="my-[25px]"></mat-divider>
-
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="submission-open-date"
-    >
-      <h3>Submission Open Date</h3>
-      <p class="pb-1 font-normal text-gray-500">
-        Set the earliest date students can submit this task. Students cannot submit before this
-        date, preventing submissions too early in the semester.
-      </p>
-      <f-task-definition-submission-date
-        [taskDefinition]="taskDefinition"
-      ></f-task-definition-submission-date>
-    </section>
-    <mat-divider class="my-[25px]"></mat-divider>
-
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="due-dates"
-    >
-      <h3>Due Dates</h3>
-      <p class="pb-1 font-normal text-gray-500">When is the task due?</p>
-      <f-task-definition-dates [taskDefinition]="taskDefinition"></f-task-definition-dates>
-    </section>
-    <mat-divider class="my-[25px]"></mat-divider>
-
-    @if (!taskDefinition.moduleTaskDefinitionId) {
+  <div
+    #sectionScrollContainer
+    class="w-full min-w-0 flex-1 pr-0.5 pb-28 md:pb-40"
+    [inert]="savingModuleTask"
+  >
+    @for (section of visibleSections; track section.id; let last = $last) {
       <section
         #sectionElement
         class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="upload-requirements"
+        [attr.data-section-id]="section.id"
       >
-        <h3>Upload Requirements</h3>
-        <p class="pb-1 font-normal text-gray-500">What do students need to upload?</p>
-        <f-task-definition-upload [taskDefinition]="taskDefinition"></f-task-definition-upload>
+        <h3>
+          {{ section.id === 'task-learning-outcomes' ? 'Task Learning Outcomes' : section.label }}
+        </h3>
+        @switch (section.id) {
+          @case ('task-details') {
+            <p class="pb-1 font-normal text-gray-500">
+              {{
+                moduleTask
+                  ? 'Name and describe the shared task'
+                  : 'Name the task and set target grade'
+              }}
+            </p>
+            <f-task-definition-general
+              [taskDefinition]="moduleTask || taskDefinition"
+            ></f-task-definition-general>
+          }
+          @case ('task-learning-outcomes') {
+            <p class="pb-1 font-normal text-gray-500">Add learning outcomes for this task</p>
+            <f-learning-outcome-editor [context]="taskDefinition"></f-learning-outcome-editor>
+          }
+          @case ('inbox') {
+            <p class="pb-1 font-normal text-gray-500">
+              Who assesses
+              {{
+                unit.hasGroupwork() && !taskDefinition.moduleTaskDefinitionId ? 'and submits ' : ''
+              }}this task?
+            </p>
+            <f-task-definition-who [taskDefinition]="taskDefinition"></f-task-definition-who>
+          }
+          @case ('submission-open-date') {
+            <p class="pb-1 font-normal text-gray-500">
+              Set the earliest date students can submit this task. Students cannot submit before
+              this date, preventing submissions too early in the semester.
+            </p>
+            <f-task-definition-submission-date
+              [taskDefinition]="taskDefinition"
+            ></f-task-definition-submission-date>
+          }
+          @case ('due-dates') {
+            <p class="pb-1 font-normal text-gray-500">When is the task due?</p>
+            <f-task-definition-dates [taskDefinition]="taskDefinition"></f-task-definition-dates>
+          }
+          @case ('upload-requirements') {
+            <p class="pb-1 font-normal text-gray-500">What do students need to upload?</p>
+            <f-task-definition-upload
+              [taskDefinition]="moduleTask || taskDefinition"
+            ></f-task-definition-upload>
+          }
+          @case ('task-resources') {
+            <p class="pb-1 font-normal text-gray-500">Upload task descriptions and resources</p>
+            <f-task-definition-resources
+              [taskDefinition]="moduleTask || taskDefinition"
+            ></f-task-definition-resources>
+          }
+          @case ('prerequisite-tasks') {
+            @if (moduleTask) {
+              <p class="pb-1 font-normal text-gray-500">
+                These tasks are added automatically when a convenor adds this task to a unit.
+              </p>
+              <ng-container *ngTemplateOutlet="modulePrerequisites"></ng-container>
+            } @else {
+              <p class="pb-1 font-normal text-gray-500">
+                Select which tasks need to be submitted before
+                <span class="font-bold"
+                  >{{ taskDefinition.abbreviation }} {{ taskDefinition.name }}</span
+                >
+                can be submitted
+              </p>
+              <f-task-definition-prerequisites [staffView]="true" [taskDefinition]="taskDefinition">
+              </f-task-definition-prerequisites>
+            }
+          }
+          @case ('discussion-prompts') {
+            @if (moduleTask) {
+              <p class="pb-1 font-normal text-gray-500">
+                Discussion prompts for tutors in every unit using this task.
+              </p>
+              <ng-container *ngTemplateOutlet="moduleDiscussionPrompts"></ng-container>
+            } @else {
+              <p class="pb-1 font-normal text-gray-500">
+                Discussion prompts for tutors to use when discussing student tasks in class
+              </p>
+              <f-task-definition-discussion-prompts
+                [staffView]="true"
+                [taskDefinition]="taskDefinition"
+              >
+              </f-task-definition-discussion-prompts>
+            }
+          }
+          @case ('task-assessment-automation') {
+            @if (moduleTask) {
+              <ng-container *ngTemplateOutlet="moduleOverseer"></ng-container>
+            } @else {
+              <p class="pb-1 font-normal text-gray-500">
+                Run submissions through your own scripts to check, build and test them, and set the
+                task's status from the result
+              </p>
+              <f-task-definition-overseer
+                [taskDefinition]="taskDefinition"
+              ></f-task-definition-overseer>
+            }
+          }
+          @case ('scorm-test') {
+            <p class="pb-1 font-normal text-gray-500">
+              Upload the corresponding SCORM 2004 test (e.g. Numbas)
+            </p>
+            <f-task-definition-scorm
+              [taskDefinition]="moduleTask || taskDefinition"
+            ></f-task-definition-scorm>
+          }
+          @case ('optional-settings') {
+            <p class="pb-1 font-normal text-gray-500">Apply other options</p>
+            <f-task-definition-options
+              [taskDefinition]="moduleTask || taskDefinition"
+            ></f-task-definition-options>
+          }
+        }
       </section>
-      <mat-divider class="my-[25px]"></mat-divider>
-
-      <section
-        #sectionElement
-        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="task-resources"
-      >
-        <h3>Task Resources</h3>
-        <p class="pb-1 font-normal text-gray-500">Upload task descriptions and resources</p>
-        <f-task-definition-resources
-          [taskDefinition]="taskDefinition"
-        ></f-task-definition-resources>
-      </section>
-      <mat-divider class="my-[25px]"></mat-divider>
-
-      <section
-        #sectionElement
-        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="prerequisite-tasks"
-      >
-        <h3>Prerequisite Tasks</h3>
-        <p class="pb-1 font-normal text-gray-500">
-          Select which tasks need to be submitted before
-          <span class="font-bold">{{ taskDefinition.abbreviation }} {{ taskDefinition.name }}</span>
-          can be submitted
-        </p>
-        <f-task-definition-prerequisites [staffView]="true" [taskDefinition]="taskDefinition">
-        </f-task-definition-prerequisites>
-      </section>
-      <mat-divider class="my-[25px]"></mat-divider>
-
-      <section
-        #sectionElement
-        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="discussion-prompts"
-      >
-        <h3>Discussion Prompts</h3>
-        <p class="pb-1 font-normal text-gray-500">
-          Discussion prompts for tutors to use when discussing student tasks in class
-        </p>
-        <f-task-definition-discussion-prompts [staffView]="true" [taskDefinition]="taskDefinition">
-        </f-task-definition-discussion-prompts>
-      </section>
-      <mat-divider class="my-[25px]"></mat-divider>
-    }
-
-    @if (overseerEnabled && !taskDefinition.moduleTaskDefinitionId) {
-      <section
-        #sectionElement
-        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="task-assessment-automation"
-      >
-        <h3>Overseer</h3>
-        <p class="pb-1 font-normal text-gray-500">
-          Run submissions through your own scripts to check, build and test them, and set the task's
-          status from the result
-        </p>
-        <f-task-definition-overseer [taskDefinition]="taskDefinition"></f-task-definition-overseer>
-      </section>
-      <mat-divider class="my-[25px]"></mat-divider>
-    }
-
-    @if (!taskDefinition.moduleTaskDefinitionId) {
-      <section
-        #sectionElement
-        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="scorm-test"
-      >
-        <h3>SCORM Test</h3>
-        <p class="pb-1 font-normal text-gray-500">
-          Upload the corresponding SCORM 2004 test (e.g. Numbas)
-        </p>
-        <f-task-definition-scorm [taskDefinition]="taskDefinition"></f-task-definition-scorm>
-      </section>
-      <mat-divider class="my-[25px]"></mat-divider>
-
-      <section
-        #sectionElement
-        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="optional-settings"
-      >
-        <h3>Optional Settings</h3>
-        <p class="pb-1 font-normal text-gray-500">Apply other options</p>
-        <f-task-definition-options [taskDefinition]="taskDefinition"></f-task-definition-options>
-      </section>
+      @if (!last) {
+        <mat-divider class="my-[25px]"></mat-divider>
+      }
     }
 
     <!-- 725px is enough space to ensure the last section ("Optional Settings") can be scrolled to the top of the browser -->
@@ -198,7 +179,13 @@
 </div>
 <div class="fixed right-[50px] bottom-[50px] z-50">
   <div>
-    <button color="primary" mat-fab (click)="save()">
+    <button
+      aria-label="Save task"
+      color="primary"
+      mat-fab
+      [disabled]="savingModuleTask"
+      (click)="save()"
+    >
       <mat-icon>save</mat-icon>
     </button>
   </div>

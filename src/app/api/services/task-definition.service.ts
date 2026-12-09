@@ -22,6 +22,27 @@ import {UnitContentLinkService} from './unit-content-link.service';
 export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
   protected readonly endpointFormat = 'units/:unitId:/task_definitions/:id:';
 
+  public placeModuleTask(task: TaskDefinition): Observable<TaskDefinition> {
+    return this.create(
+      {unitId: task.unit.id, moduleTaskId: task.moduleTaskDefinitionId},
+      {
+        entity: task,
+        cache: task.unit.taskDefinitionCache,
+        constructorParams: task.unit,
+        endpointFormat: 'units/:unitId:/module_task_definitions/:moduleTaskId:',
+        body: {
+          target_grade: task.targetGrade,
+          weighting: task.weighting,
+          start_date: MappingFunctions.mapDayToJson(task, 'startDate'),
+          target_date: MappingFunctions.mapDayToJson(task, 'targetDate'),
+          due_date: MappingFunctions.mapDayToJson(task, 'dueDate'),
+          submission_opens_on: MappingFunctions.mapDayToJson(task, 'submissionOpensOn'),
+          tutorial_stream_abbr: task.tutorialStream?.abbreviation,
+        },
+      },
+    );
+  }
+
   constructor(
     httpClient: HttpClient,
     private learningOutcomeService: LearningOutcomeService,

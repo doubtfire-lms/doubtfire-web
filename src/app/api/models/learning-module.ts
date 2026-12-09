@@ -1,12 +1,6 @@
 import {Entity, EntityCache} from 'ngx-entity-service';
 import {ModuleDiscussionPrompt, ModuleOverseerStep} from './module-task-detail';
-
-export interface ModuleUploadRequirement {
-  key: string;
-  name: string;
-  type: 'document' | 'image' | 'code' | 'zip';
-  submission_history?: boolean;
-}
+import {UploadRequirement} from './task-definition';
 
 export class ModuleTaskPrerequisite extends Entity {
   id: number;
@@ -22,7 +16,7 @@ export class ModuleTaskDefinition extends Entity {
   name: string;
   abbreviation: string;
   description: string;
-  uploadRequirements: ModuleUploadRequirement[] = [];
+  uploadRequirements: UploadRequirement[] = [];
   maxQualityPts = 0;
   requiresDiscussion = false;
   staffManagedTask = false;
@@ -54,6 +48,12 @@ export class ModuleTaskDefinition extends Entity {
 
   get prerequisites(): readonly ModuleTaskPrerequisite[] {
     return this.prerequisitesCache.currentValues;
+  }
+
+  get needsJplag(): boolean {
+    return this.uploadRequirements.some(
+      (requirement) => requirement.type === 'code' && requirement.tiiCheck,
+    );
   }
 
   get overseerSteps(): readonly ModuleOverseerStep[] {

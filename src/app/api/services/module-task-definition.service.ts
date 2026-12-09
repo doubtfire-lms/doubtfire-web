@@ -1,14 +1,12 @@
 import {CachedEntityService} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {Observable, map} from 'rxjs';
+import {Observable, map, tap} from 'rxjs';
 import {
   LearningModule,
   ModuleTaskDefinition,
   ModuleTaskPrerequisite,
-  ModuleUploadRequirement,
 } from 'src/app/api/models/learning-module';
-import {Unit} from 'src/app/api/models/unit';
 import API_URL from 'src/app/config/constants/apiUrl';
 import {
   ModuleDiscussionPromptService,
@@ -16,13 +14,25 @@ import {
 } from './module-task-detail.service';
 import {ModuleTaskPrerequisiteService} from './module-task-prerequisite.service';
 
-export interface ModuleTaskPlacementSettings {
-  target_grade: number;
-  weighting: number;
-  start_date: string;
-  target_date: string;
-  due_date: string;
+export type ModuleTaskFileKind =
+  'task_sheet' | 'task_resources' | 'assessment_resources' | 'assessment_script' | 'scorm_data';
+
+interface UploadRequirementData {
+  key: string;
+  name: string;
+  type: string;
+  tii_check?: boolean;
+  tii_pct?: number;
+  submission_history?: boolean;
 }
+
+const fileFlags = {
+  task_sheet: 'hasTaskSheet',
+  task_resources: 'hasTaskResources',
+  assessment_resources: 'hasAssessmentResources',
+  assessment_script: null,
+  scorm_data: 'hasScormData',
+} as const;
 
 @Injectable()
 export class ModuleTaskDefinitionService extends CachedEntityService<ModuleTaskDefinition> {
@@ -45,10 +55,28 @@ export class ModuleTaskDefinitionService extends CachedEntityService<ModuleTaskD
       'description',
       {
         keys: 'uploadRequirements',
-        toEntityOp: (data: object, key: string, definition: ModuleTaskDefinition) => {
-          const requirements = data[key] as ModuleUploadRequirement[];
-          definition.uploadRequirements = requirements.map((requirement) => ({...requirement}));
-        },
+        toEntityFn: (data: object, key: string) =>
+          ((data[key] as UploadRequirementData[]) ?? []).map(
+            ({key, name, type, tii_check, tii_pct, submission_history}) => ({
+              key,
+              name,
+              type,
+              tiiCheck: tii_check,
+              tiiPct: tii_pct,
+              submissionHistory: submission_history,
+            }),
+          ),
+        toJsonFn: (definition: ModuleTaskDefinition) =>
+          definition.uploadRequirements.map(
+            ({key, name, type, tiiCheck, tiiPct, submissionHistory}) => ({
+              key,
+              name,
+              type,
+              tii_check: tiiCheck,
+              tii_pct: tiiPct,
+              submission_history: submissionHistory,
+            }),
+          ),
       },
       'maxQualityPts',
       'requiresDiscussion',
@@ -141,25 +169,43 @@ export class ModuleTaskDefinitionService extends CachedEntityService<ModuleTaskD
 
   public uploadFile(
     definition: ModuleTaskDefinition,
-    kind:
-      'task_sheet' | 'task_resources' | 'assessment_resources' | 'assessment_script' | 'scorm_data',
+    kind: ModuleTaskFileKind,
     file: File,
   ): Observable<ModuleTaskDefinition> {
     const form = new FormData();
     form.append('file', file);
     return this.http
       .post<object>(`${API_URL}/admin/module_task_definitions/${definition.id}/files/${kind}`, form)
-      .pipe(map((data) => this.buildInstance(data)));
+      .pipe(
+        map((data) => this.buildInstance(data)),
+        tap((saved) => this.updateFileFlag(definition, kind, saved)),
+      );
   }
 
-  public placeInUnit(
+  public deleteFile(
     definition: ModuleTaskDefinition,
-    unit: Unit,
-    settings: ModuleTaskPlacementSettings,
-  ): Observable<object> {
-    return this.http.post<object>(
-      `${API_URL}/units/${unit.id}/module_task_definitions/${definition.id}`,
-      settings,
-    );
+    kind: ModuleTaskFileKind,
+  ): Observable<ModuleTaskDefinition> {
+    return this.http
+      .delete<object>(`${API_URL}/admin/module_task_definitions/${definition.id}/files/${kind}`)
+      .pipe(
+        map((data) => this.buildInstance(data)),
+        tap((saved) => this.updateFileFlag(definition, kind, saved)),
+      );
+  }
+
+  public fileUrl(definition: ModuleTaskDefinition, kind: ModuleTaskFileKind): string {
+    return `${API_URL}/module_task_definitions/${definition.id}/files/${kind}`;
+  }
+
+  private updateFileFlag(
+    definition: ModuleTaskDefinition,
+    kind: ModuleTaskFileKind,
+    saved: ModuleTaskDefinition,
+  ): void {
+    const key = fileFlags[kind];
+    if (key) {
+      definition[key] = saved[key];
+    }
   }
 }

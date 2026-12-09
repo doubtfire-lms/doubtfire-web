@@ -1,6 +1,6 @@
 import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
+import {ModuleTaskDefinition} from 'src/app/api/models/learning-module';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
-import {Unit} from 'src/app/api/models/unit';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 
 @Component({
@@ -11,11 +11,11 @@ import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal
   standalone: false,
 })
 export class TaskDefinitionOptionsComponent {
-  @Input() taskDefinition: TaskDefinition;
+  @Input() taskDefinition: TaskDefinition | ModuleTaskDefinition;
   constructor(private confirmationModal: ConfirmationModalService) {}
 
-  public get unit(): Unit {
-    return this.taskDefinition?.unit;
+  public get unitTask(): TaskDefinition | null {
+    return this.taskDefinition instanceof TaskDefinition ? this.taskDefinition : null;
   }
 
   public onToggleAssessInPortfolioOnly() {
@@ -23,14 +23,15 @@ export class TaskDefinitionOptionsComponent {
       return;
     }
 
+    const task = this.taskDefinition;
     setTimeout(() => {
-      this.taskDefinition.assessInPortfolioOnly = false;
+      task.assessInPortfolioOnly = false;
 
       this.confirmationModal.show(
         `Enable Assess in Portfolio Only?`,
-        `Enabling Assess in Portfolio Only will update all overdue tasks for ${this.taskDefinition.name} to the Assess in Portfolio state`,
+        `Enabling Assess in Portfolio Only will update all overdue tasks for ${task.name} to the Assess in Portfolio state`,
         () => {
-          this.taskDefinition.assessInPortfolioOnly = true;
+          task.assessInPortfolioOnly = true;
         },
       );
     });
