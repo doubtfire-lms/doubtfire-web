@@ -27,18 +27,26 @@ describe('SubmissionFileUploadComponent', () => {
   let component: SubmissionFileUploadComponent;
   let readyStates: boolean[];
 
-  function build(options: {previousFiles?: Blob | Error} = {}): SubmissionFileUploadComponent {
+  function build(
+    options: {
+      previousFiles?: Blob | Error;
+      requireChangedFile?: boolean;
+      files?: SubmissionFileUploadComponent['files'];
+    } = {},
+  ): SubmissionFileUploadComponent {
     const built = new SubmissionFileUploadComponent(
       TestBed.inject(HttpClient),
       TestBed.inject(DoubtfireConstants),
       TestBed.inject(MatDialog),
       TestBed.inject(FileDownloaderService),
     );
-    built.files = {
+    built.files = options.files ?? {
       file0: {name: 'Worksheet', type: 'document'},
       file1: {name: 'list.cpp', type: 'code'},
       file2: {name: 'Study Notes', type: 'image'},
     };
+    // Kept files count as Fix & Resubmit unless a test says otherwise.
+    built.requireChangedFile = options.requireChangedFile ?? !!options.previousFiles;
     built.url = UPLOAD_URL;
 
     // A fingerprint based on the contents, so identical files match whatever their name.
@@ -382,6 +390,47 @@ describe('SubmissionFileUploadComponent', () => {
       component.undoRow(reportRow);
       expect(component.isReady).toBe(false);
       expect(component.showUnchangedMessage).toBe(true);
+    });
+
+    it('lets unchanged kept files be submitted when a change is not required', async () => {
+      component.ngOnDestroy();
+      component = build({previousFiles: await lastSubmissionZip(), requireChangedFile: false});
+      await settle();
+
+      expect(component.selectedCount).toBe(3);
+      expect(component.showUnchangedMessage).toBe(false);
+      expect(component.isReady).toBe(true);
+    });
+
+    it('starts empty when the number of upload requirements has changed', async () => {
+      const zip = new JSZip();
+      zip.file('42/000-Worksheet.pdf', 'old worksheet');
+      zip.file('42/001-list.cpp', 'old list');
+      component.ngOnDestroy();
+      component = build({previousFiles: await zip.generateAsync({type: 'blob'})});
+      await settle();
+
+      expect(component.requirementsChanged).toBe(true);
+      expect(component.selectedCount).toBe(0);
+    });
+
+    it('restores the .tar.gz name of an archive stored as .gz', async () => {
+      const zip = new JSZip();
+      zip.file('42/000-Program.gz', 'old archive');
+      zip.file('42/001-Report.pdf', 'old report');
+      component.ngOnDestroy();
+      component = build({
+        previousFiles: await zip.generateAsync({type: 'blob'}),
+        files: {
+          file0: {name: 'Program', type: 'zip'},
+          file1: {name: 'Report', type: 'document'},
+        },
+      });
+      await settle();
+
+      expect(component.rows[0].file?.name).toBe('000-Program.tar.gz');
+      expect(component.rows[0].fromLastSubmission).toBe(true);
+      expect(component.selectedCount).toBe(2);
     });
 
     it('starts with empty rows when there is no previous submission', async () => {
