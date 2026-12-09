@@ -31,6 +31,13 @@
       </p>
     }
 
+    @if (requirementsChanged) {
+      <p class="text-sm text-gray-600">
+        The required files for this task have changed since your last submission, so choose all
+        files again.
+      </p>
+    }
+
     @if (showUnchangedMessage) {
       <p class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
         Replace at least one file before resubmitting based on your tutor's feedback.
