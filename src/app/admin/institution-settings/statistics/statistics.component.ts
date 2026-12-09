@@ -14,9 +14,12 @@ interface InstitutionStatistics {
   studentWorkUsage: {
     usedGb: number;
     usedBytes?: number;
+    currentBytes?: number;
+    checkpointBytes?: number;
     categories?: Record<string, number>;
     fileTypes?: Record<string, number>;
     fileCount?: number;
+    currentFileCount?: number;
     calculatedAt: string;
     durationSeconds: number;
   } | null;
