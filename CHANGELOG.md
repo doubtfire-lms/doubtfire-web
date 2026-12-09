@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.1.0-52](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-51...v11.1.0-52) (2026-12-09)
+
+
+### Bug Fixes
+
+* show checkpoint storage separately in usage chart ([add3a4f](https://github.com/b0ink/doubtfire-deploy/commit/add3a4f3dd72d3f06c8722e3e120c0709eb656c0))
+
 ## [11.1.0-51](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-50...v11.1.0-51) (2026-12-09)
 
 
