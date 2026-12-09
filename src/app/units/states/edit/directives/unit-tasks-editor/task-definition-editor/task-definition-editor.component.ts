@@ -113,9 +113,20 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   }
 
   public get visibleSections(): TaskDefinitionSection[] {
-    return this.overseerEnabled
-      ? this.sectionList
-      : this.sectionList.filter((section) => section.id !== 'task-assessment-automation');
+    return this.sectionList.filter(
+      (section) =>
+        (this.overseerEnabled || section.id !== 'task-assessment-automation') &&
+        (!this.taskDefinition?.moduleTaskDefinitionId ||
+          ![
+            'upload-requirements',
+            'task-resources',
+            'prerequisite-tasks',
+            'discussion-prompts',
+            'task-assessment-automation',
+            'scorm-test',
+            'optional-settings',
+          ].includes(section.id)),
+    );
   }
 
   public scrollToSection(sectionId: TaskDefinitionSectionId) {

@@ -47,6 +47,13 @@ export type FeedbackModerationActionType =
 
 export class Task extends Entity {
   id: number;
+  moduleTaskId?: number;
+  moduleUnitStatuses: {
+    unit_id: number;
+    unit_code: string;
+    task_definition_id: number;
+    status: TaskStatusEnum;
+  }[] = [];
 
   status: TaskStatusEnum = 'not_started';
   dueDate: Date;

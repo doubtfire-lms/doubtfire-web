@@ -35,6 +35,7 @@ export interface TaskDefinitionGradeDueDate {
 
 export class TaskDefinition extends Entity {
   id: number;
+  moduleTaskDefinitionId?: number;
   seq: number;
   abbreviation: string;
   name: string;

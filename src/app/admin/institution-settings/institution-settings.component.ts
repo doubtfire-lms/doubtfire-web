@@ -10,6 +10,7 @@ type InstitutionSettingsTabKey =
   | 'activities'
   | 'teaching-periods'
   | 'learning-outcomes'
+  | 'learning-modules'
   | 'overseer-images'
   | 'turnitin'
   | 'timetable';
@@ -60,6 +61,7 @@ export class InstitutionSettingsComponent implements OnInit, OnDestroy {
       {label: 'Activities', routeSegment: 'activities', enabled: true},
       {label: 'Teaching Periods', routeSegment: 'teaching-periods', enabled: true},
       {label: 'Learning Outcomes', routeSegment: 'learning-outcomes', enabled: true},
+      {label: 'Learning Modules', routeSegment: 'learning-modules', enabled: true},
       {label: 'Overseer Images', routeSegment: 'overseer-images', enabled: this.overseerEnabled},
       {label: 'TurnItIn', routeSegment: 'turnitin', enabled: this.tiiEnabled},
       {label: 'Timetable', routeSegment: 'timetable', enabled: true},

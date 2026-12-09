@@ -1,10 +1,13 @@
-import {addWeeks} from 'date-fns';
+import {addWeeks, format} from 'date-fns';
 import {ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit} from '@angular/core';
 import {MatTableDataSource} from '@angular/material/table';
 import {Subscription} from 'rxjs';
+import {LearningModule, ModuleTaskDefinition} from 'src/app/api/models/learning-module';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {GradeDefinition, Unit} from 'src/app/api/models/unit';
 import {FeedbackTemplateService} from 'src/app/api/services/feedback-template.service';
+import {LearningModuleService} from 'src/app/api/services/learning-module.service';
+import {ModuleTaskDefinitionService} from 'src/app/api/services/module-task-definition.service';
 import {TaskDefinitionService} from 'src/app/api/services/task-definition.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {
@@ -28,6 +31,18 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   public filter: string = '';
   public selectedTaskDefinition: TaskDefinition;
   public isTaskListCollapsed: boolean = false;
+  public learningModules: LearningModule[] = [];
+  public selectedModuleTaskId: number | null = null;
+  public importGrade: number | null = null;
+  public importWeighting = 4;
+  public importStartDate = '';
+  public importTargetDate = '';
+  public importDueDate = '';
+  public importingModuleTask = false;
+
+  public get availableModuleTasks(): ModuleTaskDefinition[] {
+    return this.learningModules.flatMap((module) => module.taskDefinitions);
+  }
 
   public dueDateSource: MatTableDataSource<TaskDefinition> = new MatTableDataSource([]);
 
@@ -174,6 +189,8 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   constructor(
+    private learningModuleService: LearningModuleService,
+    private moduleTaskDefinitionService: ModuleTaskDefinitionService,
     private taskDefinitionService: TaskDefinitionService,
     private feedbackTemplateService: FeedbackTemplateService,
     private alerts: AlertService,
@@ -186,6 +203,16 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.importStartDate = format(this.unit.startDate || new Date(), 'yyyy-MM-dd');
+    this.importTargetDate = format(this.unit.endDate || addWeeks(new Date(), 2), 'yyyy-MM-dd');
+    this.importDueDate = this.importTargetDate;
+    this.importGrade = this.unit.gradeDefinitions.find((grade) => grade.value >= 0)?.value ?? null;
+    this.learningModuleService.query().subscribe({
+      next: (modules) => {
+        this.learningModules = modules;
+      },
+      error: (error) => this.alerts.error(`Could not load learning modules: ${error}`),
+    });
     this.subscriptions.push(
       this.unit.taskDefinitionCache.values.subscribe((taskDefinitions) => {
         this.taskDefinitionSource.data = taskDefinitions;
@@ -203,6 +230,39 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
         this.alerts.error(`Failed to update task: ${error}`, 6000);
       },
     });
+  }
+
+  public importModuleTask(): void {
+    if (!this.selectedModuleTaskId || this.importGrade === null || this.importingModuleTask) {
+      return;
+    }
+    this.importingModuleTask = true;
+    const definition = this.availableModuleTasks.find(
+      (task) => task.id === this.selectedModuleTaskId,
+    );
+    if (!definition) {
+      this.importingModuleTask = false;
+      return;
+    }
+    this.moduleTaskDefinitionService
+      .placeInUnit(definition, this.unit, {
+        target_grade: this.importGrade,
+        weighting: this.importWeighting,
+        start_date: this.importStartDate,
+        target_date: this.importTargetDate,
+        due_date: this.importDueDate,
+      })
+      .subscribe({
+        next: () => {
+          this.importingModuleTask = false;
+          this.alerts.success('Module task added with its prerequisites');
+          this.unit.refresh();
+        },
+        error: (error) => {
+          this.importingModuleTask = false;
+          this.alerts.error(`Could not add module task: ${error}`);
+        },
+      });
   }
 
   private subscriptions: Subscription[] = [];

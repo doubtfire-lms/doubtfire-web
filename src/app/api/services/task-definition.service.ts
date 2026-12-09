@@ -33,6 +33,7 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
 
     this.mapping.addKeys(
       'id',
+      'moduleTaskDefinitionId',
       'abbreviation',
       'name',
       'description',

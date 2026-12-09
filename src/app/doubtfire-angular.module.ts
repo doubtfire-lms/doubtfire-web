@@ -102,6 +102,7 @@ import {EditProfileComponent} from './account/edit-profile/edit-profile.componen
 import {ActivityTypeListComponent} from './admin/institution-settings/activity-type-list/activity-type-list.component';
 import {CampusListComponent} from './admin/institution-settings/campuses/campus-list/campus-list.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
+import {LearningModuleEditorComponent} from './admin/institution-settings/learning-modules/learning-module-editor.component';
 import {OverseerImageListComponent} from './admin/institution-settings/overseer-images/overseer-image-list.component';
 import {StatisticsComponent} from './admin/institution-settings/statistics/statistics.component';
 import {TimetableComponent} from './admin/institution-settings/timetable/timetable.component';
@@ -154,8 +155,16 @@ import {CommunicationSetService} from './api/services/communication-set.service'
 import {DiscussionPromptService} from './api/services/discussion-prompt.service';
 import {FeedbackTemplateService} from './api/services/feedback-template.service';
 import {GroupService} from './api/services/group.service';
+import {LearningModuleService} from './api/services/learning-module.service';
 import {LtiService} from './api/services/lti.service';
 import {MarkingSessionService} from './api/services/marking-session.service';
+import {ModuleTaskDefinitionService} from './api/services/module-task-definition.service';
+import {
+  ModuleDiscussionPromptService,
+  ModuleOverseerStepService,
+} from './api/services/module-task-detail.service';
+import {ModuleTaskPrerequisiteService} from './api/services/module-task-prerequisite.service';
+import {ModuleTaskService} from './api/services/module-task.service';
 import {NotificationSettingsService} from './api/services/notification-settings.service';
 import {NotificationService} from './api/services/notification.service';
 import {OverseerStepResultService} from './api/services/overseer-step-result.service';
@@ -542,6 +551,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     ConfirmationModalComponent,
     DiscussedInClassReasonModalComponent,
     InstitutionSettingsComponent,
+    LearningModuleEditorComponent,
     StatisticsComponent,
     TimetableComponent,
     ProjectPlanComponent,
@@ -774,6 +784,12 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     ProjectService,
     UnitRoleService,
     LearningOutcomeService,
+    LearningModuleService,
+    ModuleTaskDefinitionService,
+    ModuleTaskPrerequisiteService,
+    ModuleTaskService,
+    ModuleDiscussionPromptService,
+    ModuleOverseerStepService,
     TaskDefinitionService,
     TeachingPeriodService,
     TiiActionService,

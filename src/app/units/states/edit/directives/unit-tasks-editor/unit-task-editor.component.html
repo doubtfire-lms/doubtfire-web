@@ -36,6 +36,48 @@
     <button color="primary" mat-raised-button (click)="createTaskDefinition()">Add Task</button>
   </div>
 
+  @if (availableModuleTasks.length > 0) {
+    <mat-card appearance="outlined" class="my-3">
+      <mat-card-content class="flex flex-wrap items-center gap-3 pt-4">
+        <mat-form-field appearance="outline">
+          <mat-label>Shared task from a learning module</mat-label>
+          <mat-select [(ngModel)]="selectedModuleTaskId">
+            @for (module of learningModules; track module.id) {
+              <mat-optgroup [label]="module.name">
+                @for (task of module.taskDefinitions; track task.id) {
+                  <mat-option [value]="task.id">{{ task.abbreviation }} {{ task.name }}</mat-option>
+                }
+              </mat-optgroup>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Target grade</mat-label>
+          <mat-select [(ngModel)]="importGrade">
+            @for (grade of gradeColumns; track grade.value) {
+              <mat-option [value]="grade.value">{{ grade.label }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Weighting</mat-label>
+          <input matInput type="number" [(ngModel)]="importWeighting" />
+        </mat-form-field>
+        <label>Start <input type="date" [(ngModel)]="importStartDate" /></label>
+        <label>Target <input type="date" [(ngModel)]="importTargetDate" /></label>
+        <label>Feedback deadline <input type="date" [(ngModel)]="importDueDate" /></label>
+        <button
+          color="primary"
+          mat-raised-button
+          [disabled]="!selectedModuleTaskId || importingModuleTask"
+          (click)="importModuleTask()"
+        >
+          Add shared task
+        </button>
+      </mat-card-content>
+    </mat-card>
+  }
+
   @if (unit.allowFlexibleDates) {
     @if (manageDueDates) {
       <br />

@@ -1,5 +1,10 @@
 <div class="sticky top-0 z-10 w-full bg-white pb-2" id="task-def-head">
   <h3>Details for {{ taskDefinition.abbreviation }} - {{ taskDefinition.name }}</h3>
+  @if (taskDefinition.moduleTaskDefinitionId) {
+    <p class="text-sm text-gray-600">
+      This task's content and assessment settings are managed in its learning module.
+    </p>
+  }
   <mat-divider></mat-divider>
 </div>
 
@@ -89,59 +94,63 @@
     </section>
     <mat-divider class="my-[25px]"></mat-divider>
 
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="upload-requirements"
-    >
-      <h3>Upload Requirements</h3>
-      <p class="pb-1 font-normal text-gray-500">What do students need to upload?</p>
-      <f-task-definition-upload [taskDefinition]="taskDefinition"></f-task-definition-upload>
-    </section>
-    <mat-divider class="my-[25px]"></mat-divider>
+    @if (!taskDefinition.moduleTaskDefinitionId) {
+      <section
+        #sectionElement
+        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
+        data-section-id="upload-requirements"
+      >
+        <h3>Upload Requirements</h3>
+        <p class="pb-1 font-normal text-gray-500">What do students need to upload?</p>
+        <f-task-definition-upload [taskDefinition]="taskDefinition"></f-task-definition-upload>
+      </section>
+      <mat-divider class="my-[25px]"></mat-divider>
 
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="task-resources"
-    >
-      <h3>Task Resources</h3>
-      <p class="pb-1 font-normal text-gray-500">Upload task descriptions and resources</p>
-      <f-task-definition-resources [taskDefinition]="taskDefinition"></f-task-definition-resources>
-    </section>
-    <mat-divider class="my-[25px]"></mat-divider>
+      <section
+        #sectionElement
+        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
+        data-section-id="task-resources"
+      >
+        <h3>Task Resources</h3>
+        <p class="pb-1 font-normal text-gray-500">Upload task descriptions and resources</p>
+        <f-task-definition-resources
+          [taskDefinition]="taskDefinition"
+        ></f-task-definition-resources>
+      </section>
+      <mat-divider class="my-[25px]"></mat-divider>
 
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="prerequisite-tasks"
-    >
-      <h3>Prerequisite Tasks</h3>
-      <p class="pb-1 font-normal text-gray-500">
-        Select which tasks need to be submitted before
-        <span class="font-bold">{{ taskDefinition.abbreviation }} {{ taskDefinition.name }}</span>
-        can be submitted
-      </p>
-      <f-task-definition-prerequisites [staffView]="true" [taskDefinition]="taskDefinition">
-      </f-task-definition-prerequisites>
-    </section>
-    <mat-divider class="my-[25px]"></mat-divider>
+      <section
+        #sectionElement
+        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
+        data-section-id="prerequisite-tasks"
+      >
+        <h3>Prerequisite Tasks</h3>
+        <p class="pb-1 font-normal text-gray-500">
+          Select which tasks need to be submitted before
+          <span class="font-bold">{{ taskDefinition.abbreviation }} {{ taskDefinition.name }}</span>
+          can be submitted
+        </p>
+        <f-task-definition-prerequisites [staffView]="true" [taskDefinition]="taskDefinition">
+        </f-task-definition-prerequisites>
+      </section>
+      <mat-divider class="my-[25px]"></mat-divider>
 
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="discussion-prompts"
-    >
-      <h3>Discussion Prompts</h3>
-      <p class="pb-1 font-normal text-gray-500">
-        Discussion prompts for tutors to use when discussing student tasks in class
-      </p>
-      <f-task-definition-discussion-prompts [staffView]="true" [taskDefinition]="taskDefinition">
-      </f-task-definition-discussion-prompts>
-    </section>
-    <mat-divider class="my-[25px]"></mat-divider>
+      <section
+        #sectionElement
+        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
+        data-section-id="discussion-prompts"
+      >
+        <h3>Discussion Prompts</h3>
+        <p class="pb-1 font-normal text-gray-500">
+          Discussion prompts for tutors to use when discussing student tasks in class
+        </p>
+        <f-task-definition-discussion-prompts [staffView]="true" [taskDefinition]="taskDefinition">
+        </f-task-definition-discussion-prompts>
+      </section>
+      <mat-divider class="my-[25px]"></mat-divider>
+    }
 
-    @if (overseerEnabled) {
+    @if (overseerEnabled && !taskDefinition.moduleTaskDefinitionId) {
       <section
         #sectionElement
         class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
@@ -157,28 +166,30 @@
       <mat-divider class="my-[25px]"></mat-divider>
     }
 
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="scorm-test"
-    >
-      <h3>SCORM Test</h3>
-      <p class="pb-1 font-normal text-gray-500">
-        Upload the corresponding SCORM 2004 test (e.g. Numbas)
-      </p>
-      <f-task-definition-scorm [taskDefinition]="taskDefinition"></f-task-definition-scorm>
-    </section>
-    <mat-divider class="my-[25px]"></mat-divider>
+    @if (!taskDefinition.moduleTaskDefinitionId) {
+      <section
+        #sectionElement
+        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
+        data-section-id="scorm-test"
+      >
+        <h3>SCORM Test</h3>
+        <p class="pb-1 font-normal text-gray-500">
+          Upload the corresponding SCORM 2004 test (e.g. Numbas)
+        </p>
+        <f-task-definition-scorm [taskDefinition]="taskDefinition"></f-task-definition-scorm>
+      </section>
+      <mat-divider class="my-[25px]"></mat-divider>
 
-    <section
-      #sectionElement
-      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-      data-section-id="optional-settings"
-    >
-      <h3>Optional Settings</h3>
-      <p class="pb-1 font-normal text-gray-500">Apply other options</p>
-      <f-task-definition-options [taskDefinition]="taskDefinition"></f-task-definition-options>
-    </section>
+      <section
+        #sectionElement
+        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
+        data-section-id="optional-settings"
+      >
+        <h3>Optional Settings</h3>
+        <p class="pb-1 font-normal text-gray-500">Apply other options</p>
+        <f-task-definition-options [taskDefinition]="taskDefinition"></f-task-definition-options>
+      </section>
+    }
 
     <!-- 725px is enough space to ensure the last section ("Optional Settings") can be scrolled to the top of the browser -->
     <!-- This value may need to change as we add or modify task-definition-editor components -->
