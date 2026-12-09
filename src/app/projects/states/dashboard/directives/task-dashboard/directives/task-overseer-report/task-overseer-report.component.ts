@@ -5,7 +5,7 @@ import {MatDialog} from '@angular/material/dialog';
 import {MatMenuTrigger} from '@angular/material/menu';
 import {DomSanitizer, SafeHtml} from '@angular/platform-browser';
 import {forkJoin} from 'rxjs';
-import {OverseerAssessment, UnitRole, UserService} from 'src/app/api/models/doubtfire-model';
+import {OverseerAssessment, UserService} from 'src/app/api/models/doubtfire-model';
 import {SubmissionHistory} from 'src/app/api/models/submission-history';
 import {Task} from 'src/app/api/models/task';
 import {OverseerAssessmentService} from 'src/app/api/services/overseer-assessment.service';
@@ -54,9 +54,12 @@ export class TaskOverseerReportComponent implements OnInit {
     });
   }
 
-  public get currentUnitRole(): UnitRole | undefined {
+  public get canViewSubmissionFiles(): boolean {
     const currentUser = this.userService.currentUser;
-    return this.task.unit.staff.find((ur) => ur.user.id === currentUser.id);
+    return (
+      currentUser.role === 'Admin' ||
+      this.task.unit.staff.some((unitRole) => unitRole.user.id === currentUser.id)
+    );
   }
 
   public viewOutput: 'your_output' | 'expected_output' | 'diff' | 'split_diff' = 'your_output';

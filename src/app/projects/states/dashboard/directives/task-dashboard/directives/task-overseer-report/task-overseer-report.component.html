@@ -42,7 +42,7 @@
           <div
             class="flex items-center gap-3"
             [ngClass]="{
-              'pr-15': !currentUnitRole,
+              'pr-15': !canViewSubmissionFiles,
             }"
           >
             @if (assessmentFor(history); as oa) {
@@ -62,7 +62,7 @@
               }
             }
 
-            @if (history.hasSubmissionFiles && currentUnitRole) {
+            @if (history.hasSubmissionFiles && canViewSubmissionFiles) {
               <button
                 #submissionMenuTrigger="matMenuTrigger"
                 aria-label="Submission options"
@@ -261,7 +261,7 @@
             </mat-accordion>
           </div>
         }
-        @if (history.hasSubmissionFiles && currentUnitRole) {
+        @if (history.hasSubmissionFiles && canViewSubmissionFiles) {
           <div class="flex justify-center">
             <button
               color="primary"
