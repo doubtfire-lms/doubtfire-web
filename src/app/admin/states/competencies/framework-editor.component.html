@@ -157,6 +157,11 @@
                   >{{ level.rank }}</span
                 >
                 <span class="min-w-0 flex-1 truncate text-sm">{{ level.name }}</span>
+                @if (!level.official) {
+                  <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900"
+                    >Institution-defined</span
+                  >
+                }
               </button>
               <button
                 aria-label="Edit level"
@@ -187,6 +192,9 @@
                 {{ selectedSkill?.code }} · {{ selectedSkill?.name }}
               </p>
               <h4 class="m-0 text-lg font-semibold">{{ level.name }}</h4>
+              <p class="m-0 text-xs text-gray-600">
+                {{ level.official ? 'Official framework level' : 'Institution-defined level' }}
+              </p>
             </div>
             <button aria-label="Edit level" mat-icon-button (click)="editLevel(level)">
               <mat-icon>edit</mat-icon>
@@ -199,7 +207,9 @@
             </div>
             <div>
               <dt class="text-xs font-medium text-gray-500 uppercase">Description</dt>
-              <dd class="m-0 whitespace-pre-line">{{ level.description || '—' }}</dd>
+              <dd class="m-0 whitespace-pre-line">
+                {{ level.description || 'Description pending' }}
+              </dd>
             </div>
           </dl>
         } @else if (selectedSkill; as skill) {
@@ -228,7 +238,7 @@
                   <button
                     class="flex size-7 cursor-pointer items-center justify-center rounded-full border-0 bg-gray-100 text-xs font-semibold hover:bg-formatif-blue-lighter"
                     type="button"
-                    [matTooltip]="level.name"
+                    [matTooltip]="level.name + (level.official ? '' : ' · Institution-defined')"
                     (click)="selectLevel(level)"
                   >
                     {{ level.rank }}

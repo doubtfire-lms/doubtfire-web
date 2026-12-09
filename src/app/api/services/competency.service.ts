@@ -84,8 +84,8 @@ export class CompetencyService {
   }
 
   saveSkillLevel(skillId: number, level: SkillLevel): Observable<SkillLevel> {
-    const {id, name, rank, description} = level;
-    const body = {skill_level: {name, rank, description}};
+    const {id, name, rank, description, official} = level;
+    const body = {skill_level: {name, rank, description, official}};
     const request = id
       ? this.levelsService.update({id}, {body, entity: this.levelsService.cache.get(id) ?? level})
       : this.levelsService.create({skillId}, {body, endpointFormat: 'skills/:skillId:/levels'});

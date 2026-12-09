@@ -29,7 +29,9 @@
       <mat-label>Level</mat-label>
       <mat-select [disabled]="disabled || !skill" [(ngModel)]="levelId">
         @for (level of skill?.levels ?? []; track level.id) {
-          <mat-option [value]="level.id">{{ level.name }}</mat-option>
+          <mat-option [value]="level.id">
+            {{ level.name }}{{ level.official ? '' : ' · Institution-defined' }}
+          </mat-option>
         }
       </mat-select>
     </mat-form-field>
@@ -49,6 +51,9 @@
       @for (chip of chips; track chip.skill.id) {
         <mat-chip (removed)="remove(chip.skill)">
           <span class="font-mono">{{ chip.skill.code }}</span> · {{ chip.level.name }}
+          @if (!chip.level.official) {
+            <span class="text-xs">· Institution-defined</span>
+          }
           <button
             matChipRemove
             [attr.aria-label]="'Remove ' + chip.skill.name"

@@ -37,6 +37,7 @@ export class CompetencyItemDialogComponent {
   version = '';
   description = '';
   rank = 1;
+  official = false;
   archived = false;
   saving = false;
   error = '';
@@ -52,6 +53,7 @@ export class CompetencyItemDialogComponent {
     this.version = 'version' in item ? item.version : '';
     this.description = item.description ?? '';
     this.rank = 'rank' in item ? item.rank : 1;
+    this.official = 'official' in item ? item.official : false;
     this.archived = 'archived' in item ? item.archived : false;
   }
 
@@ -78,7 +80,7 @@ export class CompetencyItemDialogComponent {
 
   private request(): Observable<unknown> {
     const {id} = this.data.item;
-    const {code, name, version, description, rank, archived} = this;
+    const {code, name, version, description, rank, official, archived} = this;
     switch (this.data.kind) {
       case 'framework':
         return this.competencies.saveFramework(
@@ -92,7 +94,7 @@ export class CompetencyItemDialogComponent {
       case 'level':
         return this.competencies.saveSkillLevel(
           this.data.parentId,
-          Object.assign(new SkillLevel(), {id, name, rank, description}),
+          Object.assign(new SkillLevel(), {id, name, rank, description, official}),
         );
     }
   }

@@ -37,6 +37,13 @@
     <mat-label>Description</mat-label>
     <textarea matInput rows="6" [(ngModel)]="description"></textarea>
   </mat-form-field>
+  @if (data.kind === 'level') {
+    <mat-checkbox [(ngModel)]="official">Official framework level</mat-checkbox>
+    <p class="m-0 text-xs text-gray-600">
+      Select only when this skill and level are defined by the source framework. Institution-defined
+      levels can be completed later.
+    </p>
+  }
   @if (data.kind !== 'level' && !isNew) {
     <mat-checkbox [(ngModel)]="archived">Archived</mat-checkbox>
   }

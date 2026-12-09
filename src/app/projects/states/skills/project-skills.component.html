@@ -282,6 +282,9 @@
           {{ selected.isTarget ? 'Unit target' : selected.task?.abbreviation + ' task skill' }} ·
           {{ selected.level.name }}
         </p>
+        @if (!selected.level.official) {
+          <p class="text-sm text-amber-900">Institution-defined level</p>
+        }
         @if (selected.isTarget) {
           <p
             class="font-medium"
@@ -310,7 +313,7 @@
         <h3>About this skill</h3>
         <p>{{ selected.level.skillDescription }}</p>
         <h3>{{ selected.level.name }}</h3>
-        <p>{{ selected.level.description }}</p>
+        <p>{{ selected.level.description || 'Description pending.' }}</p>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button mat-dialog-close type="button">Close</button>

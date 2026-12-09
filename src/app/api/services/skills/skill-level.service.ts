@@ -16,6 +16,7 @@ export class SkillLevelService extends CachedEntityService<SkillLevel> {
       'name',
       'rank',
       'description',
+      'official',
       'skillCode',
       'skillName',
       'skillDescription',

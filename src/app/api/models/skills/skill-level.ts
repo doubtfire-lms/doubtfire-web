@@ -7,6 +7,7 @@ export class SkillLevel extends Entity {
   name = '';
   rank = 0;
   description = '';
+  official = false;
   skill?: Skill;
   frameworkId?: number;
   private mappedSkillCode = '';
