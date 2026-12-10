@@ -14,12 +14,14 @@ import {MAT_DIALOG_DATA} from '@angular/material/dialog';
 import {ActivatedRoute, Router} from '@angular/router';
 import {Subscription, combineLatest, firstValueFrom} from 'rxjs';
 import {AuthenticationService, Project, Task, Unit} from 'src/app/api/models/doubtfire-model';
+import {UnitContentLink} from 'src/app/api/models/unit-content-link';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import API_URL from 'src/app/config/constants/apiUrl';
 import {GlobalStateService, ViewType} from '../index/global-state.service';
 
 export interface UnitContentViewerDialogData {
   contentSiteId?: number;
+  contentUnitId?: number;
   contentVersion?: string;
   contentRoute: string;
   unit: Unit;
@@ -46,6 +48,7 @@ export class UnitContentViewerComponent implements OnChanges, OnInit, OnDestroy 
   @Input() public contentRoute = '/';
   @Input() public contentSiteId?: number;
   @Input() public contentVersion?: string;
+  @Input() public contentLink?: UnitContentLink;
   @Input() public task?: Task;
   @Input() public unit?: Unit;
 
@@ -94,6 +97,7 @@ export class UnitContentViewerComponent implements OnChanges, OnInit, OnDestroy 
         'contentRoute' in changes ||
         'contentSiteId' in changes ||
         'contentVersion' in changes ||
+        'contentLink' in changes ||
         'unit' in changes
       )
     ) {
@@ -139,10 +143,12 @@ export class UnitContentViewerComponent implements OnChanges, OnInit, OnDestroy 
   }
 
   private configureInputContent(): void {
+    const link = this.contentLink;
     this.dialogData = {
-      contentRoute: this.contentRoute,
-      contentSiteId: this.contentSiteId,
-      contentVersion: this.contentVersion,
+      contentRoute: link?.route ?? this.contentRoute,
+      contentSiteId: link?.unitContentSiteId ?? this.contentSiteId,
+      contentUnitId: link?.site?.unitId ?? link?.unitId,
+      contentVersion: link?.site?.contentVersion ?? this.contentVersion,
       unit: this.unit!,
     };
     this.setContentRoute(this.dialogData.contentRoute);
@@ -412,7 +418,12 @@ export class UnitContentViewerComponent implements OnChanges, OnInit, OnDestroy 
 
     const versionPath = this.currentContentVersion ? `/v/${this.currentContentVersion}` : '';
 
-    return `${API_URL}/units/${unitId}/content/sites/${this.currentContentSiteId}/files${versionPath}${encodedRoute}`;
+    return `${this.contentFilesUrl(unitId)}${versionPath}${encodedRoute}`;
+  }
+
+  private contentFilesUrl(unitId: number): string {
+    const contentUnitId = this.dialogData?.contentUnitId ?? unitId;
+    return `${API_URL}/units/${contentUnitId}/content/sites/${this.currentContentSiteId}/files`;
   }
 
   private scrollToFragment(doc: Document, rawFragment: string): void {
@@ -453,7 +464,7 @@ export class UnitContentViewerComponent implements OnChanges, OnInit, OnDestroy 
     let contentPath = url.pathname;
     const contentFilesPrefix =
       this.currentUnitId && this.currentContentSiteId
-        ? `${new URL(API_URL).pathname}/units/${this.currentUnitId}/content/sites/${this.currentContentSiteId}/files`
+        ? new URL(this.contentFilesUrl(this.currentUnitId)).pathname
         : undefined;
 
     if (

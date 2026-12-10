@@ -134,8 +134,7 @@
           @if (task.definition.hasContentLink) {
             <f-unit-content-viewer
               class="block size-full"
-              [contentRoute]="task.definition.contentLink.route"
-              [contentSiteId]="task.definition.contentLink.unitContentSiteId"
+              [contentLink]="task.definition.contentLink"
               [task]="task"
               [unit]="task.project.unit"
             ></f-unit-content-viewer>
