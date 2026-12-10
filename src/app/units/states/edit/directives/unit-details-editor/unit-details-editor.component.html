@@ -1,7 +1,6 @@
 <div class="mx-auto flex w-full flex-col gap-3">
   <div class="header">
-    <h3>Unit Details</h3>
-    <p>Edit and configure all details and settings for this unit.</p>
+    <h3>{{ unit.learningModule ? 'Learning Module Details' : 'Unit Details' }}</h3>
   </div>
   <mat-card appearance="outlined" class="gap-1 p-4">
     <mat-form-field appearance="outline" class="w-full">
@@ -20,6 +19,12 @@
     </mat-form-field>
   </mat-card>
 
+  @if (!unit.learningModule) {
+    <ng-container *ngTemplateOutlet="teachingSettings"></ng-container>
+  }
+</div>
+
+<ng-template #teachingSettings>
   <mat-card appearance="outlined" class="gap-1 p-4">
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Teaching Period</mat-label>
@@ -480,7 +485,7 @@
       Copy
     </button>
   </div>
-</div>
+</ng-template>
 <div class="fixed right-[50px] bottom-[50px] z-50">
   <div>
     <button color="primary" mat-fab (click)="saveUnit()">

@@ -139,7 +139,9 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
         code: unitOrProject.code,
         name: unitOrProject.name,
         unit_role: unitOrProject.myRole,
-        teaching_period: unitOrProject.teachingPeriod?.name || 'Custom',
+        teaching_period: unitOrProject.learningModule
+          ? 'Learning Module'
+          : unitOrProject.teachingPeriod?.name || 'Custom',
         start_date: unitOrProject.startDate,
         end_date: unitOrProject.endDate,
         active: unitOrProject.active,
@@ -247,15 +249,15 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
         }
         case 'start_date': {
           return this.sortCompare(
-            a.start_date.getTime(),
-            b.start_date.getTime(),
+            a.start_date?.getTime() ?? 0,
+            b.start_date?.getTime() ?? 0,
             sort.direction === 'asc',
           );
         }
         case 'end_date': {
           return this.sortCompare(
-            a.end_date.getTime(),
-            b.end_date.getTime(),
+            a.end_date?.getTime() ?? 0,
+            b.end_date?.getTime() ?? 0,
             sort.direction === 'asc',
           );
         }

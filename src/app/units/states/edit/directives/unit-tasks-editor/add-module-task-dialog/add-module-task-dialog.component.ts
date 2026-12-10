@@ -102,14 +102,16 @@ export class AddModuleTaskDialogComponent {
     definitions: ReadonlyMap<number, ModuleTaskDefinition>,
   ): ReadonlySet<number> {
     const required: Set<number> = new Set();
-    const pending = task.prerequisites.map((item) => item.prerequisiteId);
+    const pending = [...task.prerequisiteIds];
     while (pending.length) {
       const id = pending.pop();
       if (id === task.id || required.has(id)) {
         continue;
       }
       required.add(id);
-      definitions.get(id)?.prerequisites.forEach((item) => pending.push(item.prerequisiteId));
+      definitions
+        .get(id)
+        ?.prerequisiteIds.forEach((prerequisiteId) => pending.push(prerequisiteId));
     }
     return required;
   }

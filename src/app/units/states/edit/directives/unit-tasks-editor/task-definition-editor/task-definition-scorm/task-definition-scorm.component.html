@@ -4,16 +4,12 @@
   </f-setting-toggle>
 
   @if (taskDefinition.scormEnabled) {
-    @if (canUpload) {
-      <f-file-drop
-        accept="application/zip"
-        mode="event"
-        [desiredFileName]="'SCORM zip'"
-        (filesDropped)="uploadScormData($event)"
-      />
-    } @else {
-      <p class="text-sm text-gray-500">Save the task to upload a SCORM package.</p>
-    }
+    <f-file-drop
+      accept="application/zip"
+      mode="event"
+      [desiredFileName]="'SCORM zip'"
+      (filesDropped)="uploadScormData($event)"
+    />
     @if (taskDefinition.hasScormData) {
       <div class="flex flex-row gap-2.5 pt-2.5">
         <button class="me-4 grow" color="warn" mat-flat-button (click)="removeScormData()">
@@ -22,11 +18,9 @@
         <button class="mx-4 grow" color="accent" mat-flat-button (click)="downloadScormData()">
           Download SCORM Zip
         </button>
-        @if (isUnitTask) {
-          <button class="me-4 grow" color="accent" mat-flat-button (click)="previewScormTest()">
-            Preview SCORM Test
-          </button>
-        }
+        <button class="me-4 grow" color="accent" mat-flat-button (click)="previewScormTest()">
+          Preview SCORM Test
+        </button>
       </div>
     }
 
@@ -45,7 +39,7 @@
       <f-setting-toggle
         class="border-t border-gray-200"
         label="Enable incremental time delays between test attempts"
-        [disabled]="isUnitTask"
+        [disabled]="true"
         [(checked)]="taskDefinition.scormTimeDelayEnabled"
       >
         The first 2 attempts can be completed immediately. After that a delay is added, increasing

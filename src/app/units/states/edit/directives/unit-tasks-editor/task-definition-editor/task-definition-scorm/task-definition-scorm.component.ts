@@ -1,8 +1,6 @@
-import {ChangeDetectionStrategy, ChangeDetectorRef, Component, Input} from '@angular/core';
-import {Observable} from 'rxjs';
-import {ModuleTaskDefinition} from 'src/app/api/models/learning-module';
+import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
-import {ModuleTaskDefinitionService} from 'src/app/api/services/module-task-definition.service';
+import {Unit} from 'src/app/api/models/unit';
 import {TaskDefinitionService} from 'src/app/api/services/task-definition.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {AlertService} from 'src/app/common/services/alert.service';
@@ -15,53 +13,35 @@ import {AlertService} from 'src/app/common/services/alert.service';
   standalone: false,
 })
 export class TaskDefinitionScormComponent {
-  @Input() taskDefinition: TaskDefinition | ModuleTaskDefinition;
+  @Input() taskDefinition: TaskDefinition;
 
   constructor(
     private fileDownloaderService: FileDownloaderService,
     private alerts: AlertService,
     private taskDefinitionService: TaskDefinitionService,
-    private moduleTaskDefinitionService: ModuleTaskDefinitionService,
-    private changeDetector: ChangeDetectorRef,
   ) {}
 
-  public get isUnitTask(): boolean {
-    return this.taskDefinition instanceof TaskDefinition;
-  }
-
-  public get canUpload(): boolean {
-    return this.isUnitTask || !!this.taskDefinition.id;
+  public get unit(): Unit {
+    return this.taskDefinition?.unit;
   }
 
   /**
    * Open the SCORM test in a new tab - using preview mode.
    */
   public previewScormTest() {
-    if (this.taskDefinition instanceof TaskDefinition) {
-      this.taskDefinition.previewScormTest();
-    }
+    this.taskDefinition.previewScormTest();
   }
 
   public downloadScormData() {
-    const task = this.taskDefinition;
-    const url =
-      task instanceof TaskDefinition
-        ? task.getScormDataUrl(true)
-        : this.moduleTaskDefinitionService.fileUrl(task, 'scorm_data');
-    this.fileDownloaderService.downloadFile(url, task.name + '-SCORM.zip');
+    this.fileDownloaderService.downloadFile(
+      this.taskDefinition.getScormDataUrl(true),
+      this.taskDefinition.name + '-SCORM.zip',
+    );
   }
 
   public removeScormData() {
-    const task = this.taskDefinition;
-    const deleteFile: Observable<unknown> =
-      task instanceof TaskDefinition
-        ? task.deleteScormData()
-        : this.moduleTaskDefinitionService.deleteFile(task, 'scorm_data');
-    deleteFile.subscribe({
-      next: () => {
-        this.alerts.success('Deleted SCORM test data', 2000);
-        this.changeDetector.markForCheck();
-      },
+    this.taskDefinition.deleteScormData().subscribe({
+      next: () => this.alerts.success('Deleted SCORM test data', 2000),
       error: (message) => this.alerts.error(message, 6000),
     });
   }
@@ -74,16 +54,10 @@ export class TaskDefinitionScormComponent {
     );
     if (validFiles.length > 0) {
       const file = validFiles[0];
-      const task = this.taskDefinition;
-      const upload: Observable<unknown> =
-        task instanceof TaskDefinition
-          ? this.taskDefinitionService.uploadScormData(task, file)
-          : this.moduleTaskDefinitionService.uploadFile(task, 'scorm_data', file);
-      upload.subscribe({
+      this.taskDefinitionService.uploadScormData(this.taskDefinition, file).subscribe({
         next: () => {
           this.alerts.success('Uploaded SCORM test data', 2000);
-          task.hasScormData = true;
-          this.changeDetector.markForCheck();
+          this.taskDefinition.hasScormData = true;
         },
         error: (message) => this.alerts.error(message, 6000),
       });

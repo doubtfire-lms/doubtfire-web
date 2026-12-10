@@ -1,5 +1,4 @@
 import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
-import {ModuleTaskDefinition} from 'src/app/api/models/learning-module';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {Unit} from 'src/app/api/models/unit';
 import {GradeService} from 'src/app/common/services/grade.service';
@@ -12,7 +11,7 @@ import {GradeService} from 'src/app/common/services/grade.service';
   standalone: false,
 })
 export class TaskDefinitionGeneralComponent {
-  @Input() taskDefinition: TaskDefinition | ModuleTaskDefinition;
+  @Input() taskDefinition: TaskDefinition;
 
   constructor(private gradeService: GradeService) {}
 
@@ -21,10 +20,6 @@ export class TaskDefinitionGeneralComponent {
   }
 
   public get unit(): Unit {
-    return this.unitTask?.unit;
-  }
-
-  public get unitTask(): TaskDefinition | null {
-    return this.taskDefinition instanceof TaskDefinition ? this.taskDefinition : null;
+    return this.taskDefinition.unit;
   }
 }

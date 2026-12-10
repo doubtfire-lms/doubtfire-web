@@ -2,20 +2,24 @@
   <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
     <div>
       <h3>Task List</h3>
-      <p>Plan the list of tasks for students to complete.</p>
+      @if (!unit.learningModule) {
+        <p>Plan the list of tasks for students to complete.</p>
+      }
     </div>
     <div class="flex flex-wrap items-center gap-3 md:justify-end">
-      <div class="flex items-center">
-        <label>Definitions CSV</label>
+      @if (!unit.learningModule) {
         <div class="flex items-center">
-          <button mat-icon-button (click)="unit.downloadTaskDefinitionsCsv()">
-            <mat-icon>download</mat-icon>
-          </button>
-          <button mat-icon-button (click)="uploadTaskDefinitionsCsv()">
-            <mat-icon>upload_file</mat-icon>
-          </button>
+          <label>Definitions CSV</label>
+          <div class="flex items-center">
+            <button mat-icon-button (click)="unit.downloadTaskDefinitionsCsv()">
+              <mat-icon>download</mat-icon>
+            </button>
+            <button mat-icon-button (click)="uploadTaskDefinitionsCsv()">
+              <mat-icon>upload_file</mat-icon>
+            </button>
+          </div>
         </div>
-      </div>
+      }
       <div class="flex items-center">
         <label>Resources as Zip</label>
         <div class="flex items-center">
@@ -33,7 +37,9 @@
     @if (unit.allowFlexibleDates) {
       <button mat-raised-button (click)="manageDueDates = !manageDueDates">Manage Due Dates</button>
     }
-    <button mat-stroked-button (click)="openModuleTaskPicker()">Add Module Task</button>
+    @if (!unit.learningModule) {
+      <button mat-stroked-button (click)="openModuleTaskPicker()">Add Module Task</button>
+    }
     <button color="primary" mat-raised-button (click)="createTaskDefinition()">Add Task</button>
   </div>
 
@@ -419,7 +425,9 @@
                             @if (taskDefinition.isNew) {
                               Unsaved module task
                             } @else {
-                              {{ gradeNames[taskDefinition.targetGrade] }} Task
+                              @if (!unit.learningModule) {
+                                {{ gradeNames[taskDefinition.targetGrade] }} Task
+                              }
                             }
                           </div>
                         </div>
@@ -465,7 +473,7 @@
     <div class="w-full min-w-0 flex-1">
       @if (selectedTaskDefinition) {
         <f-task-definition-editor
-          [savingModuleTask]="savingModulePlacement === selectedTaskDefinition"
+          [savingModulePlacement]="savingModulePlacement === selectedTaskDefinition"
           [taskDefinition]="selectedTaskDefinition"
           [unit]="unit"
           (saveModuleTaskPlacement)="saveTaskDefinition($event)"

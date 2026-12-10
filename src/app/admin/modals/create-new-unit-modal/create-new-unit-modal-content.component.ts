@@ -1,8 +1,10 @@
 import {ChangeDetectionStrategy, Component, OnInit} from '@angular/core';
 import {MatDialogRef} from '@angular/material/dialog';
+import {Router} from '@angular/router';
 import {TeachingPeriod} from 'src/app/api/models/teaching-period';
 import {TeachingPeriodService} from 'src/app/api/services/teaching-period.service';
 import {UnitService} from 'src/app/api/services/unit.service';
+import {UserService} from 'src/app/api/services/user.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 
 @Component({
@@ -17,8 +19,16 @@ export class CreateNewUnitModalContentComponent implements OnInit {
     private unitService: UnitService,
     private teachingPeriodsService: TeachingPeriodService,
     private alerts: AlertService,
+    private userService: UserService,
+    private router: Router,
   ) {}
+  learningModule = false;
   showDates = false;
+
+  get canCreateModule(): boolean {
+    return this.userService.currentUser?.role === 'Admin';
+  }
+
   startDate: Date;
   endDate: Date;
   lastTeachingDate: Date;
@@ -38,7 +48,9 @@ export class CreateNewUnitModalContentComponent implements OnInit {
   }): void {
     let newUnit;
 
-    if (this.selectedTeachingPeriod === null) {
+    if (this.learningModule) {
+      newUnit = {code: unit.unitCode, name: unit.unitName, learning_module: true};
+    } else if (this.selectedTeachingPeriod === null) {
       newUnit = {
         code: unit.unitCode,
         name: unit.unitName,
@@ -62,6 +74,9 @@ export class CreateNewUnitModalContentComponent implements OnInit {
         next: (unit) => {
           this.alerts.success(`Unit ${unit.code} - ${unit.name} has been created.`);
           this.dialogRef.close(unit);
+          if (unit.learningModule) {
+            void this.router.navigate(['/units', unit.id, 'admin', 'tasks']);
+          }
         },
         error: (error) => {
           this.alerts.error(`Unit Creation Failed: ${error}`);

@@ -393,6 +393,15 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   private guessTaskAbbreviation() {
+    if (this.unit.learningModule) {
+      const abbreviations = new Set(this.unit.taskDefinitions.map((task) => task.abbreviation));
+      let number = 1;
+      while (abbreviations.has(`${this.unit.code}-${number}`)) {
+        number++;
+      }
+      return `${this.unit.code}-${number}`;
+    }
+
     if (this.unit.taskDefinitions.length == 0) {
       return '1.1P';
     } else {
@@ -469,8 +478,10 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     task.name = `Task ${abbr}`;
     task.abbreviation = abbr;
     task.description = 'New Description';
-    task.startDate = new Date();
-    task.targetDate = addWeeks(new Date(), 2);
+    if (!this.unit.learningModule) {
+      task.startDate = new Date();
+      task.targetDate = addWeeks(new Date(), 2);
+    }
     task.uploadRequirements = [];
     task.weighting = 4;
     task.targetGrade = 0;

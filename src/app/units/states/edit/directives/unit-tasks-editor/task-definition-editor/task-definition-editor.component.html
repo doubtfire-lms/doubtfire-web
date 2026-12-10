@@ -1,7 +1,7 @@
 <div class="sticky top-0 z-10 w-full bg-white pb-2" id="task-def-head">
   <h3>
-    Details for {{ (moduleTask || taskDefinition).abbreviation }} -
-    {{ (moduleTask || taskDefinition).name }}
+    Details for {{ taskDefinition.abbreviation }} -
+    {{ taskDefinition.name }}
   </h3>
   @if (taskDefinition?.moduleTaskDefinitionId && taskDefinition.isNew) {
     <p class="text-sm text-gray-600">
@@ -41,7 +41,7 @@
   <div
     #sectionScrollContainer
     class="w-full min-w-0 flex-1 pr-0.5 pb-28 md:pb-40"
-    [inert]="savingModuleTask"
+    [inert]="savingModulePlacement"
   >
     @for (section of visibleSections; track section.id; let last = $last) {
       <section
@@ -56,13 +56,13 @@
           @case ('task-details') {
             <p class="pb-1 font-normal text-gray-500">
               {{
-                moduleTask
+                unit.learningModule
                   ? 'Name and describe the shared task'
                   : 'Name the task and set target grade'
               }}
             </p>
             <f-task-definition-general
-              [taskDefinition]="moduleTask || taskDefinition"
+              [taskDefinition]="taskDefinition"
             ></f-task-definition-general>
           }
           @case ('task-learning-outcomes') {
@@ -93,76 +93,54 @@
           }
           @case ('upload-requirements') {
             <p class="pb-1 font-normal text-gray-500">What do students need to upload?</p>
-            <f-task-definition-upload
-              [taskDefinition]="moduleTask || taskDefinition"
-            ></f-task-definition-upload>
+            <f-task-definition-upload [taskDefinition]="taskDefinition"></f-task-definition-upload>
           }
           @case ('task-resources') {
             <p class="pb-1 font-normal text-gray-500">Upload task descriptions and resources</p>
             <f-task-definition-resources
-              [taskDefinition]="moduleTask || taskDefinition"
+              [taskDefinition]="taskDefinition"
             ></f-task-definition-resources>
           }
           @case ('prerequisite-tasks') {
-            @if (moduleTask) {
-              <p class="pb-1 font-normal text-gray-500">
-                These tasks are added automatically when a convenor adds this task to a unit.
-              </p>
-              <ng-container *ngTemplateOutlet="modulePrerequisites"></ng-container>
-            } @else {
-              <p class="pb-1 font-normal text-gray-500">
-                Select which tasks need to be submitted before
-                <span class="font-bold"
-                  >{{ taskDefinition.abbreviation }} {{ taskDefinition.name }}</span
-                >
-                can be submitted
-              </p>
-              <f-task-definition-prerequisites [staffView]="true" [taskDefinition]="taskDefinition">
-              </f-task-definition-prerequisites>
-            }
+            <p class="pb-1 font-normal text-gray-500">
+              Select which tasks need to be submitted before
+              <span class="font-bold"
+                >{{ taskDefinition.abbreviation }} {{ taskDefinition.name }}</span
+              >
+              can be submitted
+            </p>
+            <f-task-definition-prerequisites [staffView]="true" [taskDefinition]="taskDefinition">
+            </f-task-definition-prerequisites>
           }
           @case ('discussion-prompts') {
-            @if (moduleTask) {
-              <p class="pb-1 font-normal text-gray-500">
-                Discussion prompts for tutors in every unit using this task.
-              </p>
-              <ng-container *ngTemplateOutlet="moduleDiscussionPrompts"></ng-container>
-            } @else {
-              <p class="pb-1 font-normal text-gray-500">
-                Discussion prompts for tutors to use when discussing student tasks in class
-              </p>
-              <f-task-definition-discussion-prompts
-                [staffView]="true"
-                [taskDefinition]="taskDefinition"
-              >
-              </f-task-definition-discussion-prompts>
-            }
+            <p class="pb-1 font-normal text-gray-500">
+              Discussion prompts for tutors to use when discussing student tasks in class
+            </p>
+            <f-task-definition-discussion-prompts
+              [staffView]="true"
+              [taskDefinition]="taskDefinition"
+            >
+            </f-task-definition-discussion-prompts>
           }
           @case ('task-assessment-automation') {
-            @if (moduleTask) {
-              <ng-container *ngTemplateOutlet="moduleOverseer"></ng-container>
-            } @else {
-              <p class="pb-1 font-normal text-gray-500">
-                Run submissions through your own scripts to check, build and test them, and set the
-                task's status from the result
-              </p>
-              <f-task-definition-overseer
-                [taskDefinition]="taskDefinition"
-              ></f-task-definition-overseer>
-            }
+            <p class="pb-1 font-normal text-gray-500">
+              Run submissions through your own scripts to check, build and test them, and set the
+              task's status from the result
+            </p>
+            <f-task-definition-overseer
+              [taskDefinition]="taskDefinition"
+            ></f-task-definition-overseer>
           }
           @case ('scorm-test') {
             <p class="pb-1 font-normal text-gray-500">
               Upload the corresponding SCORM 2004 test (e.g. Numbas)
             </p>
-            <f-task-definition-scorm
-              [taskDefinition]="moduleTask || taskDefinition"
-            ></f-task-definition-scorm>
+            <f-task-definition-scorm [taskDefinition]="taskDefinition"></f-task-definition-scorm>
           }
           @case ('optional-settings') {
             <p class="pb-1 font-normal text-gray-500">Apply other options</p>
             <f-task-definition-options
-              [taskDefinition]="moduleTask || taskDefinition"
+              [taskDefinition]="taskDefinition"
             ></f-task-definition-options>
           }
         }
@@ -183,7 +161,7 @@
       aria-label="Save task"
       color="primary"
       mat-fab
-      [disabled]="savingModuleTask"
+      [disabled]="savingModulePlacement"
       (click)="save()"
     >
       <mat-icon>save</mat-icon>

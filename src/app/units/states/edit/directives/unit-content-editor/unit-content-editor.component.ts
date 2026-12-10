@@ -411,6 +411,10 @@ export class UnitContentEditorComponent implements OnInit {
   }
 
   private gradeRouteRows(unit: Unit): ContentRouteRow[] {
+    if (unit.learningModule) {
+      return [];
+    }
+
     return [
       this.contentRouteRow({
         label: 'Grade overview',
@@ -436,29 +440,33 @@ export class UnitContentEditorComponent implements OnInit {
   }
 
   private taskSheetRouteRows(unit: Unit): ContentRouteRow[] {
-    return unit.taskDefinitions.map((taskDefinition: TaskDefinition) =>
-      this.contentRouteRow({
-        label: `${taskDefinition.abbreviation} ${taskDefinition.name}`,
-        description: 'Task sheet replacement content.',
-        contextType: 'task_definition',
-        contextKey: taskDefinition.abbreviation,
-        defaultRoute: `/tasks/${taskDefinition.abbreviation}`,
-        valueKind: 'route',
-      }),
-    );
+    return unit.taskDefinitions
+      .filter((task) => !task.moduleTaskDefinitionId)
+      .map((taskDefinition: TaskDefinition) =>
+        this.contentRouteRow({
+          label: `${taskDefinition.abbreviation} ${taskDefinition.name}`,
+          description: 'Task sheet replacement content.',
+          contextType: 'task_definition',
+          contextKey: taskDefinition.abbreviation,
+          defaultRoute: `/tasks/${taskDefinition.abbreviation}`,
+          valueKind: 'route',
+        }),
+      );
   }
 
   private taskResourceRows(unit: Unit): ContentRouteRow[] {
-    return unit.taskDefinitions.map((taskDefinition: TaskDefinition) =>
-      this.contentRouteRow({
-        label: `${taskDefinition.abbreviation} ${taskDefinition.name}`,
-        description: 'Task resource replacement file.',
-        contextType: 'task_definition_resource',
-        contextKey: taskDefinition.abbreviation,
-        defaultRoute: '',
-        valueKind: 'file',
-      }),
-    );
+    return unit.taskDefinitions
+      .filter((task) => !task.moduleTaskDefinitionId)
+      .map((taskDefinition: TaskDefinition) =>
+        this.contentRouteRow({
+          label: `${taskDefinition.abbreviation} ${taskDefinition.name}`,
+          description: 'Task resource replacement file.',
+          contextType: 'task_definition_resource',
+          contextKey: taskDefinition.abbreviation,
+          defaultRoute: '',
+          valueKind: 'file',
+        }),
+      );
   }
 
   private contentRouteRow(params: {

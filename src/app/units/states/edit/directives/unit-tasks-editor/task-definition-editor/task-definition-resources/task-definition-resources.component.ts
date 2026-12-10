@@ -1,8 +1,6 @@
-import {ChangeDetectionStrategy, ChangeDetectorRef, Component, Input} from '@angular/core';
-import {Observable} from 'rxjs';
-import {ModuleTaskDefinition} from 'src/app/api/models/learning-module';
+import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
-import {ModuleTaskDefinitionService} from 'src/app/api/services/module-task-definition.service';
+import {Unit} from 'src/app/api/models/unit';
 import {TaskDefinitionService} from 'src/app/api/services/task-definition.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {AlertService} from 'src/app/common/services/alert.service';
@@ -15,66 +13,42 @@ import {AlertService} from 'src/app/common/services/alert.service';
   standalone: false,
 })
 export class TaskDefinitionResourcesComponent {
-  @Input() taskDefinition: TaskDefinition | ModuleTaskDefinition;
+  @Input() taskDefinition: TaskDefinition;
 
   constructor(
     private fileDownloaderService: FileDownloaderService,
     private alerts: AlertService,
     private taskDefinitionService: TaskDefinitionService,
-    private moduleTaskDefinitionService: ModuleTaskDefinitionService,
-    private changeDetector: ChangeDetectorRef,
   ) {}
 
-  public get canUpload(): boolean {
-    return this.taskDefinition instanceof TaskDefinition || !!this.taskDefinition.id;
+  public get unit(): Unit {
+    return this.taskDefinition?.unit;
   }
 
   public downloadTaskSheet() {
-    const task = this.taskDefinition;
     this.fileDownloaderService.downloadFile(
-      task instanceof TaskDefinition
-        ? task.getTaskPDFUrl()
-        : this.moduleTaskDefinitionService.fileUrl(task, 'task_sheet'),
-      task.name + '.pdf',
+      this.taskDefinition.getTaskPDFUrl(),
+      this.taskDefinition.name + '.pdf',
     );
   }
 
   public downloadTaskResources() {
-    const task = this.taskDefinition;
     this.fileDownloaderService.downloadFile(
-      task instanceof TaskDefinition
-        ? task.getTaskResourcesUrl(true)
-        : this.moduleTaskDefinitionService.fileUrl(task, 'task_resources'),
-      task.name + '.zip',
+      this.taskDefinition.getTaskResourcesUrl(true),
+      this.taskDefinition.name + '.zip',
     );
   }
 
   public removeTaskSheet() {
-    const task = this.taskDefinition;
-    const deleteFile: Observable<unknown> =
-      task instanceof TaskDefinition
-        ? task.deleteTaskSheet()
-        : this.moduleTaskDefinitionService.deleteFile(task, 'task_sheet');
-    deleteFile.subscribe({
-      next: () => {
-        this.alerts.success('Deleted task sheet', 2000);
-        this.changeDetector.markForCheck();
-      },
+    this.taskDefinition.deleteTaskSheet().subscribe({
+      next: () => this.alerts.success('Deleted task sheet', 2000),
       error: (message) => this.alerts.error(message, 6000),
     });
   }
 
   public removeTaskResources() {
-    const task = this.taskDefinition;
-    const deleteFile: Observable<unknown> =
-      task instanceof TaskDefinition
-        ? task.deleteTaskResources()
-        : this.moduleTaskDefinitionService.deleteFile(task, 'task_resources');
-    deleteFile.subscribe({
-      next: () => {
-        this.alerts.success('Deleted task resources', 2000);
-        this.changeDetector.markForCheck();
-      },
+    this.taskDefinition.deleteTaskResources().subscribe({
+      next: () => this.alerts.success('Deleted task resources', 2000),
       error: (message) => this.alerts.error(message, 6000),
     });
   }
@@ -85,16 +59,10 @@ export class TaskDefinitionResourcesComponent {
     );
     if (validFiles.length > 0) {
       const file = validFiles[0];
-      const task = this.taskDefinition;
-      const upload: Observable<unknown> =
-        task instanceof TaskDefinition
-          ? this.taskDefinitionService.uploadTaskSheet(task, file)
-          : this.moduleTaskDefinitionService.uploadFile(task, 'task_sheet', file);
-      upload.subscribe({
+      this.taskDefinitionService.uploadTaskSheet(this.taskDefinition, file).subscribe({
         next: () => {
           this.alerts.success('Uploaded task sheet', 2000);
-          task.hasTaskSheet = true;
-          this.changeDetector.markForCheck();
+          this.taskDefinition.hasTaskSheet = true;
         },
         error: (message) => this.alerts.error(message, 6000),
       });
@@ -109,16 +77,10 @@ export class TaskDefinitionResourcesComponent {
     );
     if (validFiles.length > 0) {
       const file = validFiles[0];
-      const task = this.taskDefinition;
-      const upload: Observable<unknown> =
-        task instanceof TaskDefinition
-          ? this.taskDefinitionService.uploadTaskResources(task, file)
-          : this.moduleTaskDefinitionService.uploadFile(task, 'task_resources', file);
-      upload.subscribe({
+      this.taskDefinitionService.uploadTaskResources(this.taskDefinition, file).subscribe({
         next: () => {
           this.alerts.success('Uploaded task resources', 2000);
-          task.hasTaskResources = true;
-          this.changeDetector.markForCheck();
+          this.taskDefinition.hasTaskResources = true;
         },
         error: (message) => this.alerts.error(message, 6000),
       });

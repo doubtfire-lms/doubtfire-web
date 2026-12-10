@@ -106,6 +106,10 @@ export class UnitAdminStateComponent
   }
 
   public override get visibleTabs(): UnitAdminTab[] {
+    if (this.unit?.learningModule) {
+      return this.tabs.filter((tab) => ['details', 'tasks', 'content'].includes(tab.routeSegment));
+    }
+
     return this.tabs.filter((tab) => tab.routeSegment !== 'lms' || this.canManageLms);
   }
 

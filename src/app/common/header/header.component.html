@@ -29,13 +29,15 @@
     >
     </unit-dropdown>
 
-    <task-dropdown
-      [currentProject]="currentProject"
-      [currentUnit]="currentUnit"
-      [currentView]="currentView"
-      [data]="data"
-      [unitRole]="currentUnitRole"
-    ></task-dropdown>
+    @if (!currentUnit?.learningModule) {
+      <task-dropdown
+        [currentProject]="currentProject"
+        [currentUnit]="currentUnit"
+        [currentView]="currentView"
+        [data]="data"
+        [unitRole]="currentUnitRole"
+      ></task-dropdown>
+    }
 
     <span class="grow"></span>
     @if (sidekiqJobs.length) {
@@ -47,6 +49,7 @@
     <notification-dropdown></notification-dropdown>
     @if (
       currentUnit &&
+      !currentUnit.learningModule &&
       !isTutorDiscussionRoute &&
       (currentUser.role === 'Admin' ||
         (!currentUnitRole?.observerOnly && !(currentUser.observeAllUnits && !currentUnitRole)))

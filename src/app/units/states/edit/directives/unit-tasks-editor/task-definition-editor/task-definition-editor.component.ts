@@ -13,12 +13,10 @@ import {
   Output,
   QueryList,
   SimpleChanges,
-  TemplateRef,
   ViewChild,
   ViewChildren,
 } from '@angular/core';
 import {Subscription, of, switchMap} from 'rxjs';
-import {ModuleTaskDefinition} from 'src/app/api/models/learning-module';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {Unit} from 'src/app/api/models/unit';
 import {TaskDefinitionService} from 'src/app/api/services/task-definition.service';
@@ -55,12 +53,7 @@ interface TaskDefinitionSection {
 export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnChanges, OnDestroy {
   @Input() taskDefinition: TaskDefinition;
   @Input() unit: Unit;
-  @Input() moduleTask: ModuleTaskDefinition;
-  @Input() modulePrerequisites: TemplateRef<unknown>;
-  @Input() moduleDiscussionPrompts: TemplateRef<unknown>;
-  @Input() moduleOverseer: TemplateRef<unknown>;
-  @Input() savingModuleTask = false;
-  @Output() saveModuleTask: EventEmitter<void> = new EventEmitter();
+  @Input() savingModulePlacement = false;
   @Output() saveModuleTaskPlacement: EventEmitter<TaskDefinition> = new EventEmitter();
   @ViewChild('sectionScrollContainer') sectionScrollContainer: ElementRef<HTMLElement>;
   @ViewChild(TaskDefinitionOverseerComponent)
@@ -98,7 +91,7 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
 
   public ngOnInit() {
     this.overseerEnabledSubscription = this.constants.IsOverseerEnabled.subscribe((enabled) => {
-      this.overseerEnabled = enabled && !!this.unit?.overseerEnabled;
+      this.overseerEnabled = enabled && !!(this.unit?.learningModule || this.unit?.overseerEnabled);
       this.changeDetector.markForCheck();
       this.ensureActiveSectionIsVisible();
       this.rebuildSectionElementMap();
@@ -115,10 +108,7 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   }
 
   public ngOnChanges(changes: SimpleChanges) {
-    if (changes.taskDefinition || changes.moduleTask) {
-      if (changes.moduleTask) {
-        this.activeSectionId = 'task-details';
-      }
+    if (changes.taskDefinition || changes.unit) {
       this.ensureActiveSectionIsVisible();
       queueMicrotask(() => this.syncActiveSectionOnScroll());
     }
@@ -130,18 +120,13 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   }
 
   public get visibleSections(): TaskDefinitionSection[] {
-    if (this.moduleTask) {
-      return this.sectionList.filter(
-        (section) =>
-          !['task-learning-outcomes', 'inbox', 'submission-open-date', 'due-dates'].includes(
-            section.id,
-          ),
-      );
-    }
-
     return this.sectionList.filter(
       (section) =>
         (this.overseerEnabled || section.id !== 'task-assessment-automation') &&
+        (!this.unit?.learningModule ||
+          !['inbox', 'submission-open-date', 'due-dates', 'task-learning-outcomes'].includes(
+            section.id,
+          )) &&
         (!this.taskDefinition?.moduleTaskDefinitionId ||
           (![
             'upload-requirements',
@@ -217,11 +202,6 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   }
 
   public save() {
-    if (this.moduleTask) {
-      this.saveModuleTask.emit();
-      return;
-    }
-
     const taskDefinition = this.taskDefinition;
     if (taskDefinition.isNew && taskDefinition.moduleTaskDefinitionId) {
       this.saveModuleTaskPlacement.emit(taskDefinition);
