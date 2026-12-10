@@ -168,7 +168,8 @@ export class UnitService extends CachedEntityService<Unit> {
       },
       {
         keys: 'lastTeachingDate',
-        toEntityFn: MappingFunctions.mapDateToDay,
+        toEntityFn: (data, key, entity) =>
+          data[key] ? MappingFunctions.mapDateToDay(data, key, entity) : undefined,
         toJsonFn: MappingFunctions.mapDayToJson,
       },
       'currentUnitWeek',
