@@ -236,20 +236,19 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.projectService
-      .get(
-        {id: projectId},
-        {
-          cacheBehaviourOnGet: 'cacheQuery',
-          mappingCompleteCallback: (project: Project) => this.loadUnit(project),
-        },
-      )
-      .subscribe({
-        error: () => {
-          this.projectService.cache.delete(projectId);
-          this.router.navigate(['/home']);
-        },
-      });
+    const ids = {id: projectId};
+    const mappingCompleteCallback = (project: Project) => this.loadUnit(project);
+    // Shared task statuses may have changed in another unit since the last visit.
+    const request = this.projectService.cache.get(projectId)?.unit?.learningModule
+      ? this.projectService.fetch(ids, {mappingCompleteCallback})
+      : this.projectService.get(ids, {cacheBehaviourOnGet: 'cacheQuery', mappingCompleteCallback});
+
+    request.subscribe({
+      error: () => {
+        this.projectService.cache.delete(projectId);
+        this.router.navigate(['/home']);
+      },
+    });
   }
 
   private loadUnit(project: Project): void {

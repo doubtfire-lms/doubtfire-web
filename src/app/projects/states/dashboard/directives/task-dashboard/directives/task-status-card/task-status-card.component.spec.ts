@@ -1,6 +1,7 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {NO_ERRORS_SCHEMA} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {provideRouter} from '@angular/router';
 import {EMPTY} from 'rxjs';
 import {Task} from 'src/app/api/models/task';
 import {TaskStatus, TaskStatusEnum} from 'src/app/api/models/task-status';
@@ -35,6 +36,7 @@ describe('TaskStatusCardComponent', () => {
     await TestBed.configureTestingModule({
       declarations: [TaskStatusCardComponent],
       providers: [
+        provideRouter([]),
         {provide: SubmissionAccessModalService, useValue: emptyProvider},
         {provide: AlertService, useValue: emptyProvider},
         {provide: ExtensionModalService, useValue: emptyProvider},
@@ -74,5 +76,20 @@ describe('TaskStatusCardComponent', () => {
     component.reapplyTriggers();
 
     expect(component.triggers.map((trigger) => trigger.status)).toEqual(TaskStatus.STATUS_KEYS);
+  });
+
+  it('keeps the shared status visible without offering submission actions in the module', () => {
+    component.task = {
+      status: 'ready_for_feedback',
+      unit: {learningModule: true},
+      filterFutureStates: (states: unknown[]) => states,
+    } as unknown as Task;
+
+    component.reapplyTriggers();
+
+    expect(component.triggers.map((trigger) => trigger.status)).toContain('ready_for_feedback');
+    expect(component.canSelectStatus('ready_for_feedback')).toBe(false);
+    expect(component.canSelectStatus('assess_in_portfolio')).toBe(false);
+    expect(component.canSelectStatus('working_on_it')).toBe(true);
   });
 });

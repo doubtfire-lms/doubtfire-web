@@ -75,6 +75,7 @@ export class ProjectService extends CachedEntityService<Project> {
       'enrolled',
       'targetGrade',
       'requiredModuleTasks',
+      'moduleTaskPlacements',
       'submittedGrade',
       'portfolioFiles',
       'compilePortfolio',
@@ -211,9 +212,13 @@ export class ProjectService extends CachedEntityService<Project> {
         toEntityOp: (data: object, key: string, project: Project) => {
           // create tasks from json
           data['tasks']?.forEach((taskData) => {
-            project.taskCache.getOrCreate(taskData['id'], this.taskService, taskData, {
+            const task = project.taskCache.getOrCreate(taskData['id'], this.taskService, taskData, {
               constructorParams: project,
             });
+            if (project.unit.learningModule && task.definition) {
+              // A module task may have been started or completed in a teaching unit since the last visit.
+              project.taskCache.delete(task.definition.abbreviation);
+            }
           });
 
           project.unit.setupTasksForStudent(project);

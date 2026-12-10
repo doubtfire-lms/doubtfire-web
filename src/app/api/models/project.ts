@@ -24,6 +24,15 @@ import {Engagement} from './engagement';
 import {StaffNote} from './staff-note';
 import {TaskOutcomeAlignment} from './task-outcome-alignment';
 
+export interface ModuleTaskPlacement {
+  unit_code: string;
+  project_id: number;
+  task_abbreviation: string;
+  required: boolean;
+  submission_opens_on: string | null;
+  unit_feedback_deadline: string | null;
+}
+
 export class Project extends Entity {
   public id: number;
   public unit: Unit;
@@ -32,6 +41,7 @@ export class Project extends Entity {
 
   public targetGrade: number; //TODO: range
   public requiredModuleTasks: Record<number, string[]> = {};
+  public moduleTaskPlacements: Record<number, ModuleTaskPlacement[]> = {};
 
   public get canPlanTaskDates(): boolean {
     return this.unit.learningModule || this.unit.allowFlexibleDates;

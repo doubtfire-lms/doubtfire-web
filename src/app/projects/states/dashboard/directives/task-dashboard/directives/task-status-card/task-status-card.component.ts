@@ -1,3 +1,4 @@
+import {Location} from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -8,7 +9,9 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import {MatSelectChange} from '@angular/material/select';
+import {Router} from '@angular/router';
 import {Subscription} from 'rxjs';
+import {ModuleTaskPlacement} from 'src/app/api/models/project';
 import {Task} from 'src/app/api/models/task';
 import {TaskStatusEnum, TaskStatusUiData} from 'src/app/api/models/task-status';
 import {UnitRole} from 'src/app/api/models/unit-role';
@@ -46,6 +49,8 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
     private existingSubmissionChoiceModal: ExistingSubmissionChoiceModalService,
     private submissionAccess: SubmissionAccessModalService,
     private alerts: AlertService,
+    private router: Router,
+    private location: Location,
   ) {
     this.taskStatusSub = this.taskService.taskStatusUpdated$.subscribe((task) => {
       if (this.isCurrentTask(task)) {
@@ -92,13 +97,39 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
       const studentTriggers = (this.taskService.switchableStates.student as TaskStatusEnum[]).map(
         (k) => this.taskService.statusData(k),
       );
-      const filteredStudentTriggers = this.task.filterFutureStates(studentTriggers);
-      this.triggers = filteredStudentTriggers;
+      this.triggers = this.task
+        .filterFutureStates(studentTriggers)
+        .filter((trigger) => this.canSelectStatus(trigger.status));
       // Ensure the current task's status is in the list
       if (!this.triggers.find((t) => t.status === this.task.status)) {
         this.triggers.push(this.taskService.statusData(this.task.status));
       }
     }
+  }
+
+  public get isModuleDashboard(): boolean {
+    return this.task?.unit?.learningModule ?? false;
+  }
+
+  public get teachingPlacements(): ModuleTaskPlacement[] {
+    return this.task?.project?.moduleTaskPlacements?.[this.task.definition.id] ?? [];
+  }
+
+  public teachingTaskUrl(placement: ModuleTaskPlacement): string {
+    const route = this.router.createUrlTree([
+      '/projects',
+      placement.project_id,
+      'dashboard',
+      placement.task_abbreviation,
+    ]);
+    return this.location.prepareExternalUrl(this.router.serializeUrl(route));
+  }
+
+  public canSelectStatus(status: TaskStatusEnum): boolean {
+    return (
+      !this.isModuleDashboard ||
+      (status !== 'ready_for_feedback' && status !== 'assess_in_portfolio')
+    );
   }
 
   public isReadyForFeedback(): boolean {
@@ -115,7 +146,7 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
     // Undo the pick; [value] moves the select once the server actually changes task.status
     change.source.value = this.task.status;
 
-    if (trigger === 'complete' && !this.task.canMarkComplete) {
+    if (!this.canSelectStatus(trigger) || (trigger === 'complete' && !this.task.canMarkComplete)) {
       return;
     }
 

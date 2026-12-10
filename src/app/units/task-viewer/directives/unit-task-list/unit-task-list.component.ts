@@ -182,6 +182,7 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
       this.applyFilters();
 
       if (
+        !this.project?.unit?.learningModule &&
         this.selectedTaskDef &&
         !this.filteredTaskDefinitions?.some((taskDef) => taskDef.id === this.selectedTaskDef.id)
       ) {
@@ -217,7 +218,7 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
     this.applyFilters();
 
     // Watch for changes in the selected task definition... including from us
-    this.selectedTaskDefinition$.subscribe((taskDef) => {
+    this.selectedTaskDefinition$.pipe(takeUntil(this.destroy$)).subscribe((taskDef) => {
       this.selectedTaskDef = taskDef;
     });
 
@@ -250,6 +251,9 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
 
   setSelectedTaskDefinition(taskDef: TaskDefinition) {
     if (this.isSelectedTaskDefinition(taskDef)) {
+      if (this.project?.unit?.learningModule) {
+        return;
+      }
       this.selectedTaskDefinition$.next(null);
       this.replaceSelectionUrl(null);
     } else {
@@ -273,14 +277,33 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
 
   private selectTaskFromRoute(abbreviation: string | null): void {
     const current = this.selectedTaskDefinition$.value;
-    if (abbreviation) {
-      const taskDef = this.taskDefinitions.find((task) => task.abbreviation === abbreviation);
-      if (taskDef && taskDef !== current) {
-        this.selectedTaskDefinition$.next(taskDef);
+    const linkedTask =
+      abbreviation && this.taskDefinitions.find((task) => task.abbreviation === abbreviation);
+    if (linkedTask) {
+      if (linkedTask !== current) {
+        this.selectedTaskDefinition$.next(linkedTask);
       }
-    } else if (current !== null) {
+    } else if (this.project?.unit?.learningModule) {
+      const firstTask = this.firstModuleTask();
+      if (firstTask !== current) {
+        this.selectedTaskDefinition$.next(firstTask);
+      }
+    } else if (!abbreviation && current !== null) {
       this.selectedTaskDefinition$.next(null);
     }
+  }
+
+  private firstModuleTask(): TaskDefinition | null {
+    return (
+      this.filteredTaskDefinitions.find(
+        (definition) =>
+          this.project.requiredModuleTasks[definition.id]?.length &&
+          !this.taskForTaskDef(definition)?.inCompleteState(),
+      ) ??
+      this.filteredTaskDefinitions[0] ??
+      this.taskDefinitions[0] ??
+      null
+    );
   }
 
   private replaceSelectionUrl(taskDef: TaskDefinition | null): void {

@@ -20,7 +20,7 @@
           </span>
         </mat-select-trigger>
         @for (trigger of triggers; track trigger) {
-          <mat-option [value]="trigger.status">
+          <mat-option [disabled]="!canSelectStatus(trigger.status)" [value]="trigger.status">
             <div class="flex items-center">
               <status-icon [showTooltip]="false" [status]="trigger.status"></status-icon>
               <h5 class="m-0 ml-2">{{ trigger.label }}</h5>
@@ -49,7 +49,12 @@
         anything.
       </p>
     } @else {
-      <p>{{ task?.statusHelp().reason }} {{ task?.statusHelp().action }}</p>
+      <p>
+        {{ task?.statusHelp().reason }}
+        @if (!isModuleDashboard) {
+          {{ task?.statusHelp().action }}
+        }
+      </p>
       @if (!isTutor && task?.submissionsNotOpen) {
         <p>
           Submissions open on {{ task.definition.submissionOpensOn | date: 'mediumDate' }}. You can
@@ -65,51 +70,71 @@
   </mat-card-content>
 
   <mat-card-actions class="w-full justify-between">
-    <div class="space-x-1">
-      <button
-        mat-stroked-button
-        [disabled]="
-          isReadyForFeedback() ||
-          (task?.submissionsNotOpen && !isTutor) ||
-          (task?.blockedByPrerequisiteTasks() && !isTutor) ||
-          (isSubmittedForPortfolio() && !isTutor) ||
-          (task?.definition.staffManagedTask && !canManageStaffTask)
-        "
-        (click)="uploadSubmission()"
-      >
-        Upload Submission
-      </button>
-
-      @if (
-        !isTutor &&
-        task?.submissionsNotOpen &&
-        !task?.definition.staffManagedTask &&
-        task?.canApplyForSubmissionAccess()
-      ) {
-        <button mat-stroked-button (click)="applyForSubmissionAccess()">
-          Request submission access
-        </button>
-      }
-
-      @if (task?.canApplyForExtension()) {
-        <button mat-stroked-button (click)="applyForExtension()">Request extension</button>
-      }
-      @if (
-        task?.inSubmittedState() &&
-        task?.requiresFileUpload() &&
-        (!task?.definition.staffManagedTask || canManageStaffTask)
-      ) {
+    @if (isModuleDashboard) {
+      <div class="flex flex-wrap gap-x-5 gap-y-3">
+        @for (placement of teachingPlacements; track placement.project_id) {
+          <div class="flex flex-col items-start gap-1">
+            <a mat-stroked-button [href]="teachingTaskUrl(placement)">
+              {{ task?.definition.staffManagedTask ? 'Open' : 'Submit' }} in
+              {{ placement.unit_code }}
+            </a>
+            @if (placement.submission_opens_on) {
+              <span class="text-xs text-gray-600">
+                Opens {{ placement.submission_opens_on | date: 'mediumDate' }}
+              </span>
+            }
+          </div>
+        } @empty {
+          <p class="m-0 text-sm text-gray-600">
+            No active teaching unit accepts submissions for this task.
+          </p>
+        }
+      </div>
+    } @else {
+      <div class="space-x-1">
         <button
           mat-stroked-button
-          [disabled]="task?.submissionsNotOpen && !isTutor"
-          (click)="updateFilesInSubmission()"
+          [disabled]="
+            isReadyForFeedback() ||
+            (task?.submissionsNotOpen && !isTutor) ||
+            (task?.blockedByPrerequisiteTasks() && !isTutor) ||
+            (isSubmittedForPortfolio() && !isTutor) ||
+            (task?.definition.staffManagedTask && !canManageStaffTask)
+          "
+          (click)="uploadSubmission()"
         >
-          Upload new files
+          Upload Submission
         </button>
-      }
-    </div>
 
-    @if (!task?.unit.learningModule) {
+        @if (
+          !isTutor &&
+          task?.submissionsNotOpen &&
+          !task?.definition.staffManagedTask &&
+          task?.canApplyForSubmissionAccess()
+        ) {
+          <button mat-stroked-button (click)="applyForSubmissionAccess()">
+            Request submission access
+          </button>
+        }
+
+        @if (task?.canApplyForExtension()) {
+          <button mat-stroked-button (click)="applyForExtension()">Request extension</button>
+        }
+        @if (
+          task?.inSubmittedState() &&
+          task?.requiresFileUpload() &&
+          (!task?.definition.staffManagedTask || canManageStaffTask)
+        ) {
+          <button
+            mat-stroked-button
+            [disabled]="task?.submissionsNotOpen && !isTutor"
+            (click)="updateFilesInSubmission()"
+          >
+            Upload new files
+          </button>
+        }
+      </div>
+
       <div>
         <button aria-label="More task options" mat-icon-button [matMenuTriggerFor]="menu">
           <mat-icon>more_vert</mat-icon>

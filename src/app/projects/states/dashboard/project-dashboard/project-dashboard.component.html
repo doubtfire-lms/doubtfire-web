@@ -146,28 +146,39 @@
 </ng-template>
 
 @if (project$ | async; as project) {
-  <div class="h-[calc(100vh-100px)] w-full overflow-hidden">
-    <div #boundary class="flex h-full min-h-0 flex-row">
+  @let isModule = project.unit?.learningModule;
+  @let compactModuleTasks = isModule && isCommentsNarrow;
+  @let sidebarWidth = compactModuleTasks ? taskListCollapsedWidth : leftWidth;
+  <div class="flex h-[calc(100vh-100px)] w-full flex-col overflow-hidden">
+    @if (isModule) {
+      <header class="shrink-0 px-4 py-2">
+        <h1 class="m-0 text-xl font-semibold">{{ project.unit.name }}</h1>
+        @if (project.unit.description && project.unit.description !== project.unit.name) {
+          <p class="m-0 line-clamp-2 text-sm text-gray-600">{{ project.unit.description }}</p>
+        }
+      </header>
+    }
+    <div #boundary class="flex min-h-0 flex-1 flex-row" [class.relative]="compactModuleTasks">
       @if (subs$ | async) {
         @if (isProjectTaskListReady(project)) {
           <f-unit-task-list
             #leftPanel
             class="h-full min-h-0 flex-none p-1"
-            [isCollapsed]="taskListCollapsed"
+            [isCollapsed]="taskListCollapsed || compactModuleTasks"
             [mode]="'project'"
             [project]="project"
             [selectedTaskDefinition$]="selectedTaskDefinition$"
             [selectionUrlBase]="taskSelectionUrlBase"
-            [style.width.px]="leftWidth"
+            [style.width.px]="sidebarWidth"
             [taskDefinitions]="taskDefinitionsForProject(project)"
             [tasks]="project.tasks"
           ></f-unit-task-list>
         } @else {
-          <div class="h-full min-h-0 flex-none" [style.width.px]="leftWidth">
+          <div class="h-full min-h-0 flex-none" [style.width.px]="sidebarWidth">
             <ng-container *ngTemplateOutlet="TaskListSkeleton"></ng-container>
           </div>
         }
-        <div class="relative flex-none" [style.width.px]="3">
+        <div class="relative flex-none" [class.hidden]="compactModuleTasks" [style.width.px]="3">
           <div
             #leftResizerEl
             cdkDrag
@@ -204,6 +215,7 @@
           #commentspanel
           class="comments-sidebar w-1/4 flex-none bg-white p-1"
           [class.comments-sidebar--narrow]="isCommentsNarrow"
+          [class.comments-sidebar--overlay]="compactModuleTasks"
           [class.comments-sidebar--wide]="!isCommentsNarrow"
           [class.hidden]="commentsPanelCollapsed"
         >
@@ -227,6 +239,14 @@
       } @else if (!isProjectTaskListReady(project) || openingModuleTask) {
         <div class="min-h-0 flex-1 overflow-y-auto p-1">
           <ng-container *ngTemplateOutlet="DashboardSkeleton"></ng-container>
+        </div>
+      } @else if (isModule) {
+        <div class="flex min-w-0 flex-1 items-center justify-center p-4 text-center text-gray-600">
+          {{
+            project.unit.taskDefinitions.length
+              ? 'Select a task to view it.'
+              : 'This module has no tasks.'
+          }}
         </div>
       } @else {
         <div class="min-h-0 flex-1 overflow-y-auto p-1">

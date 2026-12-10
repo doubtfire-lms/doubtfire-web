@@ -51,29 +51,34 @@
     <mat-icon class="f-breadcrumb">chevron_right</mat-icon>
     <button #menuState="matMenuTrigger" mat-button [matMenuTriggerFor]="menu2">
       <span class="flex flex-row items-center">
-        <span>{{ menuText }}</span>
+        <span>{{
+          currentUnit?.learningModule && menuText === 'Dashboard' ? 'Tasks' : menuText
+        }}</span>
         <mat-icon>{{ menuState.menuOpen ? 'arrow_drop_up' : 'arrow_drop_down' }} </mat-icon>
       </span>
     </button>
     <mat-menu #menu2="matMenu">
       @if (currentProject !== null && currentView === 'PROJECT') {
         <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'dashboard']">
-          <mat-icon aria-label="Dashboard icon" fontIcon="dashboard"></mat-icon> Dashboard
+          <mat-icon [fontIcon]="currentUnit.learningModule ? 'list_alt' : 'dashboard'"></mat-icon>
+          {{ currentUnit.learningModule ? 'Tasks' : 'Dashboard' }}
         </button>
-        <mat-divider></mat-divider>
-        <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'plan']">
-          <mat-icon aria-label="Plan icon" fontIcon="calendar_month"></mat-icon>
-          Task Planner
-        </button>
-        <mat-divider></mat-divider>
+        @if (!currentUnit.learningModule) {
+          <mat-divider></mat-divider>
+          <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'plan']">
+            <mat-icon aria-label="Plan icon" fontIcon="calendar_month"></mat-icon>
+            Task Planner
+          </button>
+        }
         @if (currentUnit.hasMainContentSite) {
+          <mat-divider></mat-divider>
           <button mat-menu-item [routerLink]="['/units', currentUnit.id, 'content']">
             <mat-icon aria-label="Unit content icon" fontIcon="menu_book"></mat-icon>
             Unit Content
           </button>
-          <mat-divider></mat-divider>
         }
         @if (!currentUnit.learningModule) {
+          <mat-divider></mat-divider>
           <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'portfolio']">
             <mat-icon aria-label="Portfolio creation icon" fontIcon="auto_stories"></mat-icon>
             Portfolio Creation
