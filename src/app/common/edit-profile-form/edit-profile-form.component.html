@@ -3,7 +3,7 @@
   fxLayout="column"
   fxLayoutAlign="center start"
   [ngClass]="{'p-10': modal}"
-  (ngSubmit)="submit()"
+  (ngSubmit)="(mode !== 'create' || form.valid) && submit()"
 >
   <div class="main-container flex w-full flex-row items-start justify-center">
     <div class="main flex w-full flex-col items-start justify-start">
@@ -15,7 +15,7 @@
           ></a>
 
           <div>
-            <h1>{{ user?.firstName }}</h1>
+            <h1>{{ mode === 'create' ? welcomeDisplayName : user?.firstName }}</h1>
             Set up your {{ externalName.value }} profile
           </div>
         </div>
@@ -84,8 +84,18 @@
             matInput
             name="preferred_name"
             [disabled]="!canEditIdentityFields"
+            [errorStateMatcher]="preferredNameErrorMatcher"
+            [pattern]="preferredNamePattern"
+            [required]="preferredNameRequired"
             [(ngModel)]="user.nickname"
           />
+          <mat-error>
+            @if (user.nickname?.trim()) {
+              Your preferred name cannot start with a hyphen.
+            } @else {
+              Enter a preferred name when your first or second name starts with a hyphen.
+            }
+          </mat-error>
         </mat-form-field>
       </div>
 

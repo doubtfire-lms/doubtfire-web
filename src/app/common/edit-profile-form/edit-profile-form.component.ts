@@ -1,4 +1,5 @@
 import {ChangeDetectionStrategy, Component, Inject, Input, OnInit, Optional} from '@angular/core';
+import {ErrorStateMatcher} from '@angular/material/core';
 import {MAT_DIALOG_DATA} from '@angular/material/dialog';
 import {MatSnackBar} from '@angular/material/snack-bar';
 import {Router} from '@angular/router';
@@ -7,6 +8,9 @@ import {AuthenticationService} from 'src/app/api/services/authentication.service
 import {UserService, UserUnitMembership} from 'src/app/api/services/user.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
+
+const OPTIONAL_PREFERRED_NAME_PATTERN = /^(?!\s*-)[\s\S]*$/.source;
+const REQUIRED_PREFERRED_NAME_PATTERN = /^(?!\s*-)\s*\S[\s\S]*$/.source;
 
 @Component({
   selector: 'f-edit-profile-form',
@@ -53,6 +57,10 @@ export class EditProfileFormComponent implements OnInit {
   public showAllUnitMemberships = false;
   public unitMembershipsLoading = false;
   public unitMembershipsError = false;
+  public readonly preferredNameErrorMatcher: ErrorStateMatcher = {
+    isErrorState: (control) => control?.invalid ?? false,
+  };
+
   public get customPronouns(): boolean {
     return this.formPronouns.pronouns === '__customPronouns';
   }
@@ -65,9 +73,10 @@ export class EditProfileFormComponent implements OnInit {
       this.modal = this.data.modal;
     }
 
-    // Only a new account starts opted out, so editing keeps the user's choice.
-    if (this.mode !== 'edit') {
+    if (this.mode === 'new') {
       this.user.optInToResearch = false;
+    } else if (this.mode === 'create') {
+      this.user.optInToResearch ??= false;
     }
 
     if (this.data?.showUnitMemberships && this.user.id) {
@@ -113,6 +122,31 @@ export class EditProfileFormComponent implements OnInit {
     return (
       this.newUser || this.isCurrentUser || this.userService.currentUser.systemRole === 'Admin'
     );
+  }
+
+  public get welcomeDisplayName(): string {
+    return (
+      [this.user?.nickname, this.user?.firstName, this.user?.lastName]
+        .map((name) => name?.replace(/^[\s\p{Dash_Punctuation}]+/u, '').trimEnd())
+        .find(Boolean) ?? ''
+    );
+  }
+
+  public get preferredNameRequired(): boolean {
+    return (
+      this.mode === 'create' &&
+      [this.user.firstName, this.user.lastName].some((name) => name?.trimStart().startsWith('-'))
+    );
+  }
+
+  public get preferredNamePattern(): string | null {
+    if (this.mode !== 'create') {
+      return null;
+    }
+
+    return this.preferredNameRequired
+      ? REQUIRED_PREFERRED_NAME_PATTERN
+      : OPTIONAL_PREFERRED_NAME_PATTERN;
   }
 
   public get canEditSystemRole(): boolean {

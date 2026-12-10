@@ -55,6 +55,29 @@ describe('EditProfileFormComponent', () => {
   });
 
   it.each([
+    {nickname: ' -Sam ', firstName: '-', lastName: 'Avery Morgan Taylor', expected: 'Sam'},
+    {nickname: 'Sam-Avery', firstName: 'Avery', lastName: 'Morgan', expected: 'Sam-Avery'},
+    {
+      nickname: '-',
+      firstName: '-',
+      lastName: 'Avery Morgan Taylor',
+      expected: 'Avery Morgan Taylor',
+    },
+    {
+      nickname: '',
+      firstName: 'Avery Morgan Taylor',
+      lastName: '-',
+      expected: 'Avery Morgan Taylor',
+    },
+    {nickname: undefined, firstName: 'Avery', lastName: 'Morgan', expected: 'Avery'},
+    {nickname: '-', firstName: '-', lastName: '', expected: ''},
+  ])('uses "$expected" in the welcome heading', ({expected, ...names}) => {
+    Object.assign(user, names);
+
+    expect(component.welcomeDisplayName).toBe(expected);
+  });
+
+  it.each([
     'Validation failed: First name contains unsupported characters',
     {error: 'Validation failed: First name contains unsupported characters'},
     {error: {error: 'Validation failed: First name contains unsupported characters'}},
