@@ -16,8 +16,7 @@
     @if (task?.hasPdf && task.submissionDate) {
       <p>
         {{ task.definition.staffManagedTask && !isTutor ? 'Teaching staff' : 'You' }} uploaded this
-        submission <strong>{{ task.submissionDate | date: 'dd/MM/yyyy' }}</strong
-        >.
+        submission <strong>{{ task.submissionDate | date: 'dd/MM/yyyy' }}</strong>.
       </p>
     }
     @if (task?.moduleUnitStatuses?.length > (task?.unit?.learningModule ? 0 : 1)) {
