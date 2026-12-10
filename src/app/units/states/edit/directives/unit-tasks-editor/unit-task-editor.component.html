@@ -418,7 +418,10 @@
 
                       @if (!isTaskListCollapsed) {
                         <div class="ml-2.5 min-w-0 flex-1 flex-col">
-                          <h4 class="mt-2 mb-[-2px] line-clamp-1 text-[15px]">
+                          <h4
+                            class="line-clamp-1 text-[15px]"
+                            [ngClass]="unit.learningModule ? 'm-0' : 'mt-2 -mb-0.5'"
+                          >
                             {{ taskDefinition.name }}
                           </h4>
                           @if (!unit.learningModule) {
