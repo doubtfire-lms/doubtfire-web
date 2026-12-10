@@ -60,9 +60,14 @@ export class AddModuleTaskDialogComponent {
 
   get visibleTasks(): readonly ModuleTaskDefinition[] {
     const filter = this.filter.trim().toLowerCase();
-    return (this.selectedModule?.taskDefinitions ?? []).filter((task) =>
-      `${task.abbreviation} ${task.name}`.toLowerCase().includes(filter),
-    );
+    return (this.selectedModule?.taskDefinitions ?? [])
+      .filter((task) => `${task.abbreviation} ${task.name}`.toLowerCase().includes(filter))
+      .sort((a, b) =>
+        (a.abbreviation ?? '').localeCompare(b.abbreviation ?? '', undefined, {
+          numeric: true,
+          sensitivity: 'base',
+        }),
+      );
   }
 
   selectModule(module: LearningModule): void {
