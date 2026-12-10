@@ -86,16 +86,9 @@
             [disabled]="!canEditIdentityFields"
             [errorStateMatcher]="preferredNameErrorMatcher"
             [pattern]="preferredNamePattern"
-            [required]="preferredNameRequired"
             [(ngModel)]="user.nickname"
           />
-          <mat-error>
-            @if (user.nickname?.trim()) {
-              Your preferred name cannot start with a hyphen.
-            } @else {
-              Enter a preferred name when your first or second name starts with a hyphen.
-            }
-          </mat-error>
+          <mat-error>Your preferred name cannot start with a hyphen.</mat-error>
         </mat-form-field>
       </div>
 

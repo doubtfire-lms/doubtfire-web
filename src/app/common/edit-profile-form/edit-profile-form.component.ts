@@ -9,8 +9,7 @@ import {UserService, UserUnitMembership} from 'src/app/api/services/user.service
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 
-const OPTIONAL_PREFERRED_NAME_PATTERN = /^(?!\s*-)[\s\S]*$/.source;
-const REQUIRED_PREFERRED_NAME_PATTERN = /^(?!\s*-)\s*\S[\s\S]*$/.source;
+const PREFERRED_NAME_PATTERN = /^(?!\s*-)[\s\S]*$/.source;
 
 @Component({
   selector: 'f-edit-profile-form',
@@ -132,21 +131,8 @@ export class EditProfileFormComponent implements OnInit {
     );
   }
 
-  public get preferredNameRequired(): boolean {
-    return (
-      this.mode === 'create' &&
-      [this.user.firstName, this.user.lastName].some((name) => name?.trimStart().startsWith('-'))
-    );
-  }
-
   public get preferredNamePattern(): string | null {
-    if (this.mode !== 'create') {
-      return null;
-    }
-
-    return this.preferredNameRequired
-      ? REQUIRED_PREFERRED_NAME_PATTERN
-      : OPTIONAL_PREFERRED_NAME_PATTERN;
+    return this.mode === 'create' ? PREFERRED_NAME_PATTERN : null;
   }
 
   public get canEditSystemRole(): boolean {
