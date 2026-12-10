@@ -130,7 +130,7 @@ export class TaskDefinition extends Entity {
           unitId: this.unit.id,
           id: this.id,
         },
-        {entity: this},
+        {entity: this, cache: this.unit.taskDefinitionCache},
       );
     }
   }

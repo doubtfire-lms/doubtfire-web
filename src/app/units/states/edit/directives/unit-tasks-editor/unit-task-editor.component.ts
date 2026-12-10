@@ -245,8 +245,17 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   private updateTaskList(taskDefinitions: readonly TaskDefinition[]): void {
-    this.taskDefinitionSource.data = [...taskDefinitions];
-    this.dueDateSource.data = [...taskDefinitions];
+    // Match the unit API's start-date and abbreviation ordering.
+    const orderedTasks = [...taskDefinitions].sort(
+      (a, b) =>
+        (a.startDate?.valueOf() ?? Number.NEGATIVE_INFINITY) -
+          (b.startDate?.valueOf() ?? Number.NEGATIVE_INFINITY) ||
+        (a.abbreviation ?? '').localeCompare(b.abbreviation ?? '', undefined, {
+          sensitivity: 'base',
+        }),
+    );
+    this.taskDefinitionSource.data = orderedTasks;
+    this.dueDateSource.data = orderedTasks;
     this.changeDetector.markForCheck();
   }
 
