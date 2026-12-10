@@ -402,24 +402,23 @@ describe('SubmissionFileUploadComponent', () => {
       expect(component.isReady).toBe(true);
     });
 
-    it('starts empty when the number of upload requirements has changed', async () => {
+    it.each([
+      {
+        reason: 'the number of upload requirements has changed',
+        files: {'000-Worksheet.pdf': 'old worksheet', '001-list.cpp': 'old list'},
+      },
+      {
+        // Same number of files, but the second (a PDF) now lines up with the code requirement.
+        reason: 'a kept file no longer fits its row because requirements shifted',
+        files: {
+          '000-Worksheet.pdf': 'old worksheet',
+          '001-Report.pdf': 'old report',
+          '002-Study Notes.jpg': 'old notes',
+        },
+      },
+    ])('starts empty when $reason', async ({files}) => {
       const zip = new JSZip();
-      zip.file('42/000-Worksheet.pdf', 'old worksheet');
-      zip.file('42/001-list.cpp', 'old list');
-      component.ngOnDestroy();
-      component = build({previousFiles: await zip.generateAsync({type: 'blob'})});
-      await settle();
-
-      expect(component.requirementsChanged).toBe(true);
-      expect(component.selectedCount).toBe(0);
-    });
-
-    it('starts empty when a kept file no longer fits its row because requirements shifted', async () => {
-      // Same number of files, but the second (a PDF) now lines up with the code requirement.
-      const zip = new JSZip();
-      zip.file('42/000-Worksheet.pdf', 'old worksheet');
-      zip.file('42/001-Report.pdf', 'old report');
-      zip.file('42/002-Study Notes.jpg', 'old notes');
+      Object.entries(files).forEach(([name, content]) => zip.file(`42/${name}`, content));
       component.ngOnDestroy();
       component = build({previousFiles: await zip.generateAsync({type: 'blob'})});
       await settle();
