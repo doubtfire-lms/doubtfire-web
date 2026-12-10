@@ -399,22 +399,20 @@ export class UnitContentEditorComponent implements OnInit {
   }
 
   private buildRouteSections(savedLinks: UnitContentLink[] = []): ContentRouteSection[] {
-    return this.routeSectionDefinitions.map((definition) => ({
-      id: definition.id,
-      title: definition.title,
-      subtitle: definition.subtitle,
-      valueLabel: definition.valueLabel,
-      rows: definition
-        .buildRows(this.unit)
-        .map((row) => this.applySavedContentLink(row, savedLinks)),
-    }));
+    return this.routeSectionDefinitions
+      .filter((definition) => !this.unit.learningModule || definition.id !== 'grades')
+      .map((definition) => ({
+        id: definition.id,
+        title: definition.title,
+        subtitle: definition.subtitle,
+        valueLabel: definition.valueLabel,
+        rows: definition
+          .buildRows(this.unit)
+          .map((row) => this.applySavedContentLink(row, savedLinks)),
+      }));
   }
 
   private gradeRouteRows(unit: Unit): ContentRouteRow[] {
-    if (unit.learningModule) {
-      return [];
-    }
-
     return [
       this.contentRouteRow({
         label: 'Grade overview',

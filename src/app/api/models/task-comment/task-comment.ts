@@ -23,6 +23,7 @@ export class TaskComment extends Entity {
   commentType: string = 'text';
   isNew: boolean;
   replyToId: number;
+  teachingTaskId?: number;
 
   // Data calculated from the above
   initials: string;
@@ -43,6 +44,10 @@ export class TaskComment extends Entity {
   constructor(task: Task) {
     super(); // delay update from json
     this.task = task;
+  }
+
+  public get belongsToCurrentTeachingTask(): boolean {
+    return this.teachingTaskId == null || this.teachingTaskId === this.task?.id;
   }
 
   public get authorIsMe(): boolean {
