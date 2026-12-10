@@ -414,6 +414,36 @@ describe('SubmissionFileUploadComponent', () => {
       expect(component.selectedCount).toBe(0);
     });
 
+    it('starts empty when a kept file no longer fits its row because requirements shifted', async () => {
+      // Same number of files, but the second (a PDF) now lines up with the code requirement.
+      const zip = new JSZip();
+      zip.file('42/000-Worksheet.pdf', 'old worksheet');
+      zip.file('42/001-Report.pdf', 'old report');
+      zip.file('42/002-Study Notes.jpg', 'old notes');
+      component.ngOnDestroy();
+      component = build({previousFiles: await zip.generateAsync({type: 'blob'})});
+      await settle();
+
+      expect(component.requirementsChanged).toBe(true);
+      expect(component.selectedCount).toBe(0);
+    });
+
+    it('still knows the submitted file when the student picks one while loading', async () => {
+      component.ngOnDestroy();
+      component = build({previousFiles: await lastSubmissionZip()});
+
+      // Picked before the last submission has finished loading, with identical contents
+      component.setFile(component.rows[1], makeFile('my-list.cpp', 'old list'));
+      await settle();
+
+      expect(component.rows[1].file?.name).toBe('my-list.cpp');
+      expect(component.rows[1].fromLastSubmission).toBe(false);
+      expect(component.isSameAsLastSubmission(component.rows[1])).toBe(true);
+      expect(component.canUndo(component.rows[1])).toBe(true);
+      expect(component.isReady).toBe(false);
+      expect(component.showUnchangedMessage).toBe(true);
+    });
+
     it('restores the .tar.gz name of an archive stored as .gz', async () => {
       const zip = new JSZip();
       zip.file('42/000-Program.gz', 'old archive');
