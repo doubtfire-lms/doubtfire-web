@@ -227,6 +227,10 @@ export class UnitContentViewerComponent implements OnChanges, OnInit, OnDestroy 
       (this.currentContentSiteId
         ? unit.contentSiteVersions?.[this.currentContentSiteId]
         : undefined);
+    if (this.task?.project && unit.learningModule) {
+      this.globalState.setView(ViewType.PROJECT, this.task.project);
+      return;
+    }
     const studentProject = this.studentProjectForUnit(unit);
 
     if (unit.myRole === 'Student' && studentProject) {

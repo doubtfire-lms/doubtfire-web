@@ -74,6 +74,7 @@ export class ProjectService extends CachedEntityService<Project> {
       },
       'enrolled',
       'targetGrade',
+      'requiredModuleTasks',
       'submittedGrade',
       'portfolioFiles',
       'compilePortfolio',

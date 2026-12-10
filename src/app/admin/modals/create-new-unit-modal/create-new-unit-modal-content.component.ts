@@ -1,8 +1,9 @@
-import {ChangeDetectionStrategy, Component, OnInit} from '@angular/core';
-import {MatDialogRef} from '@angular/material/dialog';
+import {ChangeDetectionStrategy, Component, OnInit, inject} from '@angular/core';
+import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {Router} from '@angular/router';
 import {TeachingPeriod} from 'src/app/api/models/teaching-period';
 import {TeachingPeriodService} from 'src/app/api/services/teaching-period.service';
+import {UnitRoleService} from 'src/app/api/services/unit-role.service';
 import {UnitService} from 'src/app/api/services/unit.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {AlertService} from 'src/app/common/services/alert.service';
@@ -17,17 +18,20 @@ export class CreateNewUnitModalContentComponent implements OnInit {
   constructor(
     private dialogRef: MatDialogRef<CreateNewUnitModalContentComponent>,
     private unitService: UnitService,
+    private unitRoleService: UnitRoleService,
     private teachingPeriodsService: TeachingPeriodService,
     private alerts: AlertService,
     private userService: UserService,
     private router: Router,
   ) {}
-  learningModule = false;
+  private readonly kind = inject<{kind?: 'unit' | 'module'}>(MAT_DIALOG_DATA, {optional: true})
+    ?.kind;
+  learningModule = this.kind === 'module';
   showDates = false;
 
-  get canCreateModule(): boolean {
+  get canChooseModule(): boolean {
     const role = this.userService.currentUser?.role;
-    return role === 'Admin' || role === 'Convenor';
+    return !this.kind && (role === 'Admin' || role === 'Convenor');
   }
 
   startDate: Date;
@@ -37,9 +41,11 @@ export class CreateNewUnitModalContentComponent implements OnInit {
   teachingPeriods: TeachingPeriod[];
 
   ngOnInit(): void {
-    this.teachingPeriodsService.fetchAll().subscribe((teachingPeriods) => {
-      this.teachingPeriods = teachingPeriods;
-    });
+    if (this.kind !== 'module') {
+      this.teachingPeriodsService.fetchAll().subscribe((teachingPeriods) => {
+        this.teachingPeriods = teachingPeriods;
+      });
+    }
   }
 
   public createUnit(unit: {
@@ -73,9 +79,17 @@ export class CreateNewUnitModalContentComponent implements OnInit {
       })
       .subscribe({
         next: (unit) => {
-          this.alerts.success(`Unit ${unit.code} - ${unit.name} has been created.`);
+          this.alerts.success(
+            `${unit.learningModule ? 'Module' : 'Unit'} ${unit.code} - ${unit.name} has been created.`,
+          );
           this.dialogRef.close(unit);
           if (unit.learningModule) {
+            const ownRole = unit.staffCache.currentValues.find(
+              (role) => role.user?.id === this.userService.currentUser.id,
+            );
+            if (ownRole) {
+              this.unitRoleService.cache.add(ownRole);
+            }
             void this.router.navigate(['/units', unit.id, 'admin', 'tasks']);
           }
         },

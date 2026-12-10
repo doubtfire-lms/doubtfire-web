@@ -31,6 +31,11 @@ export class Project extends Entity {
   public student: User;
 
   public targetGrade: number; //TODO: range
+  public requiredModuleTasks: Record<number, string[]> = {};
+
+  public get canPlanTaskDates(): boolean {
+    return this.unit.learningModule || this.unit.allowFlexibleDates;
+  }
   public submittedGrade: number; //TODO: range
 
   public enrolled: boolean;
@@ -181,7 +186,7 @@ export class Project extends Entity {
 
   public activeTasks(): Task[] {
     return this.taskCache.currentValues.filter(
-      (task) => task.definition.targetGrade <= this.targetGrade,
+      (task) => this.unit.learningModule || task.definition.targetGrade <= this.targetGrade,
     );
   }
 

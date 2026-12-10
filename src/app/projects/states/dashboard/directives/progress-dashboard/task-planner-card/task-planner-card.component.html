@@ -2,18 +2,22 @@
   <mat-card-header>
     <mat-card-title>Plan Your Tasks</mat-card-title>
     <mat-card-subtitle class="mb-2.5">
-      <p>
-        The Task Planner shows a timeline of your tasks, their due dates, and prerequisite
-        relationships. Use it to plan when to start and submit tasks, ensuring prerequisites are
-        completed early so you have time for feedback.
-      </p>
-      @if (unit.allowFlexibleDates) {
+      @if (unit.learningModule) {
+        <p>Set your own start and target dates and see how tasks depend on each other.</p>
+      } @else {
         <p>
-          You can set your own start and target dates. Be mindful of each task’s
-          <strong>Feedback Deadline</strong> — submissions after this date will not be checked. Aim
-          to finish at least one week before the deadline, especially if you are targeting a higher
-          grade.
+          The Task Planner shows a timeline of your tasks, their due dates, and prerequisite
+          relationships. Use it to plan when to start and submit tasks, ensuring prerequisites are
+          completed early so you have time for feedback.
         </p>
+        @if (unit.allowFlexibleDates) {
+          <p>
+            You can set your own start and target dates. Be mindful of each task’s
+            <strong>Feedback Deadline</strong> — submissions after this date will not be checked.
+            Aim to finish at least one week before the deadline, especially if you are targeting a
+            higher grade.
+          </p>
+        }
       }
     </mat-card-subtitle>
   </mat-card-header>

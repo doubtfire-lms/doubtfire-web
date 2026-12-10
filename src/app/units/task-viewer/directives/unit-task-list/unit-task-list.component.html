@@ -226,7 +226,15 @@
                       {{ taskDef.isGroupTask() ? 'groups' : 'person' }}
                     </mat-icon>
                     <span class="truncate">
-                      {{ taskDef.abbreviation }} - {{ taskDef.targetGradeText }} Task
+                      @if (project?.unit?.learningModule) {
+                        @if (project.requiredModuleTasks[taskDef.id]; as unitCodes) {
+                          Required in {{ unitCodes.join(', ') }}
+                        } @else {
+                          Optional
+                        }
+                      } @else {
+                        {{ taskDef.abbreviation }} - {{ taskDef.targetGradeText }} Task
+                      }
                     </span>
                   </div>
                 </div>
@@ -238,7 +246,7 @@
         <div class="text-muted text-center">No tasks to display</div>
       }
 
-      @if (mode === 'project' && project) {
+      @if (mode === 'project' && project && !project.unit?.learningModule) {
         <mat-list-item
           class="item-content flex h-21 w-full cursor-pointer items-center border-b border-gray-200 p-1 hover:bg-gray-50"
           [disableRipple]="true"

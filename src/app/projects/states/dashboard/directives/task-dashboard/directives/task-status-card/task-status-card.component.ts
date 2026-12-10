@@ -151,7 +151,7 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
       return;
     }
 
-    if (this.task.definition.assessInPortfolioOnly) {
+    if (this.task.definition.assessInPortfolioOnly && !this.task.unit.learningModule) {
       this.submissionTypeModalService.show(this.task);
     } else {
       this.task.triggerTransition('ready_for_feedback');
@@ -209,6 +209,9 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
   }
 
   public get isTutor(): boolean {
+    if (this.task?.unit?.learningModule) {
+      return false;
+    }
     return (
       this.currentUnitRole?.role === 'Convenor' ||
       this.currentUnitRole?.role === 'Tutor' ||
@@ -217,10 +220,6 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
   }
 
   public get canManageStaffTask(): boolean {
-    return (
-      this.currentUnitRole?.role === 'Convenor' ||
-      this.currentUnitRole?.role === 'Tutor' ||
-      this.userService.currentUser?.systemRole === 'Admin'
-    );
+    return this.isTutor;
   }
 }

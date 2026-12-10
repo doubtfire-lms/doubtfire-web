@@ -20,7 +20,7 @@
         >.
       </p>
     }
-    @if (task?.moduleTaskId && task.moduleUnitStatuses.length > 1) {
+    @if (task?.moduleUnitStatuses?.length > (task?.unit?.learningModule ? 0 : 1)) {
       <div class="mt-3 rounded-lg bg-blue-50 p-3 text-sm">
         <p class="font-semibold">This submission is shared across your units.</p>
         @for (unitStatus of task.moduleUnitStatuses; track unitStatus.unit_id) {

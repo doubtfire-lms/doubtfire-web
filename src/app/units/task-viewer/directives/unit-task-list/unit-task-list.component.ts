@@ -330,6 +330,7 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
     }
 
     return !(
+      !this.project?.unit?.learningModule &&
       !this.viewPreferences.showBeyondTargetGrade &&
       this.project?.targetGrade !== undefined &&
       this.project?.targetGrade !== null &&
@@ -365,12 +366,15 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   private refreshTopTaskWeights(): void {
-    if (this.project && this.hasTasks) {
+    if (this.project && !this.project.unit?.learningModule && this.hasTasks) {
       this.project.calcTopTasks();
     }
   }
 
   private defaultSortWeightFor(taskDef: TaskDefinition): number {
+    if (this.project?.unit?.learningModule) {
+      return taskDef.seq ?? Number.MAX_SAFE_INTEGER;
+    }
     return this.taskForTaskDef(taskDef)?.topWeight ?? taskDef?.seq ?? Number.MAX_SAFE_INTEGER;
   }
 

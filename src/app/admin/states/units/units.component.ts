@@ -2,10 +2,13 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   Input,
   OnInit,
   ViewChild,
+  inject,
 } from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {MatPaginator} from '@angular/material/paginator';
 import {MatSort, Sort} from '@angular/material/sort';
 import {MatTable, MatTableDataSource} from '@angular/material/table';
@@ -17,6 +20,7 @@ import {User} from 'src/app/api/models/user/user';
 import {ProjectService} from 'src/app/api/services/project.service';
 import {UnitRoleService} from 'src/app/api/services/unit-role.service';
 import {UnitService} from 'src/app/api/services/unit.service';
+import {UserService} from 'src/app/api/services/user.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
 import {CreateNewUnitModal} from '../../modals/create-new-unit-modal/create-new-unit-modal.component';
@@ -26,6 +30,7 @@ interface IUnitOrProject {
   unit_code: string;
   code: string;
   name: string;
+  description?: string;
   unit_role?: string;
   teaching_period: string;
   start_date: Date;
@@ -51,7 +56,10 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
   @ViewChild(MatSort, {static: false}) sort: MatSort;
   @ViewChild(MatPaginator, {static: false}) paginator: MatPaginator;
 
-  @Input({required: true}) mode: 'admin' | 'tutor' | 'student' | 'observer';
+  @Input({required: true}) mode: 'admin' | 'modules' | 'tutor' | 'student' | 'observer';
+
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly userService = inject(UserService);
 
   displayedColumns: string[] = [
     'unit_code',
@@ -69,7 +77,7 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
   title: string;
 
   shouldShowUnitRoleColumn(): boolean {
-    return this.mode === 'admin' || this.mode === 'tutor' || this.mode === 'observer';
+    return this.mode !== 'student';
   }
 
   constructor(
@@ -100,23 +108,27 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
         });
       });
     }
-    if (this.mode === 'admin' || this.mode === 'observer') {
-      this.title = this.mode === 'observer' ? 'Units you observe' : 'Administer units';
+    if (this.mode === 'admin' || this.mode === 'observer' || this.mode === 'modules') {
+      if (this.mode === 'modules') {
+        this.title = 'Manage Modules';
+        this.displayedColumns = ['name', 'description', 'unit_role'];
+      } else {
+        this.title = this.mode === 'observer' ? 'Units you observe' : 'Administer units';
+      }
 
-      this.globalStateService.onLoad(() => {
-        this.unitService.query(undefined, {params: {include_in_active: true}}).subscribe({
-          next: () => {
-            this.globalStateService.loadedUnits.values.subscribe(
-              (loadedUnits) =>
-                (this.dataSource.data = this.mapUnitOrProjectsToColumns(loadedUnits)),
-            );
-          },
+      this.globalStateService.loadedUnits.values
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((units) => (this.dataSource.data = this.mapUnitOrProjectsToColumns(units)));
+      this.unitService
+        .query(undefined, {params: {include_in_active: true}})
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          error: () =>
+            this.alerts.error(
+              this.mode === 'modules' ? 'Unable to load modules.' : 'Unable to load units.',
+              6000,
+            ),
         });
-
-        this.globalStateService.loadedUnits.values.subscribe(
-          (units) => (this.dataSource.data = this.mapUnitOrProjectsToColumns(units)),
-        );
-      });
     } else if (this.mode === 'student') {
       this.title = 'View all your units';
 
@@ -138,10 +150,9 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
         unit_code: unitOrProject.code,
         code: unitOrProject.code,
         name: unitOrProject.name,
+        description: unitOrProject.description,
         unit_role: unitOrProject.myRole,
-        teaching_period: unitOrProject.learningModule
-          ? 'Learning Module'
-          : unitOrProject.teachingPeriod?.name || 'Custom',
+        teaching_period: unitOrProject.teachingPeriod?.name || 'Custom',
         start_date: unitOrProject.startDate,
         end_date: unitOrProject.endDate,
         active: unitOrProject.active,
@@ -188,33 +199,42 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
   }
 
   mapUnitOrProjectsToColumns(unitOrProjects: readonly (Unit | Project | UnitRole)[]) {
-    // copy the array of units/projects/unitRole and map each unit through the mapUnitSourceToColumn function
-    const completeSources = unitOrProjects.filter(
-      (unitOrProject) => !(unitOrProject instanceof Project) || !!unitOrProject.unit,
-    );
-    const visibleUnits =
-      this.mode === 'observer'
-        ? completeSources.filter((unit) => {
-            if (!(unit instanceof Unit)) {
-              return false;
-            }
-            const assignedRole = this.globalStateService.loadedUnitRoles.currentValues.find(
-              (role) => role.unit.id === unit.id,
-            );
-            return !assignedRole || assignedRole.observerOnly;
-          })
-        : completeSources;
-    return [...visibleUnits].map((unitOrProject) => this.mapUnitSourceToColumn(unitOrProject));
+    return unitOrProjects
+      .filter((source) => {
+        const unit = source instanceof Unit ? source : source.unit;
+        if (!unit) {
+          return false;
+        }
+        if (this.mode === 'modules') {
+          return (
+            unit.learningModule &&
+            (this.userService.currentUser.role === 'Admin' || unit.myRole === 'Convenor')
+          );
+        }
+        if (unit.learningModule) {
+          return false;
+        }
+        if (this.mode === 'observer') {
+          const assignedRole = this.globalStateService.loadedUnitRoles.currentValues.find(
+            (role) => role.unit.id === unit.id,
+          );
+          return source instanceof Unit && (!assignedRole || assignedRole.observerOnly);
+        }
+        return true;
+      })
+      .map((source) => this.mapUnitSourceToColumn(source));
   }
 
   ngAfterViewInit(): void {
     this.dataSource.paginator = this.paginator;
     this.dataSource.sort = this.sort;
-    this.dataSource.filterPredicate = (data, filter: string) => data.matches(filter);
+    this.dataSource.filterPredicate = (data, filter: string) =>
+      data.matches(filter) ||
+      (this.mode === 'modules' && !!data.description?.toLowerCase().includes(filter));
   }
 
   createUnit() {
-    this.createUnitDialog.show();
+    this.createUnitDialog.show(this.mode === 'modules' ? 'module' : 'unit');
   }
 
   applyFilter(event: Event) {
@@ -242,6 +262,12 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
           return this.sortCompare(a.unit_code, b.unit_code, sort.direction === 'asc');
         case 'name':
           return this.sortCompare(a.name, b.name, sort.direction === 'asc');
+        case 'description':
+          return this.sortCompare(
+            a.description ?? '',
+            b.description ?? '',
+            sort.direction === 'asc',
+          );
         case 'unit_role':
           return this.sortCompare(a.unit_role, b.unit_role, sort.direction === 'asc');
         case 'teaching_period': {

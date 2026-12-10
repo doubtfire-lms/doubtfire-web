@@ -320,6 +320,9 @@ export class Task extends Entity {
   }
 
   public localDueDate(): Date {
+    if (this.unit.learningModule) {
+      return this.targetDueDate;
+    }
     if (this.unit.allowFlexibleDates) {
       if (this.targetDueDate) {
         // Student's custom planned date
@@ -380,6 +383,9 @@ export class Task extends Entity {
   }
 
   public localDeadlineDate(): Date {
+    if (this.unit.learningModule) {
+      return null;
+    }
     return MappingFunctions.addDays(this.definition.localDeadlineDate(), this.project.specConDays);
   }
 
@@ -428,7 +434,7 @@ export class Task extends Entity {
    * @returns the time from date1 to date2
    */
   private timeBetween(date1: Date, date2: Date): number {
-    return date2.getTime() - date1.getTime();
+    return date2?.getTime() - date1?.getTime();
   }
 
   /**
@@ -481,6 +487,9 @@ export class Task extends Entity {
   }
 
   public get startDate(): Date {
+    if (this.unit.learningModule) {
+      return this.targetStartDate;
+    }
     if (this.unit.allowFlexibleDates) {
       if (this.targetStartDate) {
         return this.targetStartDate;
@@ -587,9 +596,8 @@ export class Task extends Entity {
   }
 
   public betweenDueDateAndDeadlineDate(): boolean {
-    const now = new Date().getTime();
-
-    return now > this.localDueDate().getTime() && now < this.localDeadlineDate().getTime();
+    const now = Date.now();
+    return now > this.localDueDate()?.getTime() && now < this.localDeadlineDate()?.getTime();
   }
 
   public timePastDueDate() {
@@ -1214,6 +1222,7 @@ export class Task extends Entity {
 
   public canApplyForExtension(): boolean {
     return (
+      !this.unit.learningModule &&
       (this.unit.allowStudentExtensionRequests || this.unit.currentUserIsStaff) &&
       !this.unit.allowFlexibleDates &&
       this.inStateThatAllowsExtension() &&
@@ -1232,9 +1241,9 @@ export class Task extends Entity {
   }
 
   public wasSubmittedOnTime() {
+    const deadline = this.definition.finalDeadlineDate();
     return (
-      this.submissionDate &&
-      this.submissionDate.getTime() <= this.definition.finalDeadlineDate().getTime()
+      this.submissionDate && (!deadline || this.submissionDate.getTime() <= deadline.getTime())
     );
   }
 

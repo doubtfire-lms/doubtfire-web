@@ -1,14 +1,16 @@
 <div class="flex items-center justify-between p-3">
   <div class="flex items-center gap-2">
     <mat-slide-toggle [(ngModel)]="showDatesColumn">Show Task Dates</mat-slide-toggle>
-    <mat-slide-toggle
-      [ngModel]="showTasksBeyondTargetGrade"
-      (ngModelChange)="setShowTasksBeyondTargetGrade($event)"
-    >
-      Show tasks beyond target grade
-    </mat-slide-toggle>
+    @if (!unit.learningModule) {
+      <mat-slide-toggle
+        [ngModel]="showTasksBeyondTargetGrade"
+        (ngModelChange)="setShowTasksBeyondTargetGrade($event)"
+      >
+        Show tasks beyond target grade
+      </mat-slide-toggle>
+    }
   </div>
-  @if (unit.allowFlexibleDates) {
+  @if (project.canPlanTaskDates) {
     <div class="flex items-center gap-2">
       <button color="primary" mat-button (click)="saveImage()">
         <mat-icon>save_alt</mat-icon> Download Chart
@@ -21,7 +23,9 @@
       >
         Save Dates
       </button>
-      <button mat-raised-button (click)="confirmResetTargetDates()">Reset To Unit Default</button>
+      <button mat-raised-button (click)="confirmResetTargetDates()">
+        {{ unit.learningModule ? 'Reset Dates' : 'Reset To Unit Default' }}
+      </button>
     </div>
   }
 </div>
@@ -32,7 +36,7 @@
   [baselineItems]="unit.allowFlexibleDates ? baselineItems : []"
   [class.flexible-dates]="overlayLines"
   [disabledLoadOnScroll]="true"
-  [draggable]="project.unit.allowFlexibleDates"
+  [draggable]="project.canPlanTaskDates"
   [end]="latestEndDate"
   [items]="items"
   [start]="earliestStartDate"
@@ -55,11 +59,13 @@
             [routerLink]="['/projects', project.id, 'dashboard', item.taskDefinition.abbreviation]"
           >
             <div class="flex w-full min-w-0 items-center gap-3">
-              <f-grade-icon
-                [colorful]="true"
-                [grade]="item.taskDefinition.targetGrade"
-                [unit]="unit"
-              ></f-grade-icon>
+              @if (!unit.learningModule) {
+                <f-grade-icon
+                  [colorful]="true"
+                  [grade]="item.taskDefinition.targetGrade"
+                  [unit]="unit"
+                ></f-grade-icon>
+              }
               <div class="w-full min-w-0 flex-1 truncate">
                 {{ item.title }}
               </div>
@@ -83,11 +89,15 @@
         </ng-template>
       </ngx-gantt-column>
 
-      <ngx-gantt-column name="Deadline" width="110px">
-        <ng-template #cell class="text-center" let-item="item">
-          {{ item.task?.localDeadlineDate() ? toDateString(item.task.localDeadlineDate()) : 'N/A' }}
-        </ng-template>
-      </ngx-gantt-column>
+      @if (!unit.learningModule) {
+        <ngx-gantt-column name="Deadline" width="110px">
+          <ng-template #cell class="text-center" let-item="item">
+            {{
+              item.task?.localDeadlineDate() ? toDateString(item.task.localDeadlineDate()) : 'N/A'
+            }}
+          </ng-template>
+        </ngx-gantt-column>
+      }
     }
 
     <ng-template #bar let-item="item">

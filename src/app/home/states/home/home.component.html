@@ -194,4 +194,7 @@
       </div>
     </div>
   </div>
+  @if (!loadingProjects && hasActiveEnrolments) {
+    <f-student-modules [embedded]="true" />
+  }
 </div>

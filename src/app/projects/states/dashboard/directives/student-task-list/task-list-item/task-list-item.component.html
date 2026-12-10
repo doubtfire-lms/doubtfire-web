@@ -12,7 +12,16 @@
           }
 
           <div class="mr-1 truncate text-[14px] leading-none text-gray-500">
-            {{ task.definition.abbreviation }} - {{ gradeName }} Task
+            {{ task.definition.abbreviation }} -
+            @if (task.unit.learningModule) {
+              @if (task.project.requiredModuleTasks[task.definition.id]; as unitCodes) {
+                Required in {{ unitCodes.join(', ') }}
+              } @else {
+                Optional
+              }
+            } @else {
+              {{ gradeName }} Task
+            }
           </div>
           @if (taskStartApproaching()) {
             <span class="flex shrink-0 items-center gap-px text-[12px] font-normal text-sky-500">

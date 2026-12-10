@@ -7,7 +7,9 @@
       }
     </h2>
     <p>
-      @if (unit.allowFlexibleDates) {
+      @if (unit.learningModule) {
+        Set personal start and target dates for this module.
+      } @else if (unit.allowFlexibleDates) {
         View and adjust the due dates for your tasks. Remember to leave time to get and respond to
         feedback.
       } @else {
@@ -19,26 +21,28 @@
       Click on a task in the timeline to see how it connects to other tasks. This will show you
       which tasks must be completed before it, and which tasks depend on it being completed first.
     </p>
-    <div class="flex w-full justify-center">
-      <mat-form-field appearance="outline" class="w-full max-w-3xl">
-        <mat-label>Target Grade</mat-label>
-        <mat-select
-          class="w-full"
-          [(ngModel)]="selectedTargetGrade"
-          (selectionChange)="onTargetGradeChange($event)"
-        >
-          @for (grade of gradeValues; track grade) {
-            <mat-option [value]="grade">{{ gradeString(grade) }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-    </div>
-    <p>
-      Subscribe to your unit calendar to be reminded about your due dates.
-      <button color="primary" mat-stroked-button type="button" (click)="openCalendar()">
-        Open calendar
-      </button>
-    </p>
+    @if (!unit.learningModule) {
+      <div class="flex w-full justify-center">
+        <mat-form-field appearance="outline" class="w-full max-w-3xl">
+          <mat-label>Target Grade</mat-label>
+          <mat-select
+            class="w-full"
+            [(ngModel)]="selectedTargetGrade"
+            (selectionChange)="onTargetGradeChange($event)"
+          >
+            @for (grade of gradeValues; track grade) {
+              <mat-option [value]="grade">{{ gradeString(grade) }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      <p>
+        Subscribe to your unit calendar to be reminded about your due dates.
+        <button color="primary" mat-stroked-button type="button" (click)="openCalendar()">
+          Open calendar
+        </button>
+      </p>
+    }
   </div>
 
   <div

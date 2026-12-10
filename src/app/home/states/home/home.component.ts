@@ -32,6 +32,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   ifConvenor: boolean;
   loadingUnitRoles: boolean;
   loadingProjects: boolean;
+  hasActiveEnrolments = false;
 
   constructor(
     private constants: DoubtfireConstants,
@@ -73,6 +74,7 @@ export class HomeComponent implements OnInit, OnDestroy {
             return;
           }
 
+          this.hasActiveEnrolments = projects.some((project) => project?.unit?.isActive);
           this.projectsLoaded(projects.filter((project) => project?.unit?.myRole === 'Student'));
         },
       }),
@@ -120,7 +122,9 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   unitRolesLoaded(unitRoles: UnitRole[]): void {
-    this.unitRoles = [...unitRoles].sort((a, b) => this.compareUnits(a.unit, b.unit));
+    this.unitRoles = unitRoles
+      .filter((role) => role.unit && !role.unit.learningModule)
+      .sort((a, b) => this.compareUnits(a.unit, b.unit));
     this.loadingUnitRoles = false;
   }
 

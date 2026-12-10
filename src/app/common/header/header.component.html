@@ -29,7 +29,7 @@
     >
     </unit-dropdown>
 
-    @if (!currentUnit?.learningModule) {
+    @if (!currentUnit?.learningModule || currentView === 'PROJECT') {
       <task-dropdown
         [currentProject]="currentProject"
         [currentUnit]="currentUnit"
@@ -80,6 +80,10 @@
       <button mat-menu-item routerLink="/admin/units">
         <mat-icon matListItemIcon>school</mat-icon>
         Manage Units
+      </button>
+      <button mat-menu-item routerLink="/admin/modules">
+        <mat-icon matListItemIcon>library_books</mat-icon>
+        Manage Modules
       </button>
       @if (currentUser.role === 'Admin') {
         <button mat-menu-item routerLink="/admin/users">

@@ -199,12 +199,18 @@ export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   public get canAccessStaffViews(): boolean {
+    if (this.task?.unit?.learningModule) {
+      return false;
+    }
     return (
       this.tutor || !!this.currentUnitRole || this.userService.currentUser?.systemRole === 'Admin'
     );
   }
 
   public get canManageStaffTask(): boolean {
+    if (this.task?.unit?.learningModule) {
+      return false;
+    }
     return (
       this.currentUnitRole?.role === 'Convenor' ||
       this.currentUnitRole?.role === 'Tutor' ||

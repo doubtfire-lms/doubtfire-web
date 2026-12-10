@@ -13,6 +13,8 @@ import {AcceptEulaComponent} from './eula/accept-eula/accept-eula.component';
 import {HomeComponent} from './home/states/home/home.component';
 import {LtiDashboardComponent} from './home/states/lti-dashboard/lti-dashboard.component';
 import {LtiUnitLinkComponent} from './home/states/lti-unit-link/lti-unit-link.component';
+import {openStudentModule} from './home/states/student-modules/open-student-module.resolver';
+import {StudentModulesComponent} from './home/states/student-modules/student-modules.component';
 import {NotificationSettingsComponent} from './notifications/notification-settings/notification-settings.component';
 import {NotificationsComponent} from './notifications/notifications.component';
 import {resolveProject} from './projects/project.resolver';
@@ -72,6 +74,19 @@ function unitCodeContentRouteMatcher(segments: UrlSegment[]): UrlMatchResult | n
 export const routes: Routes = [
   {path: '', pathMatch: 'full', redirectTo: 'home'},
   {path: 'home', component: HomeComponent},
+  {
+    path: 'modules',
+    component: StudentModulesComponent,
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Student', 'Tutor', 'Convenor', 'Admin', 'Auditor']},
+  },
+  {
+    path: 'modules/:moduleId',
+    component: StudentModulesComponent,
+    canActivate: [roleWhitelistGuard],
+    resolve: {project: openStudentModule},
+    data: {roleWhitelist: ['Student', 'Tutor', 'Convenor', 'Admin', 'Auditor']},
+  },
   {path: 'sign_in', component: SignInComponent},
   {path: 'welcome', component: WelcomeComponent},
   {path: 'unauthorised', component: UnauthorisedComponent},
@@ -130,6 +145,12 @@ export const routes: Routes = [
       roleWhitelist: ['Admin', 'Auditor', 'Convenor'],
       requiredCapability: 'observeAllUnits',
     },
+  },
+  {
+    path: 'admin/modules',
+    component: FUnitsComponent,
+    canActivate: [roleWhitelistGuard],
+    data: {mode: 'modules', roleWhitelist: ['Admin', 'Convenor']},
   },
   {
     path: 'admin/users',

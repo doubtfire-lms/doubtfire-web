@@ -270,6 +270,7 @@ import {SplashScreenComponent} from './home/splash-screen/splash-screen.componen
 import {HomeComponent} from './home/states/home/home.component';
 import {LtiDashboardComponent} from './home/states/lti-dashboard/lti-dashboard.component';
 import {LtiUnitLinkComponent} from './home/states/lti-unit-link/lti-unit-link.component';
+import {StudentModulesComponent} from './home/states/student-modules/student-modules.component';
 import {LegacyRoutePlaceholderComponent} from './legacy-route-placeholder.component';
 import {NotificationSettingsComponent} from './notifications/notification-settings/notification-settings.component';
 import {NotificationsComponent} from './notifications/notifications.component';
@@ -550,6 +551,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     ProjectPlanComponent,
     SuccessCloseComponent,
     HomeComponent,
+    StudentModulesComponent,
     CommentBubbleActionComponent,
     UnitTutorialsListComponent,
     UnitTutorialsManagerComponent,

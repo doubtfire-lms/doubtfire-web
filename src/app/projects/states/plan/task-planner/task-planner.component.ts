@@ -336,11 +336,12 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
   }
 
   isPastFeedbackDeadline(item: TaskGanttItem) {
-    return item.end > item.task.localDeadlineDate().getTime() / 1000;
+    const deadline = item.task.localDeadlineDate();
+    return !!deadline && item.end > deadline.getTime() / 1000;
   }
 
   isCloseToFeedbackDeadline(item: TaskGanttItem) {
-    if (!this.unit.allowFlexibleDates) {
+    if (!this.unit.allowFlexibleDates || this.unit.learningModule) {
       return false;
     }
 
@@ -397,7 +398,7 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
   confirmSaveTargetDates() {
     this.confirmationModalService.show(
       'Save Task Dates?',
-      `Do you want to save these new target dates for your tasks? You can always reset them to the unit's default later.`,
+      'Do you want to save these dates for your tasks?',
       () => {
         this.saveTargetDates();
       },
@@ -407,7 +408,7 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
   confirmResetTargetDates() {
     this.confirmationModalService.show(
       'Reset Task Dates?',
-      `Are you sure you want to reset all target dates to the unit's default? All modified dates will be reset.`,
+      'Reset all personally planned dates?',
       () => {
         this.project.resetTargetDates().subscribe({
           next: (_project) => {
@@ -417,8 +418,8 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
 
               const item = this.items.find((item) => item.id === task.definition.id.toString());
               if (item) {
-                item.start = this.normalizeDateUTC(task.startDate.getTime() / 1000);
-                item.end = this.normalizeDateUTC(task.localDueDate().getTime() / 1000);
+                item.start = this.plannedStart(task);
+                item.end = this.plannedEnd(task);
               }
             }
             this.items = [...this.items];
@@ -582,9 +583,24 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
 
   unsavedChanges(item: TaskGanttItem) {
     const task = item.task;
-    const start = this.normalizeDateUTC(task.startDate.getTime() / 1000);
-    const end = this.normalizeDateUTC(task.localDueDate().getTime() / 1000);
-    return start !== this.normalizeDateUTC(item.start) || end !== this.normalizeDateUTC(item.end);
+    return (
+      this.plannedStart(task) !== this.normalizeDateUTC(item.start) ||
+      this.plannedEnd(task) !== this.normalizeDateUTC(item.end)
+    );
+  }
+
+  private plannedStart(task: Task): number {
+    return this.normalizeDateUTC((task.startDate?.getTime() ?? Date.now()) / 1000);
+  }
+
+  private plannedEnd(task: Task): number {
+    const target = task.localDueDate();
+    if (target) {
+      return this.normalizeDateUTC(target.getTime() / 1000);
+    }
+    const nextDay = new Date(this.plannedStart(task) * 1000);
+    nextDay.setDate(nextDay.getDate() + 1);
+    return this.normalizeDateUTC(nextDay.getTime() / 1000);
   }
 
   getTooltip(item: PlannerGanttItem) {
@@ -774,10 +790,10 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
       const item: TaskGanttItem = {
         id: td.id.toString(),
         title: `${td.abbreviation} ${td.name}`,
-        start: this.normalizeDateUTC(task.startDate.getTime() / 1000),
-        end: this.normalizeDateUTC(task.localDueDate().getTime() / 1000),
+        start: this.plannedStart(task),
+        end: this.plannedEnd(task),
         expandable: false,
-        draggable: this.project.unit.allowFlexibleDates,
+        draggable: this.project.canPlanTaskDates,
         // color: this.gradeService.gradeColors[td.targetGrade],
         expanded: false,
         color: '#3333ff',
@@ -846,13 +862,13 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
       const tdTargetDate = td.gradeTargetDate(this.targetGrade) ?? td.targetDate;
       const tdStartDate = td.gradeStartDate(this.targetGrade) ?? td.startDate;
 
-      const baselineItem: GanttBaselineItem = {
-        id: item.id,
-        start: this.normalizeDateUTC(tdStartDate.getTime() / 1000),
-        end: this.normalizeDateUTC(tdTargetDate.getTime() / 1000),
-      };
-
-      _baselineItems.push(baselineItem);
+      if (tdStartDate && tdTargetDate) {
+        _baselineItems.push({
+          id: item.id,
+          start: this.normalizeDateUTC(tdStartDate.getTime() / 1000),
+          end: this.normalizeDateUTC(tdTargetDate.getTime() / 1000),
+        });
+      }
 
       // if (this.unsavedChanges(item)) {
       //   this.saveTargetDate(item);
@@ -954,7 +970,10 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
 
     return this.project.unit.taskDefinitions
       .filter(
-        (taskDef) => this.showTasksBeyondTargetGrade || taskDef.targetGrade <= this.targetGrade,
+        (taskDef) =>
+          this.unit.learningModule ||
+          this.showTasksBeyondTargetGrade ||
+          taskDef.targetGrade <= this.targetGrade,
       )
       .sort((a, b) => {
         const taskA = this.project.findTaskForDefinition(a.id);

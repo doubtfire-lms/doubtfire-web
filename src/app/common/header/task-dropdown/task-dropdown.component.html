@@ -1,5 +1,10 @@
 <span class="flex flex-row items-center">
-  @if (currentView === 'PROJECT' && currentProject !== null && currentUnit.currentUserIsStaff) {
+  @if (
+    currentView === 'PROJECT' &&
+    currentProject !== null &&
+    currentUnit.currentUserIsStaff &&
+    !currentUnit.learningModule
+  ) {
     <mat-icon class="f-breadcrumb">chevron_right</mat-icon>
     <button #menuState="matMenuTrigger" mat-button [matMenuTriggerFor]="menu">
       <span class="flex flex-row items-center">
@@ -68,18 +73,20 @@
           </button>
           <mat-divider></mat-divider>
         }
-        <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'portfolio']">
-          <mat-icon aria-label="Portfolio creation icon" fontIcon="auto_stories"></mat-icon>
-          Portfolio Creation
-        </button>
-        <mat-divider></mat-divider>
-        <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'groups']">
-          <mat-icon aria-label="Groups list icon" fontIcon="groups"></mat-icon> Groups List
-        </button>
-        <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'tutorials']">
-          <mat-icon aria-label="Tutorial List icon" fontIcon="meeting_room"></mat-icon> Tutorial
-          List
-        </button>
+        @if (!currentUnit.learningModule) {
+          <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'portfolio']">
+            <mat-icon aria-label="Portfolio creation icon" fontIcon="auto_stories"></mat-icon>
+            Portfolio Creation
+          </button>
+          <mat-divider></mat-divider>
+          <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'groups']">
+            <mat-icon aria-label="Groups list icon" fontIcon="groups"></mat-icon> Groups List
+          </button>
+          <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'tutorials']">
+            <mat-icon aria-label="Tutorial List icon" fontIcon="meeting_room"></mat-icon> Tutorial
+            List
+          </button>
+        }
       }
       @if (unitRole && currentView === 'UNIT') {
         <!-- <p class="task-dropdown-heading">Tasks</p> -->

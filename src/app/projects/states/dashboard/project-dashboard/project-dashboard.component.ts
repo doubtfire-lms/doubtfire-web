@@ -277,9 +277,9 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     this.projectSubject.next(project);
     this.watchProjectEvents(project);
 
-    const overdueTasks = project
-      .activeTasks()
-      .filter((t) => !t.inFinalState() && t.daysPastDueDate() > 0);
+    const overdueTasks = project.unit.learningModule
+      ? []
+      : project.activeTasks().filter((t) => !t.inFinalState() && t.daysPastDueDate() > 0);
 
     this.forceTaskPlannerCheck = overdueTasks.length >= 3;
 
