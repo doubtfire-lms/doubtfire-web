@@ -6,7 +6,7 @@
       @for (person of people.slice(0, 3); track person.user.id) {
         <user-icon
           class="rounded-full ring-2 ring-white"
-          [matTooltip]="person.user.name"
+          [matTooltip]="person.user.nickname"
           [size]="24"
           [user]="person.user"
         ></user-icon>

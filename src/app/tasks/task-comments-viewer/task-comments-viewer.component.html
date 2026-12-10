@@ -52,7 +52,7 @@
                   <div class="comment-user-icon-wrapper">
                     @if (comment.shouldShowAvatar && shouldShowAuthorIcon(comment.commentType)) {
                       <user-icon
-                        matTooltip="{{ comment.author.name }}"
+                        matTooltip="{{ comment.author.nickname }}"
                         matTooltipPosition="left"
                         [ngClass]="{'hidden-xs hidden-sm': comment.authorIsMe}"
                         [size]="28"
@@ -317,7 +317,7 @@
                 <div class="read-receipt">
                   <user-icon
                     matTooltip="Read {{ comment.recipientReadTime | humanizedDate }} by {{
-                      comment.recipient.name
+                      comment.recipient.nickname
                     }}"
                     matTooltipPosition="above"
                     [size]="18"

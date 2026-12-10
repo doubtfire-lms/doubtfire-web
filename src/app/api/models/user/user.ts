@@ -77,6 +77,7 @@ export class User extends Entity {
       this.studentId,
       this.name,
       this.firstName,
+      this.preferredName,
       this.lastName,
       this.email,
       this.nickname,

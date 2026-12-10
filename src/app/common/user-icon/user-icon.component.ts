@@ -68,7 +68,7 @@ export class UserIconComponent implements AfterViewInit, OnChanges {
   }
 
   get initials(): string {
-    const words = this.user?.name.split(' ').filter(Boolean) ?? [];
+    const words = this.user?.nickname.split(' ').filter(Boolean) ?? [];
     return words.length > 1 ? `${words[0][0]}${words[1][0]}`.toUpperCase() : '  ';
   }
 
