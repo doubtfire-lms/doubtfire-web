@@ -429,14 +429,14 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
       }
       return;
     }
-    this.confirmationModal.show(
-      `Delete Task ${taskDefinition.abbreviation}`,
-      'Are you sure you want to delete this task? This action is final and will delete student work associated with this task.',
-      () => {
-        this.unit.deleteTaskDefinition(taskDefinition);
-        //TODO: reinstate ProgressModal.show "Deleting Task #{task.abbreviation}", 'Please wait while student projects are updated.', promise
-      },
-    );
+    const isModuleTask = !!taskDefinition.moduleTaskDefinitionId;
+    const title = isModuleTask ? 'Remove Module Task' : 'Delete Task';
+    const message = isModuleTask
+      ? 'Remove this task from this unit? Shared student work will be kept in the learning module.'
+      : 'Are you sure you want to delete this task? This action is final and will delete student work associated with this task.';
+    this.confirmationModal.show(`${title} ${taskDefinition.abbreviation}`, message, () => {
+      this.unit.deleteTaskDefinition(taskDefinition);
+    });
   }
 
   public uploadTaskDefinitionsCsv() {
