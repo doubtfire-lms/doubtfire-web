@@ -18,6 +18,10 @@ import {
   isArchivePathHidden,
 } from 'src/app/common/archive-viewer/archive-path.helpers';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
+import {
+  downloadArchiveBlob,
+  isZipArchive,
+} from 'src/app/common/file-downloader/submission-archive.helpers';
 import {ACCEPTED_TYPES, FileUploadSpec} from 'src/app/common/file-uploader/file-uploader.component';
 import {
   UPLOAD_BLOCKED_MESSAGE,
@@ -441,7 +445,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
 
     try {
       const archive = await this.downloadArchive(url);
-      if (token !== this.previousFilesLoadToken || !(await this.isZipArchive(archive))) {
+      if (token !== this.previousFilesLoadToken || !(await isZipArchive(archive))) {
         return;
       }
 
@@ -540,25 +544,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   }
 
   private downloadArchive(url: string): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-      this.fileDownloader.downloadBlob(
-        url,
-        (resourceUrl: string) => {
-          // Read the assembled blob url rather than the response body, as large
-          // files arrive in parts and the body only holds the last part.
-          fetch(resourceUrl)
-            .then((response) => response.blob())
-            .then(resolve, reject)
-            .finally(() => URL.revokeObjectURL(resourceUrl));
-        },
-        (error) => reject(error),
-      );
-    });
-  }
-
-  private async isZipArchive(blob: Blob): Promise<boolean> {
-    const signature = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
-    return signature.length === 2 && signature[0] === 0x50 && signature[1] === 0x4b;
+    return downloadArchiveBlob(this.fileDownloader, url);
   }
 
   /** SHA-256 of a file as hex, or null where the browser can't work it out (insecure page). */
