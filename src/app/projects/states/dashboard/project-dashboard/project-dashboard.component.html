@@ -224,7 +224,7 @@
           <task-comments-viewer [commentsVisible]="!commentsPanelCollapsed" [task]="selectedTask">
           </task-comments-viewer>
         </div>
-      } @else if (!isProjectTaskListReady(project)) {
+      } @else if (!isProjectTaskListReady(project) || openingModuleTask) {
         <div class="min-h-0 flex-1 overflow-y-auto p-1">
           <ng-container *ngTemplateOutlet="DashboardSkeleton"></ng-container>
         </div>

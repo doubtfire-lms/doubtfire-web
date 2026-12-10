@@ -319,10 +319,7 @@ export class Unit extends Entity {
       .delete({unitId: this.id, id: taskDef.id}, {cache: this.taskDefinitionCache, entity: taskDef})
       .subscribe({
         next: () => {
-          alerts.success(
-            taskDef.moduleTaskDefinitionId ? 'Module task removal queued' : 'Task Deleted',
-            2000,
-          );
+          alerts.success('Task Deleted', 2000);
         },
         error: (message) => alerts.error(message, 6000),
       });

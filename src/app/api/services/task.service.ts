@@ -132,6 +132,29 @@ export class TaskService extends CachedEntityService<Task> {
     return new Task(other);
   }
 
+  public openModuleTask(project: Project, definition: TaskDefinition): Observable<Task> {
+    return this.create(
+      {projectId: project.id, taskDefId: definition.id},
+      {
+        endpointFormat: `${this.endpointFormat}/module_task`,
+        cache: project.taskCache,
+        constructorParams: project,
+        body: {},
+      },
+    ).pipe(tap({error: () => this.alertService.error('Could not open the module task.', 6000)}));
+  }
+
+  public fetchProjectTask(project: Project, taskDefinitionId: number): Observable<Task> {
+    return this.fetch(
+      {projectId: project.id, taskDefinitionId},
+      {
+        endpointFormat: this.refreshTaskEndpoint,
+        cache: project.taskCache,
+        constructorParams: project,
+      },
+    );
+  }
+
   public queryTasksForTaskInbox(
     unit: Unit,
     taskDef?: TaskDefinition | number,
