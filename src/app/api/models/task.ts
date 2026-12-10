@@ -795,6 +795,10 @@ export class Task extends Entity {
     this.processingPdf = false;
     this.hasPdf = true;
     this.submissionPdfRefreshToken = Date.now();
+    if (this.moduleTaskId) {
+      this.similarityCache.clear();
+      this.similarityFlag = false;
+    }
   }
 
   private mapUnitTaskPrerequisites(prerequisites: TaskPrerequisite[]): TaskPrerequisite[] {
