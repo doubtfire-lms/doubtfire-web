@@ -453,41 +453,34 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
           getOrderedUploadFileIndex(entry.name) !== null,
       );
 
-      // Files are matched to requirements by position, so if the number of requirements has
-      // changed since the last submission, a file could land in the wrong row: start empty.
-      if (entries.length !== this.rows.length) {
+      const kept = await this.matchPreviousFiles(entries);
+      if (token !== this.previousFilesLoadToken) {
+        return;
+      }
+
+      // Files are matched to requirements by position. If the requirements have changed since
+      // the last submission (a different number of them, or a file no longer fits its row's
+      // type because the requirements shifted), files could land in the wrong rows: start empty.
+      if (kept === null) {
         this.requirementsChanged = true;
         return;
       }
 
-      for (const entry of entries) {
-        const row = this.rows[getOrderedUploadFileIndex(entry.name) ?? -1];
-        if (!row || row.file) {
-          continue;
-        }
-
-        const fileName = this.restoreArchiveName(row, entry.name.split('/').pop() ?? entry.name);
-        const file = new File([await entry.async('blob')], fileName);
-        const hash = await this.fingerprint(file);
-        if (token !== this.previousFilesLoadToken) {
-          return;
-        }
-        // Skip files that no longer fit the requirement (e.g. the convenor changed its type).
-        if (!this.isAcceptedFile(row, file) || row.file) {
-          continue;
-        }
-
-        this.applyFile(row, file);
-        row.fromLastSubmission = true;
-        row.sha256 = hash;
+      for (const {row, file, hash} of kept) {
+        // Remember the submitted file even if the student has already picked a new one while
+        // this was loading, so an identical pick still counts as unchanged and Undo works.
         row.previousSha256 = hash;
         row.previousFile = file;
+        if (!row.file) {
+          this.applyFile(row, file);
+          row.fromLastSubmission = true;
+          row.sha256 = hash;
+        }
       }
 
       // Only insist on a changed file (Fix & Resubmit) when kept files could be fingerprinted.
       this.enforceChangedFile =
-        this.requireChangedFile &&
-        this.rows.some((row) => row.fromLastSubmission && row.previousSha256 !== null);
+        this.requireChangedFile && this.rows.some((row) => row.previousSha256 !== null);
     } catch {
       if (token === this.previousFilesLoadToken) {
         this.previousFilesFailed = true;
@@ -498,6 +491,36 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
         this.emitReadyState();
       }
     }
+  }
+
+  /**
+   * Pair each file from the last submission with its row, or return null if the files no
+   * longer fit the current requirements: a different number of them, or any file whose
+   * type doesn't match its row.
+   */
+  private async matchPreviousFiles(
+    entries: JSZip.JSZipObject[],
+  ): Promise<{row: SubmissionFileRow; file: File; hash: string | null}[] | null> {
+    if (entries.length !== this.rows.length) {
+      return null;
+    }
+
+    const kept: {row: SubmissionFileRow; file: File; hash: string | null}[] = [];
+    for (const entry of entries) {
+      const row = this.rows[getOrderedUploadFileIndex(entry.name) ?? -1];
+      if (!row) {
+        return null;
+      }
+
+      const fileName = this.restoreArchiveName(row, entry.name.split('/').pop() ?? entry.name);
+      const file = new File([await entry.async('blob')], fileName);
+      if (!this.isAcceptedFile(row, file)) {
+        return null;
+      }
+
+      kept.push({row, file, hash: await this.fingerprint(file)});
+    }
+    return kept;
   }
 
   /**
