@@ -77,6 +77,15 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   private sectionChangesSubscription?: Subscription;
   private overseerEnabledSubscription?: Subscription;
   private readonly scrollTopOffsetPx: number = 112;
+  private readonly moduleManagedSections: ReadonlySet<TaskDefinitionSectionId> = new Set([
+    'upload-requirements',
+    'task-resources',
+    'prerequisite-tasks',
+    'discussion-prompts',
+    'task-assessment-automation',
+    'scorm-test',
+    'optional-settings',
+  ]);
 
   constructor(
     private taskDefinitionService: TaskDefinitionService,
@@ -118,21 +127,19 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   public get visibleSections(): TaskDefinitionSection[] {
     return this.sectionList.filter(
       (section) =>
-        (this.overseerEnabled || section.id !== 'task-assessment-automation') &&
+        (this.overseerEnabled ||
+          this.isModuleManagedSection(section.id) ||
+          section.id !== 'task-assessment-automation') &&
         (!this.unit?.learningModule ||
           !['inbox', 'submission-open-date', 'due-dates', 'task-learning-outcomes'].includes(
             section.id,
-          )) &&
-        (!this.taskDefinition?.moduleTaskDefinitionId ||
-          ![
-            'upload-requirements',
-            'task-resources',
-            'prerequisite-tasks',
-            'discussion-prompts',
-            'task-assessment-automation',
-            'scorm-test',
-            'optional-settings',
-          ].includes(section.id)),
+          )),
+    );
+  }
+
+  public isModuleManagedSection(sectionId: TaskDefinitionSectionId): boolean {
+    return (
+      !!this.taskDefinition?.moduleTaskDefinitionId && this.moduleManagedSections.has(sectionId)
     );
   }
 

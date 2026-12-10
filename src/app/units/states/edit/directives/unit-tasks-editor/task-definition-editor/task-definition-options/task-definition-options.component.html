@@ -1,5 +1,9 @@
 <div class="flex flex-col">
-  <f-setting-toggle label="Staff-managed task" [(checked)]="taskDefinition.staffManagedTask">
+  <f-setting-toggle
+    label="Staff-managed task"
+    [disabled]="readOnly"
+    [(checked)]="taskDefinition.staffManagedTask"
+  >
     Teaching staff manage this task's submissions and status updates. Students can view the task and
     results, but cannot upload files or change its status.
   </f-setting-toggle>
@@ -7,6 +11,7 @@
   <f-setting-toggle
     class="border-t border-gray-200"
     label="Restrict updates"
+    [disabled]="readOnly"
     [(checked)]="taskDefinition.restrictStatusUpdates"
   >
     This task will be locked once it goes into a staff-allocated status. Students will not be able
@@ -16,6 +21,7 @@
   <f-setting-toggle
     class="border-t border-gray-200"
     label="Assess in Portfolio Only"
+    [disabled]="readOnly"
     [(checked)]="taskDefinition.assessInPortfolioOnly"
     (changed)="onToggleAssessInPortfolioOnly()"
   >
@@ -27,6 +33,7 @@
   <f-setting-toggle
     class="border-t border-gray-200"
     label="Requires Discussion"
+    [disabled]="readOnly"
     [(checked)]="taskDefinition.requiresDiscussion"
   >
     Tutors cannot mark this task as complete unless it has first been marked as discussed in class.
@@ -36,6 +43,7 @@
     <f-setting-toggle
       class="border-t border-gray-200"
       label="Lock assessment to the tutorial stream"
+      [disabled]="readOnly"
       [(checked)]="taskDefinition.lockAssessmentsToTutorialStream"
     >
       Only tutors assigned to the teaching unit's selected stream can assess this task.
@@ -44,6 +52,7 @@
     <f-setting-toggle
       class="border-t border-gray-200"
       label="Graded"
+      [disabled]="readOnly"
       [(checked)]="taskDefinition.isGraded"
     >
       Provide a grade along with the complete or discuss status. We recommend avoiding this
@@ -54,7 +63,14 @@
   <div class="flex w-full border-t border-gray-200 px-2 py-3">
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Quality Stars</mat-label>
-      <input matInput max="100" min="0" type="number" [(ngModel)]="taskDefinition.maxQualityPts" />
+      <input
+        matInput
+        max="100"
+        min="0"
+        type="number"
+        [disabled]="readOnly"
+        [(ngModel)]="taskDefinition.maxQualityPts"
+      />
       <mat-hint>
         Provide a number of stars alongside the task status. Make sure you have a clear reason for
         each star within your task description.

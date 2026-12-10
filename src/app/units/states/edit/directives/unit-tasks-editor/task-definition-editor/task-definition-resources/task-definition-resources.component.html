@@ -4,14 +4,27 @@
       accept="application/pdf"
       mode="event"
       [desiredFileName]="'Task ' + taskDefinition.abbreviation + ' pdf'"
+      [disabled]="readOnly"
       (filesDropped)="uploadTaskSheet($event)"
     />
     @if (taskDefinition.hasTaskSheet) {
       <div class="flex flex-row gap-2.5 pt-2.5">
-        <button class="me-4 grow" color="warn" mat-flat-button (click)="removeTaskSheet()">
+        <button
+          class="me-4 grow"
+          color="warn"
+          mat-flat-button
+          [disabled]="readOnly"
+          (click)="removeTaskSheet()"
+        >
           Delete Task Sheet
         </button>
-        <button class="ms-4 grow" color="accent" mat-flat-button (click)="downloadTaskSheet()">
+        <button
+          class="ms-4 grow"
+          color="accent"
+          mat-flat-button
+          [disabled]="readOnly"
+          (click)="downloadTaskSheet()"
+        >
           Download Task Sheet
         </button>
       </div>
@@ -22,14 +35,27 @@
       accept="application/zip,application/x-zip-compressed"
       mode="event"
       [desiredFileName]="'Task ' + taskDefinition.abbreviation + ' zip'"
+      [disabled]="readOnly"
       (filesDropped)="uploadTaskResources($event)"
     />
     @if (taskDefinition.hasTaskResources) {
       <div class="flex flex-row gap-2.5 pt-2.5">
-        <button class="me-4 grow" color="warn" mat-flat-button (click)="removeTaskResources()">
+        <button
+          class="me-4 grow"
+          color="warn"
+          mat-flat-button
+          [disabled]="readOnly"
+          (click)="removeTaskResources()"
+        >
           Delete Task Zip
         </button>
-        <button class="ms-4 grow" color="accent" mat-flat-button (click)="downloadTaskResources()">
+        <button
+          class="ms-4 grow"
+          color="accent"
+          mat-flat-button
+          [disabled]="readOnly"
+          (click)="downloadTaskResources()"
+        >
           Download Task Zip
         </button>
       </div>

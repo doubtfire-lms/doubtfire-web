@@ -26,7 +26,8 @@ export class CreateNewUnitModalContentComponent implements OnInit {
   showDates = false;
 
   get canCreateModule(): boolean {
-    return this.userService.currentUser?.role === 'Admin';
+    const role = this.userService.currentUser?.role;
+    return role === 'Admin' || role === 'Convenor';
   }
 
   startDate: Date;

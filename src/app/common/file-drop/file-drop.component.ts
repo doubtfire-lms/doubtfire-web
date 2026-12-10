@@ -15,6 +15,7 @@ import {AlertService} from '../services/alert.service';
 })
 export class FileDropComponent {
   @Input({required: true}) mode: 'endpoint' | 'event';
+  @Input() disabled = false;
 
   /** The name of the file(s) you are asking the user to upload */
   @Input() desiredFileName: string;
@@ -76,6 +77,9 @@ export class FileDropComponent {
   }
 
   public upload() {
+    if (this.disabled) {
+      return;
+    }
     if (this.mode == 'endpoint') {
       if (this.file) {
         const formData = new FormData();

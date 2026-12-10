@@ -4,7 +4,7 @@
     <th *matHeaderCellDef mat-header-cell style="width: 45%">Filename</th>
     <td *matCellDef="let upreq" mat-cell style="width: 45%">
       <mat-form-field appearance="outline" class="mt-5.5 w-full">
-        <input matInput required [(ngModel)]="upreq.name" />
+        <input matInput required [disabled]="readOnly" [(ngModel)]="upreq.name" />
       </mat-form-field>
     </td>
   </ng-container>
@@ -13,7 +13,7 @@
   <ng-container matColumnDef="file-type" sticky>
     <th *matHeaderCellDef mat-header-cell style="width: 20%">Type</th>
     <td *matCellDef="let upreq" mat-cell style="width: 20%">
-      <mat-select placeholder="File Type" [(ngModel)]="upreq.type">
+      <mat-select placeholder="File Type" [disabled]="readOnly" [(ngModel)]="upreq.type">
         <mat-option value="code">Code</mat-option>
         <mat-option value="document">Document</mat-option>
         <mat-option value="image">Image</mat-option>
@@ -27,6 +27,7 @@
     <td *matCellDef="let upreq" mat-cell style="width: 15%">
       <mat-slide-toggle
         matTooltip="Retain this file in the task's submission history"
+        [disabled]="readOnly"
         [(ngModel)]="upreq.submissionHistory"
       ></mat-slide-toggle>
     </td>
@@ -36,11 +37,15 @@
   <ng-container matColumnDef="tii-check" sticky>
     <th *matHeaderCellDef mat-header-cell style="width: 20%">Check Similarity</th>
     <td *matCellDef="let upreq" mat-cell style="width: 20%">
-      @if (upreq.type === 'document' && tiiEnabled()) {
-        <mat-slide-toggle [(ngModel)]="upreq.tiiCheck">TurnItIn</mat-slide-toggle>
+      @if (upreq.type === 'document' && (tiiEnabled() || readOnly)) {
+        <mat-slide-toggle [disabled]="readOnly" [(ngModel)]="upreq.tiiCheck"
+          >TurnItIn</mat-slide-toggle
+        >
       }
       @if (upreq.type === 'code') {
-        <mat-slide-toggle [(ngModel)]="upreq.tiiCheck">JPlag</mat-slide-toggle>
+        <mat-slide-toggle [disabled]="readOnly" [(ngModel)]="upreq.tiiCheck"
+          >JPlag</mat-slide-toggle
+        >
       }
     </td>
   </ng-container>
@@ -49,9 +54,9 @@
   <ng-container matColumnDef="flag-pct" sticky>
     <th *matHeaderCellDef mat-header-cell style="width: 20%">Flag At</th>
     <td *matCellDef="let upreq" mat-cell style="width: 20%">
-      @if (upreq.type === 'document' && upreq.tiiCheck && tiiEnabled()) {
+      @if (upreq.type === 'document' && upreq.tiiCheck && (tiiEnabled() || readOnly)) {
         <mat-form-field appearance="outline" style="width: 7em">
-          <input matInput type="number" [(ngModel)]="upreq.tiiPct" />
+          <input matInput type="number" [disabled]="readOnly" [(ngModel)]="upreq.tiiPct" />
           <span matTextSuffix>&nbsp;%</span>
         </mat-form-field>
       }
@@ -66,6 +71,7 @@
         aria-label="delete upload requirement"
         color="warn"
         mat-icon-button
+        [disabled]="readOnly"
         (click)="removeUpReq(upreq)"
       >
         <mat-icon>delete</mat-icon>
@@ -79,7 +85,7 @@
       <mat-toolbar>
         <mat-toolbar-row>
           <span class="flex grow"></span>
-          <button color="primary" mat-flat-button (click)="addUpReq()">
+          <button color="primary" mat-flat-button [disabled]="readOnly" (click)="addUpReq()">
             <mat-icon>add</mat-icon> Add
           </button>
         </mat-toolbar-row>
@@ -102,7 +108,7 @@
   <div class="flex grow flex-row gap-2.5">
     <mat-form-field appearance="outline" class="basis-1/2">
       <mat-label>Language used for JPLAG checks</mat-label>
-      <mat-select [(ngModel)]="taskDefinition.similarityLanguage">
+      <mat-select [disabled]="readOnly" [(ngModel)]="taskDefinition.similarityLanguage">
         <mat-option value="java">Java</mat-option>
         <mat-option value="c">C</mat-option>
         <mat-option value="cpp">C++</mat-option>
@@ -128,11 +134,17 @@
     </mat-form-field>
     <mat-form-field appearance="outline" class="basis-1/2">
       <mat-label>Similarity percent to flag for JPLAG checks</mat-label>
-      <input matInput type="number" [(ngModel)]="taskDefinition.plagiarismWarnPct" />
+      <input
+        matInput
+        type="number"
+        [disabled]="readOnly"
+        [(ngModel)]="taskDefinition.plagiarismWarnPct"
+      />
     </mat-form-field>
   </div>
   <f-setting-toggle
     label="Use task resources for JPlag base code"
+    [disabled]="readOnly"
     [(checked)]="taskDefinition.useResourcesForJplagBaseCode"
   >
     Base code is a common framework included in all submissions. When on, student code matching the

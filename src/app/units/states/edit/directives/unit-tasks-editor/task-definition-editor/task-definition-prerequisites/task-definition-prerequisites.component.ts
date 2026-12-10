@@ -29,6 +29,7 @@ import {AlertService} from 'src/app/common/services/alert.service';
 export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, OnDestroy {
   @Input() taskDefinition: TaskDefinition;
   @Input() staffView: boolean;
+  @Input() readOnly = false;
   @Input() task: Task;
 
   displayedColumns: string[] = ['task-definition', 'minimum-required-state', 'actions'];
@@ -99,6 +100,16 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes.readOnly) {
+      if (this.readOnly) {
+        this.selectedTaskPrerequisite = null;
+        this.searchCtrl.reset('', {emitEvent: false});
+        this.searchCtrl.disable({emitEvent: false});
+      } else {
+        this.searchCtrl.enable({emitEvent: false});
+      }
+    }
+
     if (
       changes.taskDefinition &&
       changes.taskDefinition.previousValue?.id !== changes.taskDefinition.currentValue?.id
@@ -153,6 +164,9 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   }
 
   private filterTaskDefs(search: string) {
+    if (this.readOnly) {
+      return;
+    }
     this.filteredTaskDefs = this.taskDefinition.unit.taskDefinitionCache.currentValues
       // Hide self from the list
       .filter((td) => td.id !== this.taskDefinition.id)
@@ -180,6 +194,9 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
 
   public addTaskPrerequisite(event: Event): void {
     event.stopPropagation();
+    if (this.readOnly) {
+      return;
+    }
     const taskDefinition = this.taskDefinition;
     const selectedTaskPrerequisite = this.selectedTaskPrerequisite;
 
@@ -225,6 +242,9 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   }
 
   public updateTaskPrerequisite(prerequisiteLink: TaskPrerequisite) {
+    if (this.readOnly) {
+      return;
+    }
     this.taskDefinitionService
       .updateTaskPrerequisite(prerequisiteLink, prerequisiteLink.taskStatus)
       .subscribe({
@@ -245,7 +265,7 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   }
 
   public removePrerequisite(prerequisiteToRemove: TaskPrerequisite) {
-    if (!prerequisiteToRemove) {
+    if (this.readOnly || !prerequisiteToRemove) {
       return;
     }
     prerequisiteToRemove.delete().subscribe(() => {

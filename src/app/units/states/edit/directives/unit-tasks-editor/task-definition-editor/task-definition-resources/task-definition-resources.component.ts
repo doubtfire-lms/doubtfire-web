@@ -14,6 +14,7 @@ import {AlertService} from 'src/app/common/services/alert.service';
 })
 export class TaskDefinitionResourcesComponent {
   @Input() taskDefinition: TaskDefinition;
+  @Input() readOnly = false;
 
   constructor(
     private fileDownloaderService: FileDownloaderService,
@@ -59,10 +60,11 @@ export class TaskDefinitionResourcesComponent {
     );
     if (validFiles.length > 0) {
       const file = validFiles[0];
-      this.taskDefinitionService.uploadTaskSheet(this.taskDefinition, file).subscribe({
+      const taskDefinition = this.taskDefinition;
+      this.taskDefinitionService.uploadTaskSheet(taskDefinition, file).subscribe({
         next: () => {
           this.alerts.success('Uploaded task sheet', 2000);
-          this.taskDefinition.hasTaskSheet = true;
+          taskDefinition.hasTaskSheet = true;
         },
         error: (message) => this.alerts.error(message, 6000),
       });
@@ -77,10 +79,11 @@ export class TaskDefinitionResourcesComponent {
     );
     if (validFiles.length > 0) {
       const file = validFiles[0];
-      this.taskDefinitionService.uploadTaskResources(this.taskDefinition, file).subscribe({
+      const taskDefinition = this.taskDefinition;
+      this.taskDefinitionService.uploadTaskResources(taskDefinition, file).subscribe({
         next: () => {
           this.alerts.success('Uploaded task resources', 2000);
-          this.taskDefinition.hasTaskResources = true;
+          taskDefinition.hasTaskResources = true;
         },
         error: (message) => this.alerts.error(message, 6000),
       });
