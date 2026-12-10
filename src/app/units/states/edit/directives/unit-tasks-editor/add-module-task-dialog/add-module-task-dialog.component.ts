@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, inject} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
@@ -7,10 +7,12 @@ import {MAT_DIALOG_DATA, MatDialogModule, MatDialogRef} from '@angular/material/
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
+import {MatListModule} from '@angular/material/list';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
 import {catchError, map, of} from 'rxjs';
 import {LearningModule, ModuleTaskDefinition} from 'src/app/api/models/learning-module';
 import {LearningModuleService} from 'src/app/api/services/learning-module.service';
+import {FTaskBadgeComponent} from 'src/app/common/task-badge/task-badge.component';
 
 export interface ModuleTaskDraftSelection {
   definition: ModuleTaskDefinition;
@@ -37,7 +39,9 @@ type Catalog = {state: 'loading'} | {state: 'error'} | {state: 'ready'; modules:
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatListModule,
     MatProgressSpinnerModule,
+    FTaskBadgeComponent,
   ],
 })
 export class AddModuleTaskDialogComponent {
@@ -54,12 +58,55 @@ export class AddModuleTaskDialogComponent {
     {initialValue: {state: 'loading'} as Catalog},
   );
 
-  readonly selectedTasks: Map<number, ModuleTaskDefinition> = new Map();
+  private readonly manuallySelected = signal(new Map<number, ModuleTaskDefinition>());
+
+  private readonly definitions = computed(() => {
+    const catalog = this.catalog();
+    const modules = catalog.state === 'ready' ? catalog.modules : [];
+    return new Map(
+      modules.flatMap((module) => module.taskDefinitions.map((task) => [task.id, task] as const)),
+    );
+  });
+
+  readonly selection = computed(() => {
+    const tasks = new Map(this.manuallySelected());
+    const requiredTaskIds: Set<number> = new Set();
+    const definitions = this.definitions();
+
+    for (const task of this.manuallySelected().values()) {
+      for (const id of this.prerequisiteIds(task, definitions)) {
+        const prerequisite = definitions.get(id);
+        if (!prerequisite || this.data.addedTaskIds.has(id) || this.data.draftTaskIds.has(id)) {
+          continue;
+        }
+        tasks.set(id, prerequisite);
+        requiredTaskIds.add(id);
+      }
+    }
+
+    return {tasks, requiredTaskIds};
+  });
+
   selectedModule: LearningModule | null = null;
-  filter = '';
+  moduleFilter = '';
+  taskFilter = '';
+
+  get visibleModules(): readonly LearningModule[] {
+    const catalog = this.catalog();
+    if (catalog.state !== 'ready') {
+      return [];
+    }
+
+    const filter = this.moduleFilter.trim().toLowerCase();
+    return catalog.modules.filter(
+      (module) =>
+        module.name.toLowerCase().includes(filter) ||
+        this.moduleAbbreviation(module).toLowerCase().includes(filter),
+    );
+  }
 
   get visibleTasks(): readonly ModuleTaskDefinition[] {
-    const filter = this.filter.trim().toLowerCase();
+    const filter = this.taskFilter.trim().toLowerCase();
     return (this.selectedModule?.taskDefinitions ?? [])
       .filter((task) => `${task.abbreviation} ${task.name}`.toLowerCase().includes(filter))
       .sort((a, b) =>
@@ -72,30 +119,50 @@ export class AddModuleTaskDialogComponent {
 
   selectModule(module: LearningModule): void {
     this.selectedModule = module;
-    this.filter = '';
+    this.taskFilter = '';
+  }
+
+  moduleAbbreviation(module: LearningModule): string {
+    const words = module.name.trim().split(/\s+/);
+    return (
+      words.length === 1
+        ? words[0].slice(0, 3)
+        : words
+            .slice(0, 4)
+            .map((word) => word.charAt(0))
+            .join('')
+    ).toUpperCase();
   }
 
   toggleTask(task: ModuleTaskDefinition, checked: boolean): void {
-    if (checked) {
-      this.selectedTasks.set(task.id, task);
-    } else {
-      this.selectedTasks.delete(task.id);
-    }
+    this.manuallySelected.update((current) => {
+      const selected = new Map(current);
+      if (checked) {
+        selected.set(task.id, task);
+      } else {
+        selected.delete(task.id);
+      }
+      return selected;
+    });
+  }
+
+  prerequisiteCodes(task: ModuleTaskDefinition): string {
+    const definitions = this.definitions();
+    return task.prerequisiteIds
+      .map((id) => definitions.get(id)?.abbreviation)
+      .filter(Boolean)
+      .join(', ');
   }
 
   addDrafts(): void {
-    const catalog = this.catalog();
-    if (catalog.state !== 'ready' || !this.selectedTasks.size) {
+    const {tasks} = this.selection();
+    if (!tasks.size) {
       return;
     }
 
-    const definitions = new Map(
-      catalog.modules.flatMap((module) =>
-        module.taskDefinitions.map((task) => [task.id, task] as const),
-      ),
-    );
+    const definitions = this.definitions();
     this.dialog.close(
-      [...this.selectedTasks.values()].map((definition) => ({
+      [...tasks.values()].map((definition) => ({
         definition,
         prerequisiteIds: this.prerequisiteIds(definition, definitions),
       })),

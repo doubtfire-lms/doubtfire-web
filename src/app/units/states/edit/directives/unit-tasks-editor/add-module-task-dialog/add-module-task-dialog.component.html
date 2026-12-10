@@ -1,6 +1,8 @@
 <h2 mat-dialog-title>Add Module Tasks</h2>
 
-<mat-dialog-content>
+@let selected = selection();
+
+<mat-dialog-content class="max-h-none! min-h-0 py-3!">
   @let result = catalog();
   @if (result.state === 'loading') {
     <div class="flex min-h-40 items-center justify-center">
@@ -11,50 +13,91 @@
   } @else if (!result.modules.length) {
     <p>No learning modules are available.</p>
   } @else {
-    <div class="grid gap-4 sm:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)]">
-      <nav
-        aria-label="Learning modules"
-        class="flex max-h-52 flex-col gap-1 overflow-auto sm:max-h-96 sm:border-r sm:border-gray-200 sm:pr-3"
-      >
-        @for (module of result.modules; track module.id) {
-          <button
-            class="justify-start!"
-            mat-button
-            type="button"
-            [attr.aria-current]="selectedModule === module ? 'true' : null"
-            [class.bg-indigo-50]="selectedModule === module"
-            (click)="selectModule(module)"
-          >
-            {{ module.name }}
-          </button>
-        }
-      </nav>
+    <div class="grid gap-6 sm:h-full sm:grid-cols-[minmax(16rem,2fr)_minmax(0,3fr)]">
+      <div class="flex min-h-0 min-w-0 flex-col sm:border-r sm:border-gray-200 sm:pr-5">
+        <mat-form-field appearance="outline" class="w-full shrink-0" subscriptSizing="dynamic">
+          <mat-label>Search Modules</mat-label>
+          <mat-icon matPrefix>search</mat-icon>
+          <input matInput type="search" [(ngModel)]="moduleFilter" />
+        </mat-form-field>
+        <mat-action-list
+          aria-label="Learning modules"
+          class="mt-3 max-h-64 min-h-0 overflow-y-auto p-0! sm:max-h-none sm:flex-1"
+        >
+          @for (module of visibleModules; track module.id) {
+            @let isSelected = selectedModule === module;
+            @let taskCount = module.taskDefinitions.length;
+            <button
+              class="rounded-md!"
+              mat-list-item
+              type="button"
+              [attr.aria-current]="isSelected ? 'true' : null"
+              [class.bg-indigo-50]="isSelected"
+              (click)="selectModule(module)"
+            >
+              <f-task-badge
+                aria-hidden="true"
+                class="rounded-md!"
+                matListItemAvatar
+                [abbreviationText]="moduleAbbreviation(module)"
+                [highlight]="isSelected"
+              ></f-task-badge>
+              <span class="text-sm! font-medium!" matListItemTitle>{{ module.name }}</span>
+              <span class="text-xs!" matListItemLine
+                >{{ taskCount }} {{ taskCount === 1 ? 'task' : 'tasks' }}</span
+              >
+            </button>
+          } @empty {
+            <p class="mt-3 text-sm text-gray-600">No matching modules.</p>
+          }
+        </mat-action-list>
+      </div>
 
-      <section class="flex min-h-40 min-w-0 flex-col">
+      <section class="flex min-h-0 min-w-0 flex-col">
         @if (selectedModule; as module) {
-          <h3 class="mb-2">{{ module.name }}</h3>
-          @if (module.description) {
+          <div class="mb-3 flex shrink-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h3 class="m-0 text-base font-bold text-gray-900">{{ module.name }}</h3>
+            <span aria-live="polite" class="text-sm text-gray-600">
+              @if (selected.tasks.size) {
+                {{ selected.tasks.size }} selected
+              }
+            </span>
+          </div>
+          @if (
+            module.description?.trim() &&
+            module.description.trim().toLowerCase() !== module.name.trim().toLowerCase()
+          ) {
             <p class="mb-3 text-sm text-gray-600">{{ module.description }}</p>
           }
           @if (module.taskDefinitions.length) {
-            <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
-              <mat-label>Search tasks</mat-label>
+            <mat-form-field appearance="outline" class="w-full shrink-0" subscriptSizing="dynamic">
+              <mat-label>Search Tasks</mat-label>
               <mat-icon matPrefix>search</mat-icon>
-              <input matInput type="search" [(ngModel)]="filter" />
+              <input matInput type="search" [(ngModel)]="taskFilter" />
             </mat-form-field>
-            <div class="mt-2 flex max-h-72 flex-col overflow-auto">
+            <div
+              class="mt-3 flex max-h-72 min-h-0 flex-col overflow-y-auto sm:max-h-none sm:flex-1"
+            >
               @for (task of visibleTasks; track task.id) {
+                @let isSelected = selected.tasks.has(task.id);
+                @let alreadyAdded = data.addedTaskIds.has(task.id);
+                @let alreadyDrafted = data.draftTaskIds.has(task.id);
                 <mat-checkbox
                   class="border-b border-gray-100 py-1"
-                  [checked]="selectedTasks.has(task.id)"
-                  [disabled]="data.addedTaskIds.has(task.id) || data.draftTaskIds.has(task.id)"
+                  [checked]="isSelected || alreadyAdded || alreadyDrafted"
+                  [disabled]="
+                    selected.requiredTaskIds.has(task.id) || alreadyAdded || alreadyDrafted
+                  "
                   (change)="toggleTask(task, $event.checked)"
                 >
                   <span class="font-medium">{{ task.abbreviation }}</span> {{ task.name }}
-                  @if (data.addedTaskIds.has(task.id)) {
+                  @if (alreadyAdded) {
                     <span class="ml-1 text-sm text-gray-500">Already added</span>
-                  } @else if (data.draftTaskIds.has(task.id)) {
+                  } @else if (alreadyDrafted) {
                     <span class="ml-1 text-sm text-gray-500">Draft in task list</span>
+                  }
+                  @if (isSelected && prerequisiteCodes(task); as requires) {
+                    <span class="block text-xs text-gray-600">Requires {{ requires }}</span>
                   }
                 </mat-checkbox>
               } @empty {
@@ -65,7 +108,17 @@
             <p>This module has no tasks.</p>
           }
         } @else {
-          <p class="text-gray-600">Select a module to see its tasks.</p>
+          <div
+            class="flex min-h-52 flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+          >
+            <mat-icon aria-hidden="true" class="size-12! text-5xl! text-gray-400"
+              >list_alt</mat-icon
+            >
+            <div class="flex flex-col gap-1">
+              <h3 class="m-0 text-base font-bold text-gray-900">No module selected</h3>
+              <p class="m-0 text-sm text-gray-600">Pick a module to see its tasks.</p>
+            </div>
+          </div>
         }
       </section>
     </div>
@@ -73,19 +126,14 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <span aria-live="polite" class="mr-auto text-sm text-gray-600">
-    @if (selectedTasks.size) {
-      {{ selectedTasks.size }} selected
-    }
-  </span>
   <button mat-button mat-dialog-close type="button">Cancel</button>
   <button
     color="primary"
     mat-flat-button
     type="button"
-    [disabled]="!selectedTasks.size"
+    [disabled]="!selected.tasks.size"
     (click)="addDrafts()"
   >
-    Add {{ selectedTasks.size === 1 ? 'Draft' : 'Drafts' }}
+    Add Tasks
   </button>
 </mat-dialog-actions>

@@ -239,8 +239,10 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
       AddModuleTaskDialogData,
       ModuleTaskDraftSelection[]
     >(AddModuleTaskDialogComponent, {
-      width: '760px',
+      width: '1000px',
+      height: '640px',
       maxWidth: '95vw',
+      maxHeight: '92dvh',
       data: {addedTaskIds, draftTaskIds: new Set(this.moduleDrafts.keys())},
     });
     this.subscriptions.push(
