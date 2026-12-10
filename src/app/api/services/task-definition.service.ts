@@ -1,7 +1,7 @@
 import {CachedEntityService} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {Observable} from 'rxjs';
+import {Observable, map} from 'rxjs';
 import {
   LearningOutcomeService,
   TaskDefinition,
@@ -22,24 +22,22 @@ import {UnitContentLinkService} from './unit-content-link.service';
 export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
   protected readonly endpointFormat = 'units/:unitId:/task_definitions/:id:';
 
-  public placeModuleTask(task: TaskDefinition): Observable<TaskDefinition> {
-    return this.create(
-      {unitId: task.unit.id, moduleTaskId: task.moduleTaskDefinitionId},
+  public placeModuleTasks(unit: Unit, taskDefinitionIds: number[]): Observable<TaskDefinition[]> {
+    return this.post<{id: number}[]>(
+      {unitId: unit.id},
       {
-        entity: task,
-        cache: task.unit.taskDefinitionCache,
-        constructorParams: task.unit,
-        endpointFormat: 'units/:unitId:/module_task_definitions/:moduleTaskId:',
-        body: {
-          target_grade: task.targetGrade,
-          weighting: task.weighting,
-          start_date: MappingFunctions.mapDayToJson(task, 'startDate'),
-          target_date: MappingFunctions.mapDayToJson(task, 'targetDate'),
-          due_date: MappingFunctions.mapDayToJson(task, 'dueDate'),
-          submission_opens_on: MappingFunctions.mapDayToJson(task, 'submissionOpensOn'),
-          tutorial_stream_abbr: task.tutorialStream?.abbreviation,
-        },
+        endpointFormat: 'units/:unitId:/module_task_definitions',
+        body: {task_definition_ids: taskDefinitionIds},
       },
+    ).pipe(
+      map((placements) =>
+        placements.map((placement) =>
+          unit.taskDefinitionCache.getOrCreate(placement.id, this, placement, {
+            constructorParams: unit,
+            updateOnCacheRead: false,
+          }),
+        ),
+      ),
     );
   }
 

@@ -3,11 +3,7 @@
     Details for {{ taskDefinition.abbreviation }} -
     {{ taskDefinition.name }}
   </h3>
-  @if (taskDefinition?.moduleTaskDefinitionId && taskDefinition.isNew) {
-    <p class="text-sm text-gray-600">
-      Save to add this task and its required prerequisites to the unit.
-    </p>
-  } @else if (taskDefinition?.moduleTaskDefinitionId) {
+  @if (taskDefinition?.moduleTaskDefinitionId) {
     <p class="text-sm text-gray-600">
       This task's content and assessment settings are managed in its learning module.
     </p>
@@ -38,11 +34,7 @@
     </div>
   </aside>
 
-  <div
-    #sectionScrollContainer
-    class="w-full min-w-0 flex-1 pr-0.5 pb-28 md:pb-40"
-    [inert]="savingModulePlacement"
-  >
+  <div #sectionScrollContainer class="w-full min-w-0 flex-1 pr-0.5 pb-28 md:pb-40">
     @for (section of visibleSections; track section.id; let last = $last) {
       <section
         #sectionElement
@@ -157,13 +149,7 @@
 </div>
 <div class="fixed right-[50px] bottom-[50px] z-50">
   <div>
-    <button
-      aria-label="Save task"
-      color="primary"
-      mat-fab
-      [disabled]="savingModulePlacement"
-      (click)="save()"
-    >
+    <button aria-label="Save task" color="primary" mat-fab (click)="save()">
       <mat-icon>save</mat-icon>
     </button>
   </div>

@@ -421,15 +421,11 @@
                           <h4 class="mt-2 mb-[-2px] line-clamp-1 text-[15px]">
                             {{ taskDefinition.name }}
                           </h4>
-                          <div class="mb-0 text-[12px]">
-                            @if (taskDefinition.isNew) {
-                              Unsaved module task
-                            } @else {
-                              @if (!unit.learningModule) {
-                                {{ gradeNames[taskDefinition.targetGrade] }} Task
-                              }
-                            }
-                          </div>
+                          @if (!unit.learningModule) {
+                            <div class="mb-0 text-[12px]">
+                              {{ gradeNames[taskDefinition.targetGrade] }} Task
+                            </div>
+                          }
                         </div>
 
                         <div
@@ -441,19 +437,15 @@
                               aria-label="Save task definition"
                               color="primary"
                               mat-icon-button
-                              [disabled]="taskDefinition.isNew && !!savingModulePlacement"
                               (click)="saveTaskDefinition(taskDefinition)"
                             >
                               <mat-icon>save</mat-icon>
                             </button>
                           }
                           <button
+                            aria-label="Delete task definition"
                             color="warn"
                             mat-icon-button
-                            [attr.aria-label]="
-                              taskDefinition.isNew ? 'Discard task draft' : 'Delete task definition'
-                            "
-                            [disabled]="savingModulePlacement === taskDefinition"
                             (click)="deleteTaskDefinition(taskDefinition)"
                           >
                             <mat-icon>delete</mat-icon>
@@ -473,10 +465,8 @@
     <div class="w-full min-w-0 flex-1">
       @if (selectedTaskDefinition) {
         <f-task-definition-editor
-          [savingModulePlacement]="savingModulePlacement === selectedTaskDefinition"
           [taskDefinition]="selectedTaskDefinition"
           [unit]="unit"
-          (saveModuleTaskPlacement)="saveTaskDefinition($event)"
         ></f-task-definition-editor>
       } @else {
         <div class="flex min-h-105 flex-col items-center justify-center gap-4 p-10 text-center">

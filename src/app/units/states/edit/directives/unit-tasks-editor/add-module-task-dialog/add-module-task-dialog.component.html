@@ -80,21 +80,16 @@
             >
               @for (task of visibleTasks; track task.id) {
                 @let isSelected = selected.tasks.has(task.id);
-                @let alreadyAdded = data.addedTaskIds.has(task.id);
-                @let alreadyDrafted = data.draftTaskIds.has(task.id);
+                @let alreadyAdded = addedTaskIds.has(task.id);
                 <mat-checkbox
                   class="border-b border-gray-100 py-1"
-                  [checked]="isSelected || alreadyAdded || alreadyDrafted"
-                  [disabled]="
-                    selected.requiredTaskIds.has(task.id) || alreadyAdded || alreadyDrafted
-                  "
+                  [checked]="isSelected || alreadyAdded"
+                  [disabled]="saving() || selected.requiredTaskIds.has(task.id) || alreadyAdded"
                   (change)="toggleTask(task, $event.checked)"
                 >
                   <span class="font-medium">{{ task.abbreviation }}</span> {{ task.name }}
                   @if (alreadyAdded) {
                     <span class="ml-1 text-sm text-gray-500">Already added</span>
-                  } @else if (alreadyDrafted) {
-                    <span class="ml-1 text-sm text-gray-500">Draft in task list</span>
                   }
                   @if (isSelected && prerequisiteCodes(task); as requires) {
                     <span class="block text-xs text-gray-600">Requires {{ requires }}</span>
@@ -126,14 +121,17 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-button mat-dialog-close type="button">Cancel</button>
+  @if (importError(); as error) {
+    <p class="mr-auto text-sm text-red-700" role="alert">{{ error }}</p>
+  }
+  <button mat-button mat-dialog-close type="button" [disabled]="saving()">Cancel</button>
   <button
     color="primary"
     mat-flat-button
     type="button"
-    [disabled]="!selected.tasks.size"
-    (click)="addDrafts()"
+    [disabled]="saving() || !selected.tasks.size"
+    (click)="addTasks()"
   >
-    Add Tasks
+    {{ saving() ? 'Adding Tasks…' : 'Add Tasks' }}
   </button>
 </mat-dialog-actions>

@@ -1,5 +1,12 @@
-import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
 import {MatCheckboxModule} from '@angular/material/checkbox';
@@ -9,20 +16,13 @@ import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
 import {MatListModule} from '@angular/material/list';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
-import {catchError, map, of} from 'rxjs';
+import {catchError, finalize, map, of} from 'rxjs';
 import {LearningModule, ModuleTaskDefinition} from 'src/app/api/models/learning-module';
+import {TaskDefinition} from 'src/app/api/models/task-definition';
+import {Unit} from 'src/app/api/models/unit';
 import {LearningModuleService} from 'src/app/api/services/learning-module.service';
+import {TaskDefinitionService} from 'src/app/api/services/task-definition.service';
 import {FTaskBadgeComponent} from 'src/app/common/task-badge/task-badge.component';
-
-export interface ModuleTaskDraftSelection {
-  definition: ModuleTaskDefinition;
-  prerequisiteIds: ReadonlySet<number>;
-}
-
-export interface AddModuleTaskDialogData {
-  addedTaskIds: ReadonlySet<number>;
-  draftTaskIds: ReadonlySet<number>;
-}
 
 type Catalog = {state: 'loading'} | {state: 'error'} | {state: 'ready'; modules: LearningModule[]};
 
@@ -45,9 +45,16 @@ type Catalog = {state: 'loading'} | {state: 'error'} | {state: 'ready'; modules:
   ],
 })
 export class AddModuleTaskDialogComponent {
-  readonly data = inject<AddModuleTaskDialogData>(MAT_DIALOG_DATA);
+  private readonly unit = inject<Unit>(MAT_DIALOG_DATA);
+  private readonly taskDefinitionService = inject(TaskDefinitionService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly dialog =
-    inject<MatDialogRef<AddModuleTaskDialogComponent, ModuleTaskDraftSelection[]>>(MatDialogRef);
+    inject<MatDialogRef<AddModuleTaskDialogComponent, TaskDefinition[]>>(MatDialogRef);
+  readonly addedTaskIds = new Set(
+    this.unit.taskDefinitions.map((task) => task.moduleTaskDefinitionId),
+  );
+  readonly saving = signal(false);
+  readonly importError = signal<string | null>(null);
   readonly catalog = toSignal(
     inject(LearningModuleService)
       .query()
@@ -76,7 +83,7 @@ export class AddModuleTaskDialogComponent {
     for (const task of this.manuallySelected().values()) {
       for (const id of this.prerequisiteIds(task, definitions)) {
         const prerequisite = definitions.get(id);
-        if (!prerequisite || this.data.addedTaskIds.has(id) || this.data.draftTaskIds.has(id)) {
+        if (!prerequisite || this.addedTaskIds.has(id)) {
           continue;
         }
         tasks.set(id, prerequisite);
@@ -154,19 +161,35 @@ export class AddModuleTaskDialogComponent {
       .join(', ');
   }
 
-  addDrafts(): void {
-    const {tasks} = this.selection();
-    if (!tasks.size) {
+  addTasks(): void {
+    if (this.saving() || !this.manuallySelected().size) {
       return;
     }
 
-    const definitions = this.definitions();
-    this.dialog.close(
-      [...tasks.values()].map((definition) => ({
-        definition,
-        prerequisiteIds: this.prerequisiteIds(definition, definitions),
-      })),
-    );
+    this.saving.set(true);
+    this.importError.set(null);
+    this.dialog.disableClose = true;
+    this.taskDefinitionService
+      .placeModuleTasks(this.unit, [...this.manuallySelected().keys()])
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => {
+          this.saving.set(false);
+          this.dialog.disableClose = false;
+        }),
+      )
+      .subscribe({
+        next: (placements) => {
+          this.dialog.close(
+            placements.filter(
+              (placement) => !this.addedTaskIds.has(placement.moduleTaskDefinitionId),
+            ),
+          );
+        },
+        error: (error: unknown) => {
+          this.importError.set(typeof error === 'string' ? error : 'Could not add module tasks.');
+        },
+      });
   }
 
   private prerequisiteIds(

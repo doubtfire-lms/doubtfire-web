@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import {MatDialog} from '@angular/material/dialog';
 import {MatTableDataSource} from '@angular/material/table';
-import {Subscription, finalize} from 'rxjs';
+import {Subscription} from 'rxjs';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {GradeDefinition, Unit} from 'src/app/api/models/unit';
 import {FeedbackTemplateService} from 'src/app/api/services/feedback-template.service';
@@ -21,11 +21,7 @@ import {
 } from 'src/app/common/modals/csv-result-modal/csv-result-modal.service';
 import {CsvUploadModalService} from 'src/app/common/modals/csv-upload-modal/csv-upload-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
-import {
-  AddModuleTaskDialogComponent,
-  AddModuleTaskDialogData,
-  ModuleTaskDraftSelection,
-} from './add-module-task-dialog/add-module-task-dialog.component';
+import {AddModuleTaskDialogComponent} from './add-module-task-dialog/add-module-task-dialog.component';
 
 @Component({
   selector: 'f-unit-task-editor',
@@ -41,11 +37,6 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   public filter: string = '';
   public selectedTaskDefinition: TaskDefinition;
   public isTaskListCollapsed: boolean = false;
-  public savingModulePlacement: TaskDefinition | null = null;
-  private readonly moduleDrafts: Map<
-    number,
-    {task: TaskDefinition; prerequisiteIds: ReadonlySet<number>}
-  > = new Map();
 
   public dueDateSource: MatTableDataSource<TaskDefinition> = new MatTableDataSource([]);
 
@@ -215,10 +206,6 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   public saveTaskDefinition(taskDefinition: TaskDefinition) {
-    if (taskDefinition.isNew && taskDefinition.moduleTaskDefinitionId) {
-      this.saveModuleTaskDraft(taskDefinition);
-      return;
-    }
     taskDefinition.save().subscribe({
       next: () => {
         this.alerts.success('Task Saved');
@@ -231,118 +218,34 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   public openModuleTaskPicker(): void {
-    const addedTaskIds = new Set(
-      this.unit.taskDefinitions.map((task) => task.moduleTaskDefinitionId),
-    );
-    const dialog = this.dialog.open<
+    const dialog = this.dialog.open<AddModuleTaskDialogComponent, Unit, TaskDefinition[]>(
       AddModuleTaskDialogComponent,
-      AddModuleTaskDialogData,
-      ModuleTaskDraftSelection[]
-    >(AddModuleTaskDialogComponent, {
-      width: '1000px',
-      height: '640px',
-      maxWidth: '95vw',
-      maxHeight: '92dvh',
-      data: {addedTaskIds, draftTaskIds: new Set(this.moduleDrafts.keys())},
-    });
+      {
+        width: '1000px',
+        height: '640px',
+        maxWidth: '95vw',
+        maxHeight: '92dvh',
+        data: this.unit,
+      },
+    );
     this.subscriptions.push(
-      dialog.afterClosed().subscribe((selection) => {
-        if (selection?.length) {
-          this.addModuleTaskDrafts(selection);
+      dialog.afterClosed().subscribe((placements) => {
+        if (!placements?.length) {
+          return;
         }
+
+        this.manageDueDates = false;
+        this.filter = '';
+        this.applyFilter('');
+        this.selectTaskDefinition(placements[0]);
+        this.alerts.success(placements.length === 1 ? 'Module task added' : 'Module tasks added');
+        this.unit.refresh();
       }),
     );
   }
 
-  private addModuleTaskDrafts(selection: ModuleTaskDraftSelection[]): void {
-    const added = new Set(this.unit.taskDefinitions.map((task) => task.moduleTaskDefinitionId));
-    let first: TaskDefinition | undefined;
-    for (const {definition, prerequisiteIds} of selection) {
-      if (added.has(definition.id) || this.moduleDrafts.has(definition.id)) {
-        continue;
-      }
-      const task = new TaskDefinition(this.unit);
-      task.moduleTaskDefinitionId = definition.id;
-      task.name = definition.name;
-      task.abbreviation = definition.abbreviation;
-      task.description = definition.description;
-      task.lockAssessmentsToTutorialStream = definition.lockAssessmentsToTutorialStream;
-      task.targetGrade = this.gradeColumns[0]?.value;
-      task.weighting = 4;
-      task.startDate = this.unit.startDate || new Date();
-      task.targetDate = this.unit.endDate || addWeeks(new Date(), 2);
-      task.dueDate = task.targetDate;
-      task.tutorialStream = this.unit.tutorialStreams[0];
-      this.moduleDrafts.set(definition.id, {task, prerequisiteIds});
-      first ??= task;
-    }
-    if (first) {
-      this.manageDueDates = false;
-      this.filter = '';
-      this.applyFilter('');
-      this.updateTaskList();
-      this.selectTaskDefinition(first);
-    }
-  }
-
-  private saveModuleTaskDraft(task: TaskDefinition): void {
-    const moduleTaskId = task.moduleTaskDefinitionId;
-    const draft = this.moduleDrafts.get(moduleTaskId);
-    if (!draft || this.savingModulePlacement) {
-      return;
-    }
-    const pending = [...draft.prerequisiteIds]
-      .map((id) => this.moduleDrafts.get(id)?.task)
-      .find((prerequisite) => prerequisite?.isNew);
-    if (pending) {
-      this.alerts.error(
-        `Save ${pending.abbreviation} first. It is a prerequisite for ${task.abbreviation}.`,
-      );
-      this.selectTaskDefinition(pending);
-      return;
-    }
-    if (
-      !this.gradeColumns.some((grade) => grade.value === task.targetGrade) ||
-      !Number.isInteger(task.weighting) ||
-      !task.startDate ||
-      !task.targetDate
-    ) {
-      this.alerts.error(
-        'Set the target grade, weighting, start date and target date before saving.',
-      );
-      return;
-    }
-
-    this.savingModulePlacement = task;
-    task
-      .save()
-      .pipe(
-        finalize(() => {
-          this.savingModulePlacement = null;
-          this.changeDetector.markForCheck();
-        }),
-      )
-      .subscribe({
-        next: (placement) => {
-          this.moduleDrafts.delete(moduleTaskId);
-          placement.setOriginalSaveData(this.taskDefinitionService.mapping);
-          this.updateTaskList();
-          if (this.selectedTaskDefinition === task) {
-            this.selectedTaskDefinition = placement;
-          }
-          this.alerts.success('Module task added');
-          this.unit.refresh();
-        },
-        error: (error) => this.alerts.error(`Could not add module task: ${error}`),
-      });
-  }
-
-  private updateTaskList(taskDefinitions = this.unit.taskDefinitions): void {
-    const added = new Set(taskDefinitions.map((task) => task.moduleTaskDefinitionId));
-    const drafts = [...this.moduleDrafts.values()]
-      .map(({task}) => task)
-      .filter((task) => task.isNew && !added.has(task.moduleTaskDefinitionId));
-    this.taskDefinitionSource.data = [...taskDefinitions, ...drafts];
+  private updateTaskList(taskDefinitions: readonly TaskDefinition[]): void {
+    this.taskDefinitionSource.data = [...taskDefinitions];
     this.dueDateSource.data = [...taskDefinitions];
     this.changeDetector.markForCheck();
   }
@@ -423,14 +326,6 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   public deleteTaskDefinition(taskDefinition: TaskDefinition) {
-    if (taskDefinition.isNew) {
-      this.moduleDrafts.delete(taskDefinition.moduleTaskDefinitionId);
-      this.updateTaskList();
-      if (this.selectedTaskDefinition === taskDefinition) {
-        this.selectedTaskDefinition = null;
-      }
-      return;
-    }
     const isModuleTask = !!taskDefinition.moduleTaskDefinitionId;
     const title = isModuleTask ? 'Remove Module Task' : 'Delete Task';
     const message = isModuleTask

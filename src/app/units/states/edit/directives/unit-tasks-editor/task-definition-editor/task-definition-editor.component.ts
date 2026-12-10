@@ -4,13 +4,11 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
-  EventEmitter,
   HostListener,
   Input,
   OnChanges,
   OnDestroy,
   OnInit,
-  Output,
   QueryList,
   SimpleChanges,
   ViewChild,
@@ -53,8 +51,6 @@ interface TaskDefinitionSection {
 export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnChanges, OnDestroy {
   @Input() taskDefinition: TaskDefinition;
   @Input() unit: Unit;
-  @Input() savingModulePlacement = false;
-  @Output() saveModuleTaskPlacement: EventEmitter<TaskDefinition> = new EventEmitter();
   @ViewChild('sectionScrollContainer') sectionScrollContainer: ElementRef<HTMLElement>;
   @ViewChild(TaskDefinitionOverseerComponent)
   overseerEditor?: TaskDefinitionOverseerComponent;
@@ -128,7 +124,7 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
             section.id,
           )) &&
         (!this.taskDefinition?.moduleTaskDefinitionId ||
-          (![
+          ![
             'upload-requirements',
             'task-resources',
             'prerequisite-tasks',
@@ -136,8 +132,7 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
             'task-assessment-automation',
             'scorm-test',
             'optional-settings',
-          ].includes(section.id) &&
-            (!this.taskDefinition.isNew || section.id !== 'task-learning-outcomes'))),
+          ].includes(section.id)),
     );
   }
 
@@ -203,10 +198,6 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
 
   public save() {
     const taskDefinition = this.taskDefinition;
-    if (taskDefinition.isNew && taskDefinition.moduleTaskDefinitionId) {
-      this.saveModuleTaskPlacement.emit(taskDefinition);
-      return;
-    }
     const saveOverseerSteps = this.overseerEditor?.saveOverseerSteps() ?? of([]);
 
     saveOverseerSteps.pipe(switchMap(() => taskDefinition.save())).subscribe({
