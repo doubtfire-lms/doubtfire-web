@@ -27,7 +27,7 @@ export class StudentLearningModule extends Entity {
     const codes = this.tasks.flatMap((task) =>
       task.placements.map((placement) => placement.unit_code),
     );
-    return [...new Set(codes)].sort();
+    return [...new Set(codes)].sort((first, second) => first.localeCompare(second));
   }
 
   get completedTaskCount(): number {
