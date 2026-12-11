@@ -94,8 +94,9 @@ describe('FUnitTaskListComponent', () => {
 
     const taskRow = fixture.nativeElement.querySelector('mat-list-item') as HTMLElement;
     expect(taskRow).not.toBeNull();
-    expect(taskRow.textContent).toContain('Research Proposal');
-    expect(taskRow.textContent).toContain('P1 - Pass Task');
+    const rowText = taskRow.textContent?.replace(/\s+/g, ' ');
+    expect(rowText).toContain('Research Proposal');
+    expect(rowText).toContain('P1 - Pass Task');
   });
 
   it('switches the selected task when the reused route parameter changes', async () => {
@@ -118,6 +119,50 @@ describe('FUnitTaskListComponent', () => {
 
     expect(selectedTaskDefinition$.value).toBe(secondTask);
     routeAwareComponent.ngOnDestroy();
+  });
+
+  it('opens the first unfinished required module task and honours explicit task links', async () => {
+    const params: Subject<ReturnType<typeof convertToParamMap>> = new Subject();
+    const optional = taskDefinition(1, 'M1');
+    const completed = taskDefinition(2, 'M2');
+    const unfinished = taskDefinition(3, 'M3');
+    const laterRequired = taskDefinition(4, 'M4');
+    const selected: BehaviorSubject<TaskDefinition> = new BehaviorSubject(null);
+    const moduleList = new FUnitTaskListComponent(
+      emptyProvider as Router,
+      {paramMap: params.asObservable()} as ActivatedRoute,
+    );
+    moduleList.project = {
+      unit: {learningModule: true},
+      requiredModuleTasks: {
+        [completed.id]: ['A'],
+        [unfinished.id]: ['A'],
+        [laterRequired.id]: ['B'],
+      },
+    } as Project;
+    moduleList.taskDefinitions = [laterRequired, optional, completed, unfinished];
+    moduleList.tasks = [{definition: completed, inCompleteState: () => true} as Task];
+    moduleList.selectedTaskDefinition$ = selected;
+    moduleList.ngOnInit();
+
+    params.next(convertToParamMap({}));
+    await Promise.resolve();
+    expect(selected.value).toBe(unfinished);
+
+    params.next(convertToParamMap({taskAbbreviation: 'M1'}));
+    await Promise.resolve();
+    expect(selected.value).toBe(optional);
+    moduleList.setSelectedTaskDefinition(optional);
+    expect(selected.value).toBe(optional);
+
+    moduleList.tasks = [completed, unfinished, laterRequired].map(
+      (definition) => ({definition, inCompleteState: () => true}) as Task,
+    );
+    params.next(convertToParamMap({}));
+    await Promise.resolve();
+    expect(selected.value).toBe(optional);
+
+    moduleList.ngOnDestroy();
   });
 
   it('sorts task definitions by task top weight by default', () => {

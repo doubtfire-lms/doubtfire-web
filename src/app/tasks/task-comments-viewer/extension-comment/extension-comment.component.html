@@ -13,7 +13,7 @@
         {{ message }} <br />
         <strong> reason:</strong> {{ comment.text }}
       </p>
-      @if (isNotStudent) {
+      @if (isNotStudent && comment.belongsToCurrentTeachingTask) {
         <div class="flex flex-row items-center justify-evenly">
           <button
             color="primary"

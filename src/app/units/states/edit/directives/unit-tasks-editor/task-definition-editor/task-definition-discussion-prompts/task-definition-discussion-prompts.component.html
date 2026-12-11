@@ -4,7 +4,7 @@
       <ng-container matColumnDef="content">
         <th *matHeaderCellDef mat-header-cell>Discussion Prompt</th>
         <td *matCellDef="let prompt" class="py-3" mat-cell>
-          @if (!editing(prompt)) {
+          @if (readOnly || !editing(prompt)) {
             {{ prompt.content }}
           } @else {
             <mat-form-field appearance="outline" class="w-full">
@@ -18,7 +18,7 @@
       <ng-container matColumnDef="priority">
         <th *matHeaderCellDef mat-header-cell>Priority</th>
         <td *matCellDef="let prompt" mat-cell>
-          @if (!editing(prompt)) {
+          @if (readOnly || !editing(prompt)) {
             {{ prompt.priorityLabel }}
           } @else {
             <div class="flex flex-col justify-start">
@@ -40,7 +40,7 @@
         <th *matHeaderCellDef mat-header-cell>Actions</th>
         <td *matCellDef="let prompt" mat-cell>
           <div class="flex">
-            @if (editing(prompt)) {
+            @if (!readOnly && editing(prompt)) {
               <button mat-icon-button (click)="cancelEdit()">
                 <mat-icon>close</mat-icon>
               </button>
@@ -48,10 +48,10 @@
                 <mat-icon>save</mat-icon>
               </button>
             } @else {
-              <button mat-icon-button (click)="flagEdit(prompt)">
+              <button mat-icon-button [disabled]="readOnly" (click)="flagEdit(prompt)">
                 <mat-icon>edit</mat-icon>
               </button>
-              <button mat-icon-button (click)="deletePrompt(prompt)">
+              <button mat-icon-button [disabled]="readOnly" (click)="deletePrompt(prompt)">
                 <mat-icon>delete</mat-icon>
               </button>
             }
@@ -66,15 +66,20 @@
   @if (!dataSource.data.length) {
     <div class="m-3 w-full text-center text-gray-400">No discussion prompts</div>
   }
-  @if (!creatingNewDiscussionPrompt) {
+  @if (readOnly || !creatingNewDiscussionPrompt) {
     <div class="m-3 flex justify-center">
-      <button color="primary" mat-raised-button (click)="createNewDiscussionPrompt()">
+      <button
+        color="primary"
+        mat-raised-button
+        [disabled]="readOnly"
+        (click)="createNewDiscussionPrompt()"
+      >
         Add Discussion Prompt
       </button>
     </div>
   }
 
-  @if (creatingNewDiscussionPrompt) {
+  @if (!readOnly && creatingNewDiscussionPrompt) {
     <mat-card>
       <mat-card-content>
         <div class="flex w-full flex-row gap-3">

@@ -18,7 +18,9 @@ import {
   Subject,
   Subscription,
   catchError,
+  combineLatest,
   filter,
+  finalize,
   first,
   groupBy,
   map,
@@ -73,6 +75,7 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
   private readonly plannerPromptCooldownMs = 10 * 60 * 1000; //10 minutes
   private projectReady = false;
   private projectEventsSub: Subscription;
+  public openingModuleTask = false;
 
   projectTasks = [];
 
@@ -184,6 +187,28 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     const initialProject$ =
       this.project$ ?? of(this.route.parent?.snapshot.data.project as Project);
     this.project$ = this.projectSubject.asObservable();
+
+    combineLatest([this.project$, this.selectedTaskDefinition$])
+      .pipe(
+        switchMap(([project, definition]) => {
+          if (
+            !project ||
+            !definition?.moduleTaskDefinitionId ||
+            project.findTaskForDefinition(definition.id)
+          ) {
+            return EMPTY;
+          }
+
+          this.openingModuleTask = true;
+          return this.taskService.openModuleTask(project, definition).pipe(
+            catchError(() => EMPTY),
+            finalize(() => (this.openingModuleTask = false)),
+          );
+        }),
+        takeUntil(this.destroy$),
+      )
+      .subscribe();
+
     initialProject$.pipe(first()).subscribe((project) => {
       this.projectSubject.next(project);
       this.loadProject(
@@ -211,20 +236,19 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.projectService
-      .get(
-        {id: projectId},
-        {
-          cacheBehaviourOnGet: 'cacheQuery',
-          mappingCompleteCallback: (project: Project) => this.loadUnit(project),
-        },
-      )
-      .subscribe({
-        error: () => {
-          this.projectService.cache.delete(projectId);
-          this.router.navigate(['/home']);
-        },
-      });
+    const ids = {id: projectId};
+    const mappingCompleteCallback = (project: Project) => this.loadUnit(project);
+    // Shared task statuses may have changed in another unit since the last visit.
+    const request = this.projectService.cache.get(projectId)?.unit?.learningModule
+      ? this.projectService.fetch(ids, {mappingCompleteCallback})
+      : this.projectService.get(ids, {cacheBehaviourOnGet: 'cacheQuery', mappingCompleteCallback});
+
+    request.subscribe({
+      error: () => {
+        this.projectService.cache.delete(projectId);
+        this.router.navigate(['/home']);
+      },
+    });
   }
 
   private loadUnit(project: Project): void {
@@ -252,9 +276,9 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
     this.projectSubject.next(project);
     this.watchProjectEvents(project);
 
-    const overdueTasks = project
-      .activeTasks()
-      .filter((t) => !t.inFinalState() && t.daysPastDueDate() > 0);
+    const overdueTasks = project.unit.learningModule
+      ? []
+      : project.activeTasks().filter((t) => !t.inFinalState() && t.daysPastDueDate() > 0);
 
     this.forceTaskPlannerCheck = overdueTasks.length >= 3;
 
@@ -300,21 +324,31 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
             this.selectedTaskDefinition$.value?.id === taskDefinitionId &&
             !this.commentsPanelCollapsed &&
             !document.hidden;
-          return {task, skip: event === 'comment_created' && commentsInView};
+          const definition = task?.definition ?? project.unit?.taskDef(taskDefinitionId);
+          return {
+            task,
+            definition,
+            skip: !!task && event === 'comment_created' && commentsInView,
+          };
         }),
         // The visible comments viewer marks new comments read; refreshing too could race it back to unread
-        filter(({task, skip}) => !!task && !skip),
-        groupBy(({task}) => task.definition.id),
+        filter(
+          ({task, definition, skip}) => (!!task || !!definition?.moduleTaskDefinitionId) && !skip,
+        ),
+        groupBy(({definition}) => definition.id),
         mergeMap((taskEvents) =>
           taskEvents.pipe(
-            switchMap(({task}) =>
-              this.taskService.refreshTask(task).pipe(
+            switchMap(({task, definition}) => {
+              const request = task
+                ? this.taskService.refreshTask(task)
+                : this.taskService.fetchProjectTask(project, definition.id);
+              return request.pipe(
                 catchError((error) => {
                   console.error('Failed to refresh task after project event', error);
                   return EMPTY;
                 }),
-              ),
-            ),
+              );
+            }),
           ),
         ),
       )

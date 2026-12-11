@@ -3,16 +3,22 @@
   class="hidden"
   type="file"
   [accept]="accept"
+  [disabled]="disabled"
   [multiple]="multiple"
   (change)="onFileSelected($event)"
 />
 
-<div appDragDrop class="flex w-full items-center" (fileDropped)="onFileDragOver($event)">
+<div
+  appDragDrop
+  class="flex w-full items-center"
+  [dragDropDisabled]="disabled"
+  (fileDropped)="onFileDragOver($event)"
+>
   <button
     class="h-13 shrink-0 rounded-lg rounded-r-none border-r-0"
     color="primary"
     mat-flat-button
-    [disabled]="uploadProgress"
+    [disabled]="disabled || uploadProgress"
     (click)="fileUpload.click()"
   >
     @if (uploadProgress) {
@@ -33,7 +39,7 @@
         <button
           class="ml-auto"
           mat-icon-button
-          [disabled]="!file?.name"
+          [disabled]="disabled || !file?.name"
           (click)="uploadProgress ? cancelUpload() : upload()"
         >
           @if (!uploadProgress) {

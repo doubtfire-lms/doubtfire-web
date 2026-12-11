@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component} from '@angular/core';
+import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
 
 @Component({
   selector: 'f-chip',
@@ -7,4 +7,6 @@ import {ChangeDetectionStrategy, Component} from '@angular/core';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class FChipComponent {}
+export class FChipComponent {
+  @Input() compact = false;
+}

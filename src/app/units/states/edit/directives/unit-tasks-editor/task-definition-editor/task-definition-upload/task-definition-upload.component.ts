@@ -13,6 +13,7 @@ import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 })
 export class TaskDefinitionUploadComponent {
   @Input() public taskDefinition: TaskDefinition;
+  @Input() public readOnly = false;
   @ViewChild('upreqTable', {static: true}) table: MatTable<UploadRequirement>;
 
   public columns: string[] = [

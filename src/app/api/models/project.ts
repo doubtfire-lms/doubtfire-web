@@ -24,6 +24,16 @@ import {Engagement} from './engagement';
 import {StaffNote} from './staff-note';
 import {TaskOutcomeAlignment} from './task-outcome-alignment';
 
+export interface ModuleTaskPlacement {
+  unit_code: string;
+  project_id: number;
+  task_abbreviation: string;
+  required: boolean;
+  submission_opens_on: string | null;
+  start_date: string | null;
+  target_date: string | null;
+}
+
 export class Project extends Entity {
   public id: number;
   public unit: Unit;
@@ -31,6 +41,9 @@ export class Project extends Entity {
   public student: User;
 
   public targetGrade: number; //TODO: range
+  public requiredModuleTasks: Record<number, string[]> = {};
+  public moduleTaskPlacements: Record<number, ModuleTaskPlacement[]> = {};
+
   public submittedGrade: number; //TODO: range
 
   public enrolled: boolean;
@@ -181,7 +194,7 @@ export class Project extends Entity {
 
   public activeTasks(): Task[] {
     return this.taskCache.currentValues.filter(
-      (task) => task.definition.targetGrade <= this.targetGrade,
+      (task) => this.unit.learningModule || task.definition.targetGrade <= this.targetGrade,
     );
   }
 

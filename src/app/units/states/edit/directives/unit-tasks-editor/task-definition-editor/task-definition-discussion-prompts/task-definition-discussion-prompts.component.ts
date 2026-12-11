@@ -3,7 +3,7 @@ import {
   Component,
   Input,
   OnChanges,
-  OnInit,
+  OnDestroy,
   SimpleChanges,
 } from '@angular/core';
 import {UntypedFormControl, Validators} from '@angular/forms';
@@ -29,15 +29,17 @@ import {AlertService} from 'src/app/common/services/alert.service';
 })
 export class TaskDefinitionDiscussionPromptsComponent
   extends EntityFormComponent<DiscussionPrompt>
-  implements OnInit, OnChanges
+  implements OnChanges, OnDestroy
 {
   @Input() taskDefinition: TaskDefinition;
   @Input() staffView: boolean;
+  @Input() readOnly = false;
   @Input() task: Task;
 
   displayedColumns: string[] = ['content', 'priority', 'actions'];
 
-  private prereqSub?: Subscription;
+  private promptsSub?: Subscription;
+  private fetchSub?: Subscription;
 
   public dataSource: MatTableDataSource<DiscussionPrompt> = new MatTableDataSource();
 
@@ -68,23 +70,22 @@ export class TaskDefinitionDiscussionPromptsComponent
     return this.taskDefinition.taskPrerequisitesCache.values;
   }
 
-  ngOnInit(): void {
-    this.prereqSub = this.taskDefinition.discussionPromptsCache.values.subscribe((values) => {
-      this.dataSource.data = values;
-    });
-  }
-
   ngOnChanges(changes: SimpleChanges): void {
-    if (
-      changes.taskDefinition &&
-      changes.taskDefinition.previousValue?.id !== changes.taskDefinition.currentValue?.id
-    ) {
-      this.prereqSub?.unsubscribe();
-      this.prereqSub = this.taskDefinition.discussionPromptsCache.values.subscribe((values) => {
+    if (changes.taskDefinition) {
+      this.cancelEdit();
+      this.cancelNewDiscussionPrompt();
+      this.promptsSub?.unsubscribe();
+      this.fetchSub?.unsubscribe();
+      this.promptsSub = this.taskDefinition.discussionPromptsCache.values.subscribe((values) => {
         this.dataSource.data = values;
       });
       this.fetchDiscussionPrompts();
     }
+  }
+
+  ngOnDestroy(): void {
+    this.promptsSub?.unsubscribe();
+    this.fetchSub?.unsubscribe();
   }
 
   private fetchDiscussionPrompts() {
@@ -92,14 +93,16 @@ export class TaskDefinitionDiscussionPromptsComponent
     if (!taskDefinition.id) {
       return;
     }
-    this.discussionPromptService.loadDiscussionPrompts(null, taskDefinition).subscribe({
-      next: (data) => {
-        this.dataSource.data = data;
-      },
-      error: (error) => {
-        this.alertService.error(`Failed to load discussion prompts: ${error}`, 6000);
-      },
-    });
+    this.fetchSub = this.discussionPromptService
+      .loadDiscussionPrompts(null, taskDefinition)
+      .subscribe({
+        next: (data) => {
+          this.dataSource.data = data;
+        },
+        error: (error) => {
+          this.alertService.error(`Failed to load discussion prompts: ${error}`, 6000);
+        },
+      });
   }
 
   public addNewPrompt() {
@@ -120,10 +123,6 @@ export class TaskDefinitionDiscussionPromptsComponent
       .subscribe({
         next: (_result) => {
           this.cancelNewDiscussionPrompt();
-          this.prereqSub?.unsubscribe();
-          this.prereqSub = this.taskDefinition.discussionPromptsCache.values.subscribe((values) => {
-            this.dataSource.data = values;
-          });
           this.alertService.success(`Succesfully created prompt`, 3000);
         },
         error: (error) => {

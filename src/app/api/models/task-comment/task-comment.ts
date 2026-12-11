@@ -23,6 +23,7 @@ export class TaskComment extends Entity {
   commentType: string = 'text';
   isNew: boolean;
   replyToId: number;
+  teachingTaskId?: number;
 
   // Data calculated from the above
   initials: string;
@@ -43,6 +44,10 @@ export class TaskComment extends Entity {
   constructor(task: Task) {
     super(); // delay update from json
     this.task = task;
+  }
+
+  public get belongsToCurrentTeachingTask(): boolean {
+    return this.teachingTaskId == null || this.teachingTaskId === this.task?.id;
   }
 
   public get authorIsMe(): boolean {
@@ -91,7 +96,16 @@ export class TaskComment extends Entity {
   }
 
   public get currentUserCanDelete() {
-    return this.authorIsMe || this.project?.unit.currentUserIsStaff;
+    if (this.authorIsMe) {
+      return true;
+    }
+
+    const unit = this.project?.unit;
+    if (this.task.moduleTaskId && unit?.myRole === 'Tutor') {
+      return this.author.id === this.project.student?.id;
+    }
+
+    return unit?.currentUserIsStaff;
   }
 
   public delete() {

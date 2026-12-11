@@ -1,6 +1,7 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {NO_ERRORS_SCHEMA} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {MatSelect, MatSelectChange} from '@angular/material/select';
 import {EMPTY} from 'rxjs';
 import {Task} from 'src/app/api/models/task';
 import {TaskStatus, TaskStatusEnum} from 'src/app/api/models/task-status';
@@ -74,5 +75,24 @@ describe('TaskStatusCardComponent', () => {
     component.reapplyTriggers();
 
     expect(component.triggers.map((trigger) => trigger.status)).toEqual(TaskStatus.STATUS_KEYS);
+  });
+
+  it('shows the shared status and ignores a Need help selection in the module', () => {
+    const triggerTransition = vi.fn();
+    component.task = {
+      status: 'ready_for_feedback',
+      unit: {learningModule: true},
+      triggerTransition,
+    } as unknown as Task;
+
+    component.reapplyTriggers();
+
+    expect(component.triggers).toEqual([]);
+
+    const select = {value: 'need_help'} as MatSelect;
+    component.triggerTransition(new MatSelectChange(select, 'need_help'));
+
+    expect(select.value).toBe('ready_for_feedback');
+    expect(triggerTransition).not.toHaveBeenCalled();
   });
 });

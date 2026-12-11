@@ -154,6 +154,7 @@ import {CommunicationSetService} from './api/services/communication-set.service'
 import {DiscussionPromptService} from './api/services/discussion-prompt.service';
 import {FeedbackTemplateService} from './api/services/feedback-template.service';
 import {GroupService} from './api/services/group.service';
+import {LearningModuleService} from './api/services/learning-module.service';
 import {LtiService} from './api/services/lti.service';
 import {MarkingSessionService} from './api/services/marking-session.service';
 import {NotificationSettingsService} from './api/services/notification-settings.service';
@@ -268,6 +269,7 @@ import {SplashScreenComponent} from './home/splash-screen/splash-screen.componen
 import {HomeComponent} from './home/states/home/home.component';
 import {LtiDashboardComponent} from './home/states/lti-dashboard/lti-dashboard.component';
 import {LtiUnitLinkComponent} from './home/states/lti-unit-link/lti-unit-link.component';
+import {StudentModulesComponent} from './home/states/student-modules/student-modules.component';
 import {LegacyRoutePlaceholderComponent} from './legacy-route-placeholder.component';
 import {NotificationSettingsComponent} from './notifications/notification-settings/notification-settings.component';
 import {NotificationsComponent} from './notifications/notifications.component';
@@ -548,6 +550,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     ProjectPlanComponent,
     SuccessCloseComponent,
     HomeComponent,
+    StudentModulesComponent,
     CommentBubbleActionComponent,
     UnitTutorialsListComponent,
     UnitTutorialsManagerComponent,
@@ -649,7 +652,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     TaskViewerStateComponent,
     FUsersComponent,
     ProjectProgressGaugeComponent,
-    FTaskBadgeComponent,
     FUnitsComponent,
     CommentsModalComponent,
     UnauthorisedComponent,
@@ -776,6 +778,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     ProjectService,
     UnitRoleService,
     LearningOutcomeService,
+    LearningModuleService,
     TaskDefinitionService,
     TeachingPeriodService,
     TiiActionService,
@@ -871,6 +874,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     },
   ],
   imports: [
+    FTaskBadgeComponent,
     FlexLayoutModule,
     BrowserModule,
     BrowserAnimationsModule,

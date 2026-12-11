@@ -1,5 +1,13 @@
 import {addWeeks} from 'date-fns';
-import {ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  Input,
+  OnDestroy,
+  OnInit,
+} from '@angular/core';
+import {MatDialog} from '@angular/material/dialog';
 import {MatTableDataSource} from '@angular/material/table';
 import {Subscription} from 'rxjs';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
@@ -13,6 +21,7 @@ import {
 } from 'src/app/common/modals/csv-result-modal/csv-result-modal.service';
 import {CsvUploadModalService} from 'src/app/common/modals/csv-upload-modal/csv-upload-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {AddModuleTaskDialogComponent} from './add-module-task-dialog/add-module-task-dialog.component';
 
 @Component({
   selector: 'f-unit-task-editor',
@@ -174,6 +183,8 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   constructor(
+    private dialog: MatDialog,
+    private changeDetector: ChangeDetectorRef,
     private taskDefinitionService: TaskDefinitionService,
     private feedbackTemplateService: FeedbackTemplateService,
     private alerts: AlertService,
@@ -183,12 +194,13 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   ) {
     this.taskDefinitionSource.filterPredicate = (data: TaskDefinition, filter: string) =>
       data.matches(filter);
+    this.dueDateSource.filterPredicate = this.taskDefinitionSource.filterPredicate;
   }
 
   ngOnInit(): void {
     this.subscriptions.push(
       this.unit.taskDefinitionCache.values.subscribe((taskDefinitions) => {
-        this.taskDefinitionSource.data = taskDefinitions;
+        this.updateTaskList(taskDefinitions);
       }),
     );
   }
@@ -205,6 +217,48 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     });
   }
 
+  public openModuleTaskPicker(): void {
+    const dialog = this.dialog.open<AddModuleTaskDialogComponent, Unit, TaskDefinition[]>(
+      AddModuleTaskDialogComponent,
+      {
+        width: '1000px',
+        height: '640px',
+        maxWidth: '95vw',
+        maxHeight: '92dvh',
+        data: this.unit,
+      },
+    );
+    this.subscriptions.push(
+      dialog.afterClosed().subscribe((placements) => {
+        if (!placements?.length) {
+          return;
+        }
+
+        this.manageDueDates = false;
+        this.filter = '';
+        this.applyFilter('');
+        this.selectTaskDefinition(placements[0]);
+        this.alerts.success(placements.length === 1 ? 'Module task added' : 'Module tasks added');
+        this.unit.refresh();
+      }),
+    );
+  }
+
+  private updateTaskList(taskDefinitions: readonly TaskDefinition[]): void {
+    // Match the unit API's start-date and abbreviation ordering.
+    const orderedTasks = [...taskDefinitions].sort(
+      (a, b) =>
+        (a.startDate?.valueOf() ?? Number.NEGATIVE_INFINITY) -
+          (b.startDate?.valueOf() ?? Number.NEGATIVE_INFINITY) ||
+        (a.abbreviation ?? '').localeCompare(b.abbreviation ?? '', undefined, {
+          sensitivity: 'base',
+        }),
+    );
+    this.taskDefinitionSource.data = orderedTasks;
+    this.dueDateSource.data = orderedTasks;
+    this.changeDetector.markForCheck();
+  }
+
   private subscriptions: Subscription[] = [];
   ngOnDestroy(): void {
     this.subscriptions.forEach((s) => s.unsubscribe());
@@ -216,6 +270,10 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     }
 
     this.selectedTaskDefinition = taskDefinition;
+    this.changeDetector.markForCheck();
+    if (taskDefinition.isNew) {
+      return;
+    }
 
     // Record original save data if none present
     if (!this.selectedTaskDefinition.hasOriginalSaveData) {
@@ -243,11 +301,21 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     }
 
     this.taskDefinitionSource.filter = filterValue.trim().toLowerCase();
+    this.dueDateSource.filter = this.taskDefinitionSource.filter;
 
     this.selectedTaskDefinition = null;
   }
 
   private guessTaskAbbreviation() {
+    if (this.unit.learningModule) {
+      const abbreviations = new Set(this.unit.taskDefinitions.map((task) => task.abbreviation));
+      let number = 1;
+      while (abbreviations.has(`${this.unit.code}-${number}`)) {
+        number++;
+      }
+      return `${this.unit.code}-${number}`;
+    }
+
     if (this.unit.taskDefinitions.length == 0) {
       return '1.1P';
     } else {
@@ -263,18 +331,18 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   public taskDefinitionHasChanges(taskDefinition: TaskDefinition): boolean {
-    return taskDefinition.hasChanges(this.taskDefinitionService.mapping);
+    return taskDefinition.isNew || taskDefinition.hasChanges(this.taskDefinitionService.mapping);
   }
 
   public deleteTaskDefinition(taskDefinition: TaskDefinition) {
-    this.confirmationModal.show(
-      `Delete Task ${taskDefinition.abbreviation}`,
-      'Are you sure you want to delete this task? This action is final and will delete student work associated with this task.',
-      () => {
-        this.unit.deleteTaskDefinition(taskDefinition);
-        //TODO: reinstate ProgressModal.show "Deleting Task #{task.abbreviation}", 'Please wait while student projects are updated.', promise
-      },
-    );
+    const isModuleTask = !!taskDefinition.moduleTaskDefinitionId;
+    const title = isModuleTask ? 'Remove Module Task' : 'Delete Task';
+    const message = isModuleTask
+      ? 'Remove this task from this unit? Shared student work will be kept in the learning module.'
+      : 'Are you sure you want to delete this task? This action is final and will delete student work associated with this task.';
+    this.confirmationModal.show(`${title} ${taskDefinition.abbreviation}`, message, () => {
+      this.unit.deleteTaskDefinition(taskDefinition);
+    });
   }
 
   public uploadTaskDefinitionsCsv() {
@@ -316,8 +384,10 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     task.name = `Task ${abbr}`;
     task.abbreviation = abbr;
     task.description = 'New Description';
-    task.startDate = new Date();
-    task.targetDate = addWeeks(new Date(), 2);
+    if (!this.unit.learningModule) {
+      task.startDate = new Date();
+      task.targetDate = addWeeks(new Date(), 2);
+    }
     task.uploadRequirements = [];
     task.weighting = 4;
     task.targetGrade = 0;

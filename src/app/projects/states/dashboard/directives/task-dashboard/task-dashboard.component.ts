@@ -1,3 +1,4 @@
+import {Location} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,9 +9,10 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import {MatTabChangeEvent} from '@angular/material/tabs';
-import {ActivatedRoute, Params} from '@angular/router';
+import {ActivatedRoute, Params, Router} from '@angular/router';
 import {Subscription} from 'rxjs';
 import {UnitRole} from 'src/app/api/models/doubtfire-model';
+import {ModuleTaskPlacement} from 'src/app/api/models/project';
 import {Task} from 'src/app/api/models/task';
 import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskService} from 'src/app/api/services/task.service';
@@ -76,10 +78,26 @@ export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
     private taskEventsService: TaskEventsService,
     private fileDownloader: FileDownloaderService,
     private route: ActivatedRoute,
+    private router: Router,
+    private location: Location,
     private userService: UserService,
     private taskAssessmentModal: TaskAssessmentModalService,
     public selectedTaskService: SelectedTaskService,
   ) {}
+
+  public get teachingPlacements(): ModuleTaskPlacement[] {
+    return this.task?.project?.moduleTaskPlacements?.[this.task.definition.id] ?? [];
+  }
+
+  public teachingTaskUrl(placement: ModuleTaskPlacement): string {
+    const route = this.router.createUrlTree([
+      '/projects',
+      placement.project_id,
+      'dashboard',
+      placement.task_abbreviation,
+    ]);
+    return this.location.prepareExternalUrl(this.router.serializeUrl(route));
+  }
 
   ngOnInit(): void {
     this.tutor =
@@ -199,12 +217,18 @@ export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   public get canAccessStaffViews(): boolean {
+    if (this.task?.unit?.learningModule) {
+      return false;
+    }
     return (
       this.tutor || !!this.currentUnitRole || this.userService.currentUser?.systemRole === 'Admin'
     );
   }
 
   public get canManageStaffTask(): boolean {
+    if (this.task?.unit?.learningModule) {
+      return false;
+    }
     return (
       this.currentUnitRole?.role === 'Convenor' ||
       this.currentUnitRole?.role === 'Tutor' ||

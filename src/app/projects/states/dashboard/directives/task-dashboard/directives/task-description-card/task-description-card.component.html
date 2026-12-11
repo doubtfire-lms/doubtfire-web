@@ -13,6 +13,12 @@
     <!-- @if (task) {
       <f-task-date-slider [task]="task" />
     } -->
+    @if (!(unit ?? taskDef?.unit)?.learningModule) {
+      <ng-container [ngTemplateOutlet]="teachingDates" />
+    }
+  </mat-card-content>
+
+  <ng-template #teachingDates>
     <ul>
       <li class="my-3">{{ grades.names[taskDef?.targetGrade] }} Task</li>
 
@@ -135,7 +141,7 @@
         </span>
       </div>
     }
-  </mat-card-content>
+  </ng-template>
   @if (taskDef?.hasTaskSheet || taskDef?.hasTaskResources) {
     <mat-card-actions class="space-x-1">
       <!-- <button mat-stroked-button [hidden]="!taskDef?.hasTaskSheet" (click)="viewTaskSheet()">

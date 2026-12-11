@@ -1,6 +1,7 @@
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   HostListener,
@@ -76,16 +77,17 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   private sectionChangesSubscription?: Subscription;
   private overseerEnabledSubscription?: Subscription;
   private readonly scrollTopOffsetPx: number = 112;
-
   constructor(
     private taskDefinitionService: TaskDefinitionService,
     private alerts: AlertService,
     private constants: DoubtfireConstants,
+    private changeDetector: ChangeDetectorRef,
   ) {}
 
   public ngOnInit() {
     this.overseerEnabledSubscription = this.constants.IsOverseerEnabled.subscribe((enabled) => {
-      this.overseerEnabled = enabled && this.unit.overseerEnabled;
+      this.overseerEnabled = enabled && !!(this.unit?.learningModule || this.unit?.overseerEnabled);
+      this.changeDetector.markForCheck();
       this.ensureActiveSectionIsVisible();
       this.rebuildSectionElementMap();
     });
@@ -101,7 +103,7 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   }
 
   public ngOnChanges(changes: SimpleChanges) {
-    if (changes.taskDefinition && !changes.taskDefinition.firstChange) {
+    if (changes.taskDefinition || changes.unit) {
       this.ensureActiveSectionIsVisible();
       queueMicrotask(() => this.syncActiveSectionOnScroll());
     }
@@ -113,9 +115,18 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   }
 
   public get visibleSections(): TaskDefinitionSection[] {
-    return this.overseerEnabled
-      ? this.sectionList
-      : this.sectionList.filter((section) => section.id !== 'task-assessment-automation');
+    return this.sectionList.filter(
+      (section) =>
+        (this.showOverseer || section.id !== 'task-assessment-automation') &&
+        (!this.unit?.learningModule ||
+          !['inbox', 'submission-open-date', 'due-dates', 'task-learning-outcomes'].includes(
+            section.id,
+          )),
+    );
+  }
+
+  public get showOverseer(): boolean {
+    return this.overseerEnabled || !!this.taskDefinition?.moduleTaskDefinitionId;
   }
 
   public scrollToSection(sectionId: TaskDefinitionSectionId) {

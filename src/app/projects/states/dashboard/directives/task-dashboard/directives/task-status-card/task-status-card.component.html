@@ -1,5 +1,10 @@
 <mat-card appearance="outlined">
-  @if (triggers?.length > 0) {
+  @if (isModuleDashboard) {
+    <mat-card-title class="flex items-center gap-2 p-3">
+      <status-icon [status]="task.status"></status-icon>
+      <span>{{ task.statusLabel() }}</span>
+    </mat-card-title>
+  } @else if (triggers?.length > 0) {
     <mat-form-field appearance="outline" class="px-2.5 pt-2.5">
       <mat-select
         [disabled]="
@@ -30,17 +35,6 @@
       </mat-select>
     </mat-form-field>
   }
-  @if (triggers?.length < 0) {
-    <mat-card-title>
-      <span style="display: inline-flex">
-        <status-icon
-          style="margin-right: 10px"
-          [status]="$safeNavigationMigration(task?.status)"
-        ></status-icon>
-        <h5>{{ task?.statusLabel() }}</h5>
-      </span>
-    </mat-card-title>
-  }
 
   <mat-card-content>
     @if (task?.definition.staffManagedTask && !canManageStaffTask) {
@@ -49,7 +43,12 @@
         anything.
       </p>
     } @else {
-      <p>{{ task?.statusHelp().reason }} {{ task?.statusHelp().action }}</p>
+      <p>
+        {{ task?.statusHelp().reason }}
+        @if (!isModuleDashboard) {
+          {{ task?.statusHelp().action }}
+        }
+      </p>
       @if (!isTutor && task?.submissionsNotOpen) {
         <p>
           Submissions open on {{ task.definition.submissionOpensOn | date: 'mediumDate' }}. You can
@@ -64,6 +63,12 @@
     }
   </mat-card-content>
 
+  @if (!isModuleDashboard) {
+    <ng-container [ngTemplateOutlet]="submissionActions" />
+  }
+</mat-card>
+
+<ng-template #submissionActions>
   <mat-card-actions class="w-full justify-between">
     <div class="space-x-1">
       <button
@@ -119,4 +124,4 @@
       </mat-menu>
     </div>
   </mat-card-actions>
-</mat-card>
+</ng-template>

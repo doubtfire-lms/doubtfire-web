@@ -21,7 +21,7 @@
         <span class="block">{{ message }}</span>
         <strong>Reason:</strong> {{ comment.text }}
       </p>
-      @if (isNotStudent) {
+      @if (isNotStudent && comment.belongsToCurrentTeachingTask) {
         <button class="bg-[#43a047]!" color="primary" mat-flat-button (click)="grantExtension()">
           Grant
         </button>

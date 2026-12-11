@@ -13,6 +13,7 @@ const DUE_APPROACHING_DAYS = 5;
 })
 export class TaskListItemComponent {
   @Input({required: true}) task: Task;
+  @Input() showModuleRequirement = true;
 
   public get gradeName(): string {
     return this.task?.unit?.gradeLabel(this.task.definition.targetGrade) ?? '';

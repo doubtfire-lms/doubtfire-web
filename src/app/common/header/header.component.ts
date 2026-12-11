@@ -117,7 +117,9 @@ export class HeaderComponent implements OnInit, OnDestroy {
           if (!projects) {
             return;
           }
-          this.projects = projects.filter((project) => project?.unit?.myRole === 'Student');
+          this.projects = projects.filter(
+            (project) => project?.unit?.myRole === 'Student' && !project.unit.learningModule,
+          );
         },
         error: (err) => {
           console.error('Error fetching projects', err);

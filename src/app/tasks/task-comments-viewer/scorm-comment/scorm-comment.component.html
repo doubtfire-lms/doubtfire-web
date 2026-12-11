@@ -18,7 +18,7 @@
       #menuState="matMenuTrigger"
       class="absolute right-0 h-7 p-0"
       mat-icon-button
-      [hidden]="!user.isStaff"
+      [hidden]="!canManageAttempt"
       [matMenuTriggerFor]="menu"
     >
       <mat-icon>more_vert</mat-icon>

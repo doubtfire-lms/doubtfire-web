@@ -7,7 +7,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import {MatSelectChange} from '@angular/material/select';
-import {ActivatedRoute} from '@angular/router';
+import {ActivatedRoute, Router} from '@angular/router';
 import {Observable, Subscription, of} from 'rxjs';
 import {Project, ProjectService, UserService} from 'src/app/api/models/doubtfire-model';
 import {CalendarModalService} from 'src/app/common/modals/calendar-modal/calendar-modal.service';
@@ -56,6 +56,7 @@ export class ProjectPlanComponent implements OnInit, OnDestroy {
     private projectService: ProjectService,
     private alertService: AlertService,
     private route: ActivatedRoute,
+    private router: Router,
     private calendarModal: CalendarModalService,
     private userService: UserService,
   ) {}
@@ -64,7 +65,16 @@ export class ProjectPlanComponent implements OnInit, OnDestroy {
     this.project$ = this.project$ ?? of(this.route.parent?.snapshot.data.project as Project);
 
     this.projectSub = this.project$?.subscribe((project) => {
-      if (!project) {
+      if (!project?.unit) {
+        return;
+      }
+
+      if (project.unit.learningModule) {
+        const task = project.unit.taskDef(Number(this.route.snapshot.queryParamMap.get('taskDef')));
+        this.router.navigate(
+          ['/projects', project.id, 'dashboard', ...(task ? [task.abbreviation] : [])],
+          {replaceUrl: true},
+        );
         return;
       }
 

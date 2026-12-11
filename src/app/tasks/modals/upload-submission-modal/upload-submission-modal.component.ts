@@ -296,6 +296,7 @@ export class UploadSubmissionModalComponent implements OnInit, OnDestroy {
       if (this.data.isTestSubmission) {
         this.projectService.loadProject(response.project_id, this.task.unit).subscribe({
           next: (project) => {
+            this.task.id = response.id;
             this.task.project = project;
           },
         });

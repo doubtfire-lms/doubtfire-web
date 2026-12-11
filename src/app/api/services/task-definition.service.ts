@@ -1,7 +1,7 @@
 import {CachedEntityService} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {Observable} from 'rxjs';
+import {Observable, map} from 'rxjs';
 import {
   LearningOutcomeService,
   TaskDefinition,
@@ -22,6 +22,25 @@ import {UnitContentLinkService} from './unit-content-link.service';
 export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
   protected readonly endpointFormat = 'units/:unitId:/task_definitions/:id:';
 
+  public placeModuleTasks(unit: Unit, taskDefinitionIds: number[]): Observable<TaskDefinition[]> {
+    return this.post<{id: number}[]>(
+      {unitId: unit.id},
+      {
+        endpointFormat: 'units/:unitId:/module_task_definitions',
+        body: {task_definition_ids: taskDefinitionIds},
+      },
+    ).pipe(
+      map((placements) =>
+        placements.map((placement) =>
+          unit.taskDefinitionCache.getOrCreate(placement.id, this, placement, {
+            constructorParams: unit,
+            updateOnCacheRead: false,
+          }),
+        ),
+      ),
+    );
+  }
+
   constructor(
     httpClient: HttpClient,
     private learningOutcomeService: LearningOutcomeService,
@@ -33,6 +52,7 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
 
     this.mapping.addKeys(
       'id',
+      'moduleTaskDefinitionId',
       'abbreviation',
       'name',
       'description',

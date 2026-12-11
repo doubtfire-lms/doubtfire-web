@@ -23,7 +23,9 @@ export class TaskSubmissionCardComponent implements OnChanges, OnInit {
   @Input() isTutor = false;
 
   public get canManageSubmission(): boolean {
-    return !this.task?.definition.staffManagedTask || this.isTutor;
+    return (
+      !this.task?.unit?.learningModule && (!this.task?.definition.staffManagedTask || this.isTutor)
+    );
   }
 
   public get canRegeneratePdf(): boolean {

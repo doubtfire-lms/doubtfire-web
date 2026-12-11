@@ -4,8 +4,7 @@
       @if (taskDef?.hasContentLink) {
         <f-unit-content-viewer
           class="block size-full"
-          [contentRoute]="taskDef.contentLink.route"
-          [contentSiteId]="taskDef.contentLink.unitContentSiteId"
+          [contentLink]="taskDef.contentLink"
           [unit]="taskDef.unit"
         ></f-unit-content-viewer>
       } @else if (taskDef?.hasTaskSheet) {
