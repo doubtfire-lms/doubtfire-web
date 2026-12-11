@@ -48,13 +48,13 @@ describe('AddModuleTaskDialogComponent', () => {
   });
 
   it('matches code, names and descriptions in any word order', () => {
-    component.moduleFilter = 'CONTROL   vc10 git';
-    expect(component.visibleModules).toHaveLength(1);
-    component.selectModule(component.visibleModules[0]);
-    component.taskFilter = 'exercise MT3 task';
-    expect(component.visibleTasks).toEqual([mt3]);
-    component.moduleFilter = 'VC999';
-    expect(component.visibleModules).toEqual([]);
+    component.moduleFilter.set('CONTROL   vc10 git');
+    expect(component.visibleModules()).toHaveLength(1);
+    component.selectModule(component.visibleModules()[0]);
+    component.taskFilter.set('exercise MT3 task');
+    expect(component.visibleTasks()).toEqual([mt3]);
+    component.moduleFilter.set('VC999');
+    expect(component.visibleModules()).toEqual([]);
   });
 
   it('saves selected tasks in one request and closes with the saved placements', () => {

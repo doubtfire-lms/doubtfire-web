@@ -24,8 +24,8 @@
           aria-label="Learning modules"
           class="mt-3 max-h-64 min-h-0 overflow-y-auto p-0! sm:max-h-none sm:flex-1"
         >
-          @for (module of visibleModules; track module.id) {
-            @let isSelected = selectedModule === module;
+          @for (module of visibleModules(); track module.id) {
+            @let isSelected = selectedModule() === module;
             @let taskCount = module.taskDefinitions.length;
             <button
               class="rounded-md!"
@@ -47,7 +47,7 @@
       </div>
 
       <section class="flex min-h-0 min-w-0 flex-col">
-        @if (selectedModule; as module) {
+        @if (selectedModule(); as module) {
           <div class="mb-3 flex shrink-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 class="m-0 text-base font-bold text-gray-900">{{ module.name }}</h3>
             <span aria-live="polite" class="text-sm text-gray-600">
@@ -71,7 +71,7 @@
             <div
               class="mt-3 flex max-h-72 min-h-0 flex-col overflow-y-auto sm:max-h-none sm:flex-1"
             >
-              @for (task of visibleTasks; track task.id) {
+              @for (task of visibleTasks(); track task.id) {
                 @let isSelected = selected.tasks.has(task.id);
                 @let alreadyAdded = addedTaskIds.has(task.id);
                 <mat-checkbox

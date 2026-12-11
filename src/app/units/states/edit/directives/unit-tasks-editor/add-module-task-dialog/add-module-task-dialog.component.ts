@@ -97,25 +97,25 @@ export class AddModuleTaskDialogComponent {
     return {tasks, requiredTaskIds};
   });
 
-  selectedModule: LearningModule | null = null;
-  moduleFilter = '';
-  taskFilter = '';
+  readonly selectedModule = signal<LearningModule | null>(null);
+  readonly moduleFilter = signal('');
+  readonly taskFilter = signal('');
 
-  get visibleModules(): readonly LearningModule[] {
+  readonly visibleModules = computed(() => {
     const catalog = this.catalog();
     if (catalog.state !== 'ready') {
       return [];
     }
 
-    const matches = this.search(this.moduleFilter);
+    const matches = this.search(this.moduleFilter());
     return catalog.modules.filter((module) =>
       matches(module.code, module.name, module.description),
     );
-  }
+  });
 
-  get visibleTasks(): readonly ModuleTaskDefinition[] {
-    const matches = this.search(this.taskFilter);
-    return (this.selectedModule?.taskDefinitions ?? [])
+  readonly visibleTasks = computed(() => {
+    const matches = this.search(this.taskFilter());
+    return (this.selectedModule()?.taskDefinitions ?? [])
       .filter((task) => matches(task.abbreviation, task.name, task.description))
       .sort((a, b) =>
         (a.abbreviation ?? '').localeCompare(b.abbreviation ?? '', undefined, {
@@ -123,11 +123,11 @@ export class AddModuleTaskDialogComponent {
           sensitivity: 'base',
         }),
       );
-  }
+  });
 
   selectModule(module: LearningModule): void {
-    this.selectedModule = module;
-    this.taskFilter = '';
+    this.selectedModule.set(module);
+    this.taskFilter.set('');
   }
 
   private search(query: string): (...fields: string[]) => boolean {
