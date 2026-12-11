@@ -40,6 +40,15 @@ interface PlanImage {
   height: number;
 }
 
+const roomFieldLimits = {building: 100, building_name: 255, level: 50, room_code: 255};
+
+function roomTextControl(field: keyof typeof roomFieldLimits) {
+  return new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(roomFieldLimits[field])],
+  });
+}
+
 @Component({
   selector: 'df-room-table-mapper',
   imports: [
@@ -61,22 +70,10 @@ export class RoomTableMapperComponent {
   protected readonly campusStatus = signal('Loading campuses…');
   protected readonly form = new FormGroup({
     campus: new FormControl<Campus | null>(null, Validators.required),
-    building: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(50)],
-    }),
-    buildingName: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)],
-    }),
-    level: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(10)],
-    }),
-    roomCode: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)],
-    }),
+    building: roomTextControl('building'),
+    buildingName: roomTextControl('building_name'),
+    level: roomTextControl('level'),
+    roomCode: roomTextControl('room_code'),
   });
 
   protected readonly buildingStatus = signal('');
@@ -114,22 +111,10 @@ export class RoomTableMapperComponent {
   readonly campusNames = computed(() => new Map(this.campuses().map(({id, name}) => [id, name])));
   readonly roomDetails = new FormGroup({
     campus_id: new FormControl<number | null>(null, Validators.required),
-    building: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)],
-    }),
-    building_name: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)],
-    }),
-    level: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(50)],
-    }),
-    room_code: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(255)],
-    }),
+    building: roomTextControl('building'),
+    building_name: roomTextControl('building_name'),
+    level: roomTextControl('level'),
+    room_code: roomTextControl('room_code'),
   });
   readonly savedRoom: FormControl<SavedRoomLayout | null> = new FormControl(null);
   protected readonly savedStatus = signal('');
@@ -231,7 +216,7 @@ export class RoomTableMapperComponent {
           this.savedStatus.set('Opening saved layout…');
           return this.previewService.openImageRoom(room.campus_id, room.id).pipe(
             switchMap(({layout, image}) =>
-              this.decodeSavedPlan(image).pipe(map((plan) => ({plan, ...layout}))),
+              this.decodePlan(image).pipe(map((plan) => ({plan, ...layout}))),
             ),
             catchError(() => {
               this.savedStatus.set('Unable to open this room layout.');
@@ -273,7 +258,7 @@ export class RoomTableMapperComponent {
     });
   }
 
-  private decodeSavedPlan(blob: Blob): Observable<PlanImage> {
+  private decodePlan(blob: Blob): Observable<PlanImage> {
     return new Observable((subscriber) => {
       const url = URL.createObjectURL(blob);
       const image = new Image();
@@ -442,7 +427,7 @@ export class RoomTableMapperComponent {
     }
   }
 
-  async selectPlan(input: HTMLInputElement): Promise<void> {
+  selectPlan(input: HTMLInputElement): void {
     const file = input.files?.[0];
     input.value = '';
     if (!file) {
@@ -456,30 +441,25 @@ export class RoomTableMapperComponent {
     }
 
     this.loading.set(true);
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    image.src = url;
-    try {
-      await image.decode();
-      if (this.destroyRef.destroyed) {
-        URL.revokeObjectURL(url);
-        return;
-      }
-      const previous = this.plan();
-      this.plan.set({file, url, width: image.naturalWidth, height: image.naturalHeight});
-      if (previous) {
-        URL.revokeObjectURL(previous.url);
-      }
-      this.tables.set([]);
-      this.selectTable(null);
-      this.nextNumber = 1;
-      this.editing.set(true);
-    } catch {
-      URL.revokeObjectURL(url);
-      this.error.set('This image could not be opened. Choose another PNG, JPEG, or SVG.');
-    } finally {
-      this.loading.set(false);
-    }
+    this.decodePlan(file)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loading.set(false)),
+      )
+      .subscribe({
+        next: (plan) => {
+          const previous = this.plan();
+          this.plan.set({...plan, file});
+          if (previous) {
+            URL.revokeObjectURL(previous.url);
+          }
+          this.tables.set([]);
+          this.selectTable(null);
+          this.nextNumber = 1;
+          this.editing.set(true);
+        },
+        error: () => this.error.set('This image could not be opened. Choose another PNG, JPEG, or SVG.'),
+      });
   }
 
   labelSize(label: string, radius: number): number {
