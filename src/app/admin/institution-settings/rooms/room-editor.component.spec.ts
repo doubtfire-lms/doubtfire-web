@@ -2,10 +2,11 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {TestbedHarnessEnvironment} from '@angular/cdk/testing/testbed';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {MatButtonHarness} from '@angular/material/button/testing';
+import {MatDialog} from '@angular/material/dialog';
 import {MatDialogHarness} from '@angular/material/dialog/testing';
 import {MatInputHarness} from '@angular/material/input/testing';
 import {MatMenuHarness} from '@angular/material/menu/testing';
-import {Subject, of} from 'rxjs';
+import {Subject, firstValueFrom, of} from 'rxjs';
 import {LocationRoom} from 'src/app/api/models/locations/location-room';
 import {DEFAULT_ROOM_PLAN_ORIENTATION} from 'src/app/api/models/locations/room-plan-orientation';
 import {CampusLocationsService, RoomPlan} from 'src/app/api/services/campus-locations.service';
@@ -374,6 +375,7 @@ describe('RoomEditorComponent plan source', () => {
     expect(await save.isDisabled()).toBe(true);
     await input.setValue('10');
     await save.click();
+    await firstValueFrom(fixture.debugElement.injector.get(MatDialog).afterAllClosed);
     expect(component.markers()).toEqual([{...first, label: '10'}, second]);
 
     component.removeTable(second.id);
