@@ -45,7 +45,11 @@ const roomFieldLimits = {building: 100, building_name: 255, level: 50, room_code
 function roomTextControl(field: keyof typeof roomFieldLimits) {
   return new FormControl('', {
     nonNullable: true,
-    validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(roomFieldLimits[field])],
+    validators: [
+      Validators.required,
+      Validators.pattern(/\S/),
+      Validators.maxLength(roomFieldLimits[field]),
+    ],
   });
 }
 
@@ -458,7 +462,8 @@ export class RoomTableMapperComponent {
           this.nextNumber = 1;
           this.editing.set(true);
         },
-        error: () => this.error.set('This image could not be opened. Choose another PNG, JPEG, or SVG.'),
+        error: () =>
+          this.error.set('This image could not be opened. Choose another PNG, JPEG, or SVG.'),
       });
   }
 

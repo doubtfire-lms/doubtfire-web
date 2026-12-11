@@ -28,8 +28,8 @@ import {
   RoomTable,
   SavedRoomLayout,
 } from 'src/app/api/services/room-preview.service';
-import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {readDataUrl} from 'src/app/common/blob-data-url';
+import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {SvgLayer, importSvgShapes, readSvgBounds} from './floor-plan-svg-import';
 
 interface Point {
@@ -575,9 +575,7 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
         if (!svg && !file.type.startsWith('image/')) {
           throw new Error(`${file.name} is not an image or SVG.`);
         }
-        const source = await readDataUrl(
-          svg ? file.slice(0, file.size, 'image/svg+xml') : file,
-        );
+        const source = await readDataUrl(svg ? file.slice(0, file.size, 'image/svg+xml') : file);
         const aspect = svg ? this.svgAspect(await file.text()) : await this.imageAspect(source);
         const width = Math.min(FLOOR_WIDTH, FLOOR_HEIGHT * aspect);
         const layer: FloorLayer = {
@@ -606,7 +604,9 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
   }
 
   private svgAspect(text: string): number {
-    const {viewBox: [, , width, height]} = readSvgBounds(text);
+    const {
+      viewBox: [, , width, height],
+    } = readSvgBounds(text);
     return width / height;
   }
 
