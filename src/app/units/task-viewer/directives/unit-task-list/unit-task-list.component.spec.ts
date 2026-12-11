@@ -94,8 +94,9 @@ describe('FUnitTaskListComponent', () => {
 
     const taskRow = fixture.nativeElement.querySelector('mat-list-item') as HTMLElement;
     expect(taskRow).not.toBeNull();
-    expect(taskRow.textContent).toContain('Research Proposal');
-    expect(taskRow.textContent).toContain('P1 - Pass Task');
+    const rowText = taskRow.textContent?.replace(/\s+/g, ' ');
+    expect(rowText).toContain('Research Proposal');
+    expect(rowText).toContain('P1 - Pass Task');
   });
 
   it('switches the selected task when the reused route parameter changes', async () => {
