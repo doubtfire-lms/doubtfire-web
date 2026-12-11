@@ -71,60 +71,64 @@
   </mat-card-content>
 
   @if (!isModuleDashboard) {
-    <mat-card-actions class="w-full justify-between">
-      <div class="space-x-1">
-        <button
-          mat-stroked-button
-          [disabled]="
-            isReadyForFeedback() ||
-            (task?.submissionsNotOpen && !isTutor) ||
-            (task?.blockedByPrerequisiteTasks() && !isTutor) ||
-            (isSubmittedForPortfolio() && !isTutor) ||
-            (task?.definition.staffManagedTask && !canManageStaffTask)
-          "
-          (click)="uploadSubmission()"
-        >
-          Upload Submission
-        </button>
-
-        @if (
-          !isTutor &&
-          task?.submissionsNotOpen &&
-          !task?.definition.staffManagedTask &&
-          task?.canApplyForSubmissionAccess()
-        ) {
-          <button mat-stroked-button (click)="applyForSubmissionAccess()">
-            Request submission access
-          </button>
-        }
-
-        @if (task?.canApplyForExtension()) {
-          <button mat-stroked-button (click)="applyForExtension()">Request extension</button>
-        }
-        @if (
-          task?.inSubmittedState() &&
-          task?.requiresFileUpload() &&
-          (!task?.definition.staffManagedTask || canManageStaffTask)
-        ) {
-          <button
-            mat-stroked-button
-            [disabled]="task?.submissionsNotOpen && !isTutor"
-            (click)="updateFilesInSubmission()"
-          >
-            Upload new files
-          </button>
-        }
-      </div>
-
-      <div>
-        <button aria-label="More task options" mat-icon-button [matMenuTriggerFor]="menu">
-          <mat-icon>more_vert</mat-icon>
-        </button>
-        <div class="flex-1"></div>
-        <mat-menu #menu="matMenu">
-          <button mat-menu-item (click)="openFeedbackAppealModal()">Request Feedback Review</button>
-        </mat-menu>
-      </div>
-    </mat-card-actions>
+    <ng-container [ngTemplateOutlet]="submissionActions" />
   }
 </mat-card>
+
+<ng-template #submissionActions>
+  <mat-card-actions class="w-full justify-between">
+    <div class="space-x-1">
+      <button
+        mat-stroked-button
+        [disabled]="
+          isReadyForFeedback() ||
+          (task?.submissionsNotOpen && !isTutor) ||
+          (task?.blockedByPrerequisiteTasks() && !isTutor) ||
+          (isSubmittedForPortfolio() && !isTutor) ||
+          (task?.definition.staffManagedTask && !canManageStaffTask)
+        "
+        (click)="uploadSubmission()"
+      >
+        Upload Submission
+      </button>
+
+      @if (
+        !isTutor &&
+        task?.submissionsNotOpen &&
+        !task?.definition.staffManagedTask &&
+        task?.canApplyForSubmissionAccess()
+      ) {
+        <button mat-stroked-button (click)="applyForSubmissionAccess()">
+          Request submission access
+        </button>
+      }
+
+      @if (task?.canApplyForExtension()) {
+        <button mat-stroked-button (click)="applyForExtension()">Request extension</button>
+      }
+      @if (
+        task?.inSubmittedState() &&
+        task?.requiresFileUpload() &&
+        (!task?.definition.staffManagedTask || canManageStaffTask)
+      ) {
+        <button
+          mat-stroked-button
+          [disabled]="task?.submissionsNotOpen && !isTutor"
+          (click)="updateFilesInSubmission()"
+        >
+          Upload new files
+        </button>
+      }
+    </div>
+
+    <div>
+      <button aria-label="More task options" mat-icon-button [matMenuTriggerFor]="menu">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <div class="flex-1"></div>
+      <mat-menu #menu="matMenu">
+        <button mat-menu-item (click)="openFeedbackAppealModal()">Request Feedback Review</button>
+      </mat-menu>
+    </div>
+  </mat-card-actions>
+</ng-template>

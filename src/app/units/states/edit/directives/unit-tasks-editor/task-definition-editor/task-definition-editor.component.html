@@ -26,8 +26,66 @@
     </div>
   </aside>
 
+  @let readOnly = !!taskDefinition.moduleTaskDefinitionId;
+  <ng-template #teachingSettings>
+    <section
+      #sectionElement
+      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
+      data-section-id="task-learning-outcomes"
+    >
+      <h3>Task Learning Outcomes</h3>
+      <p class="pb-1 font-normal text-gray-500">Add learning outcomes for this task</p>
+      <f-learning-outcome-editor [context]="taskDefinition"></f-learning-outcome-editor>
+    </section>
+    <mat-divider class="my-[25px]"></mat-divider>
+
+    <section
+      #sectionElement
+      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
+      data-section-id="inbox"
+    >
+      <h3>Inbox</h3>
+      <p class="pb-1 font-normal text-gray-500">
+        Who assesses {{ unit.hasGroupwork() && !readOnly ? 'and submits ' : '' }}this task?
+      </p>
+      <f-task-definition-who [taskDefinition]="taskDefinition"></f-task-definition-who>
+      @if (readOnly) {
+        <p class="mt-3 mb-0 text-sm text-amber-800">
+          The assessment restriction is managed in the learning module.
+        </p>
+      }
+    </section>
+    <mat-divider class="my-[25px]"></mat-divider>
+
+    <section
+      #sectionElement
+      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
+      data-section-id="submission-open-date"
+    >
+      <h3>Submission Open Date</h3>
+      <p class="pb-1 font-normal text-gray-500">
+        Set the earliest date students can submit this task. Students cannot submit before this
+        date, preventing submissions too early in the semester.
+      </p>
+      <f-task-definition-submission-date
+        [taskDefinition]="taskDefinition"
+      ></f-task-definition-submission-date>
+    </section>
+    <mat-divider class="my-[25px]"></mat-divider>
+
+    <section
+      #sectionElement
+      class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
+      data-section-id="due-dates"
+    >
+      <h3>Due Dates</h3>
+      <p class="pb-1 font-normal text-gray-500">When is the task due?</p>
+      <f-task-definition-dates [taskDefinition]="taskDefinition"></f-task-definition-dates>
+    </section>
+    <mat-divider class="my-[25px]"></mat-divider>
+  </ng-template>
+
   <div #sectionScrollContainer class="w-full min-w-0 flex-1 pr-0.5 pb-28 md:pb-40">
-    @let readOnly = !!taskDefinition.moduleTaskDefinitionId;
     <ng-template #managedNote>
       @if (readOnly) {
         <p class="mt-3 mb-0 text-sm text-amber-800">Managed in the learning module.</p>
@@ -59,61 +117,7 @@
     <mat-divider class="my-[25px]"></mat-divider>
 
     @if (!unit.learningModule) {
-      <section
-        #sectionElement
-        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="task-learning-outcomes"
-      >
-        <h3>Task Learning Outcomes</h3>
-        <p class="pb-1 font-normal text-gray-500">Add learning outcomes for this task</p>
-        <f-learning-outcome-editor [context]="taskDefinition"></f-learning-outcome-editor>
-      </section>
-      <mat-divider class="my-[25px]"></mat-divider>
-
-      <section
-        #sectionElement
-        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="inbox"
-      >
-        <h3>Inbox</h3>
-        <p class="pb-1 font-normal text-gray-500">
-          Who assesses {{ unit.hasGroupwork() && !readOnly ? 'and submits ' : '' }}this task?
-        </p>
-        <f-task-definition-who [taskDefinition]="taskDefinition"></f-task-definition-who>
-        @if (readOnly) {
-          <p class="mt-3 mb-0 text-sm text-amber-800">
-            The assessment restriction is managed in the learning module.
-          </p>
-        }
-      </section>
-      <mat-divider class="my-[25px]"></mat-divider>
-
-      <section
-        #sectionElement
-        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="submission-open-date"
-      >
-        <h3>Submission Open Date</h3>
-        <p class="pb-1 font-normal text-gray-500">
-          Set the earliest date students can submit this task. Students cannot submit before this
-          date, preventing submissions too early in the semester.
-        </p>
-        <f-task-definition-submission-date
-          [taskDefinition]="taskDefinition"
-        ></f-task-definition-submission-date>
-      </section>
-      <mat-divider class="my-[25px]"></mat-divider>
-
-      <section
-        #sectionElement
-        class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
-        data-section-id="due-dates"
-      >
-        <h3>Due Dates</h3>
-        <p class="pb-1 font-normal text-gray-500">When is the task due?</p>
-        <f-task-definition-dates [taskDefinition]="taskDefinition"></f-task-definition-dates>
-      </section>
-      <mat-divider class="my-[25px]"></mat-divider>
+      <ng-container [ngTemplateOutlet]="teachingSettings" />
     }
 
     <section

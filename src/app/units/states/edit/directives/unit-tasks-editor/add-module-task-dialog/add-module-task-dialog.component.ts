@@ -77,17 +77,22 @@ export class AddModuleTaskDialogComponent {
 
   readonly selection = computed(() => {
     const tasks = new Map(this.manuallySelected());
+    const visited: Set<number> = new Set();
     const requiredTaskIds: Set<number> = new Set();
     const definitions = this.definitions();
+    const pending = [...tasks.values()].flatMap((task) => task.prerequisite_ids);
 
-    for (const task of this.manuallySelected().values()) {
-      for (const id of this.prerequisiteIds(task, definitions)) {
-        const prerequisite = definitions.get(id);
-        if (!prerequisite || this.addedTaskIds.has(id)) {
-          continue;
-        }
-        tasks.set(id, prerequisite);
+    while (pending.length) {
+      const id = pending.pop();
+      const prerequisite = definitions.get(id);
+      if (!prerequisite || visited.has(id)) {
+        continue;
+      }
+      visited.add(id);
+      pending.push(...prerequisite.prerequisite_ids);
+      if (!this.addedTaskIds.has(id)) {
         requiredTaskIds.add(id);
+        tasks.set(id, prerequisite);
       }
     }
 
@@ -190,24 +195,5 @@ export class AddModuleTaskDialogComponent {
           this.importError.set(typeof error === 'string' ? error : 'Could not add module tasks.');
         },
       });
-  }
-
-  private prerequisiteIds(
-    task: ModuleTaskDefinition,
-    definitions: ReadonlyMap<number, ModuleTaskDefinition>,
-  ): ReadonlySet<number> {
-    const required: Set<number> = new Set();
-    const pending = [...task.prerequisite_ids];
-    while (pending.length) {
-      const id = pending.pop();
-      if (id === task.id || required.has(id)) {
-        continue;
-      }
-      required.add(id);
-      definitions
-        .get(id)
-        ?.prerequisite_ids.forEach((prerequisiteId) => pending.push(prerequisiteId));
-    }
-    return required;
   }
 }

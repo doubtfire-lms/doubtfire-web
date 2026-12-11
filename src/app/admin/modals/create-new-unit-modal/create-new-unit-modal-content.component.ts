@@ -24,15 +24,8 @@ export class CreateNewUnitModalContentComponent implements OnInit {
     private userService: UserService,
     private router: Router,
   ) {}
-  private readonly kind = inject<{kind?: 'unit' | 'module'}>(MAT_DIALOG_DATA, {optional: true})
-    ?.kind;
-  learningModule = this.kind === 'module';
+  readonly learningModule = inject<{kind: 'unit' | 'module'}>(MAT_DIALOG_DATA).kind === 'module';
   showDates = false;
-
-  get canChooseModule(): boolean {
-    const role = this.userService.currentUser?.role;
-    return !this.kind && (role === 'Admin' || role === 'Convenor');
-  }
 
   startDate: Date;
   endDate: Date;
@@ -41,7 +34,7 @@ export class CreateNewUnitModalContentComponent implements OnInit {
   teachingPeriods: TeachingPeriod[];
 
   ngOnInit(): void {
-    if (this.kind !== 'module') {
+    if (!this.learningModule) {
       this.teachingPeriodsService.fetchAll().subscribe((teachingPeriods) => {
         this.teachingPeriods = teachingPeriods;
       });

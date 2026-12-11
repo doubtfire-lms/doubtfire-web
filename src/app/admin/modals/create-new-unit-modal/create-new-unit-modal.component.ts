@@ -10,7 +10,7 @@ import {CreateNewUnitModalContentComponent} from './create-new-unit-modal-conten
 })
 export class CreateNewUnitModal {
   constructor(public dialog: MatDialog) {}
-  public show(kind?: 'unit' | 'module'): void {
+  public show(kind: 'unit' | 'module'): void {
     this.dialog.open(CreateNewUnitModalContentComponent, {
       data: {kind},
       width: '500px',
