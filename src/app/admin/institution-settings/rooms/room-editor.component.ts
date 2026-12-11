@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   OnInit,
   TemplateRef,
   computed,
@@ -70,6 +71,7 @@ function samePlanPoint(a: PlanPoint, b: PlanPoint): boolean {
   ],
   templateUrl: 'room-editor.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {'(window:keydown.escape)': 'cancelOutline($event)'},
 })
 export class RoomEditorComponent implements OnInit {
   private readonly api = inject(CampusLocationsService);
@@ -78,6 +80,7 @@ export class RoomEditorComponent implements OnInit {
   private readonly confirmation = inject(ConfirmationModalService);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly tableNumberDialog =
     viewChild.required<TemplateRef<unknown>>('tableNumberDialog');
   private readonly saved = signal<Record<RoomPlan['source'], RoomPlan | null>>({
@@ -245,6 +248,22 @@ export class RoomEditorComponent implements OnInit {
     this.addingTables.set(false);
     this.selectedTableId.set(null);
     this.outline.set({mode, points: mode === 'edit-outline' ? [...this.mask()] : []});
+  }
+
+  cancelOutline(event?: Event): void {
+    const target = event?.target;
+    if (
+      this.busy() ||
+      !this.outline() ||
+      event?.defaultPrevented ||
+      (target instanceof Element &&
+        target !== target.ownerDocument.body &&
+        !this.elementRef.nativeElement.contains(target))
+    ) {
+      return;
+    }
+    event?.preventDefault();
+    this.outline.set(null);
   }
 
   startPlanOrientation(): void {

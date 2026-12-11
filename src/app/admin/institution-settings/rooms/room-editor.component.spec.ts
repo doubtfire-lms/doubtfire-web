@@ -494,6 +494,27 @@ describe('RoomEditorComponent plan source', () => {
     expect(component.hasUnsavedChanges()).toBe(false);
   });
 
+  it('discards the outline draft on Escape without saving', () => {
+    const component = openRoom({
+      id: 1,
+      lock_version: 2,
+      source: 'floor',
+      mask_points: floorMask,
+      tables: [],
+    });
+    component.startOutline('edit-outline');
+    component.changeOutline(floorMask.map(({x, y}) => ({x: Math.max(0.1, x), y})));
+    fixture.detectChanges();
+    const canvas: SVGSVGElement = fixture.nativeElement.querySelector('f-plan-canvas svg');
+    const escape = new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true});
+    canvas.dispatchEvent(escape);
+
+    expect(escape.defaultPrevented).toBe(true);
+    expect(component.outline()).toBeNull();
+    expect(component.mask()).toEqual(floorMask);
+    expect(saveRoomPlan).not.toHaveBeenCalled();
+  });
+
   it('creates a floor plan when applying the first outline', () => {
     const component = openRoom(null);
     saveRoomPlan.mockReturnValueOnce(
