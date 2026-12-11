@@ -91,10 +91,11 @@ describe('RoomEditorComponent plan source', () => {
     return fixture.componentInstance;
   }
 
-  function button(text: string): HTMLButtonElement {
+  function button(label: string): HTMLButtonElement {
     const card: HTMLElement = fixture.nativeElement;
     return Array.from(card.querySelectorAll('button')).find(
-      (element) => element.textContent?.trim() === text,
+      (element) =>
+        element.getAttribute('aria-label') === label || element.textContent?.trim() === label,
     )!;
   }
 
@@ -452,6 +453,13 @@ describe('RoomEditorComponent plan source', () => {
     saveRoomPlan.mockReturnValueOnce(failedRequest);
     component.startOutline('edit-outline');
     fixture.detectChanges();
+    expect(button('Apply outline').closest('[aria-label="Room outline tools"]')).not.toBeNull();
+    expect(button('Redraw outline').disabled).toBe(false);
+    expect(button('Cancel outline').disabled).toBe(false);
+    expect(button('Add table').disabled).toBe(true);
+    expect(button('Edit room outline').disabled).toBe(true);
+    expect(button('Edit plan orientation').disabled).toBe(true);
+    expect(button('Room plan options').disabled).toBe(true);
     expect(button('Apply outline').disabled).toBe(true);
     component.changeOutline(updatedMask);
     fixture.detectChanges();
@@ -469,7 +477,8 @@ describe('RoomEditorComponent plan source', () => {
       DEFAULT_ROOM_PLAN_ORIENTATION,
     );
     fixture.detectChanges();
-    expect(button('Saving outline…').disabled).toBe(true);
+    expect(button('Apply outline').disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Saving outline…');
     expect(component.mask()).toEqual(floorMask);
 
     failedRequest.error({error: {error: 'Unable to save'}});

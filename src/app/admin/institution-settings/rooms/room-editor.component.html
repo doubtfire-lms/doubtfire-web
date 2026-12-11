@@ -1,18 +1,27 @@
 <mat-card>
   <mat-card-content>
+    @let draft = outline();
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h3 class="m-0">Room plan</h3>
-      @if (outline() === null && rotationDraft() === null && source() && hasUnsavedChanges()) {
+      @if (draft && busy()) {
+        <span class="text-sm text-gray-500" role="status">Saving outline…</span>
+      } @else if (draft?.mode === 'edit-outline' && !canFinishOutline()) {
+        <span class="text-sm" role="status"
+          >Move points to remove overlapping or crossing edges.</span
+        >
+      } @else if (rotationDraft() === null && source() && hasUnsavedChanges()) {
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-sm text-gray-500 italic" role="status">Unsaved changes</span>
-          <button
-            color="primary"
-            mat-raised-button
-            [disabled]="busy() || !planReady() || !tablesValid()"
-            (click)="savePlan()"
-          >
-            Save room plan
-          </button>
+          @if (!draft) {
+            <button
+              color="primary"
+              mat-raised-button
+              [disabled]="busy() || !planReady() || !tablesValid()"
+              (click)="savePlan()"
+            >
+              Save room plan
+            </button>
+          }
         </div>
       }
     </div>
@@ -99,63 +108,6 @@
       </button>
     </mat-menu>
 
-    @if (outline(); as draft) {
-      <div class="flex flex-wrap items-center gap-2">
-        @switch (draft.mode) {
-          @case ('rectangle') {
-            <p class="m-0 flex-1">Drag across the room to draw a rectangle. Hold Alt to pan.</p>
-          }
-          @case ('outline') {
-            <p class="m-0 flex-1">
-              Click each corner, then click either endpoint to close the outline. Shift-drag a point
-              to align it with a neighbour.
-            </p>
-            <button
-              mat-button
-              [disabled]="draft.points.length === 0"
-              (click)="changeOutline(draft.points.slice(0, -1))"
-            >
-              Undo point
-            </button>
-            <button
-              color="primary"
-              mat-raised-button
-              [disabled]="!canFinishOutline()"
-              (click)="closeOutline()"
-            >
-              Close outline
-            </button>
-          }
-          @case ('edit-outline') {
-            <p class="m-0 flex-1">
-              Shift-drag a point to align its edges. Drag an edge to slide it, Shift-click to add a
-              point, or Alt-click a point to remove it.
-            </p>
-            <button mat-button [disabled]="busy()" [matMenuTriggerFor]="outlineOptions">
-              Redraw
-            </button>
-            <button
-              color="primary"
-              mat-raised-button
-              [disabled]="busy() || !canFinishOutline() || !hasUnsavedChanges()"
-              (click)="finishOutline()"
-            >
-              {{ busy() ? 'Saving outline…' : 'Apply outline' }}
-            </button>
-            @if (!canFinishOutline()) {
-              <p class="m-0 basis-full text-sm" role="status">
-                Move points to remove overlapping or crossing edges.
-              </p>
-            }
-          }
-        }
-        @if (hasUnsavedChanges()) {
-          <span class="text-sm text-gray-500 italic" role="status">Unsaved changes</span>
-        }
-        <button mat-button [disabled]="busy()" (click)="outline.set(null)">Cancel outline</button>
-      </div>
-    }
-
     @if (addingTables()) {
       <p class="mt-2 mb-0">Click the plan to place the next table. Drag a table to move it.</p>
     }
@@ -165,7 +117,8 @@
     }
 
     <div class="relative mt-2 min-h-[max(18rem,min(65vh,42rem))]">
-      @if (outline() === null && rotationDraft() === null) {
+      @if (rotationDraft() === null) {
+        @let toolsDisabled = busy() || !!draft;
         <div
           aria-label="Room plan tools"
           class="flex w-fit flex-col items-center gap-1 rounded-lg bg-white p-1 shadow-sm"
@@ -180,7 +133,7 @@
               matTooltipPosition="right"
               type="button"
               [attr.aria-pressed]="addingTables()"
-              [disabled]="busy()"
+              [disabled]="toolsDisabled"
               [matTooltip]="addingTables() ? 'Done adding tables' : 'Add table'"
               (click)="addingTables.set(!addingTables())"
             >
@@ -196,31 +149,92 @@
               }
             </button>
             @if (source() === 'floor') {
-              @if (mask().length) {
-                <button
-                  aria-label="Edit room outline"
-                  mat-icon-button
-                  matTooltip="Edit room outline"
-                  matTooltipPosition="right"
-                  type="button"
-                  [disabled]="busy()"
-                  (click)="startOutline('edit-outline')"
-                >
-                  <mat-icon>border_style</mat-icon>
-                </button>
-              } @else {
-                <button
-                  aria-label="Create room outline"
-                  mat-icon-button
-                  matTooltip="Create room outline"
-                  matTooltipPosition="right"
-                  type="button"
-                  [disabled]="busy()"
-                  [matMenuTriggerFor]="outlineOptions"
-                >
-                  <mat-icon>border_style</mat-icon>
-                </button>
-              }
+              <div class="relative">
+                @if (mask().length) {
+                  <button
+                    aria-label="Edit room outline"
+                    mat-icon-button
+                    matTooltip="Edit room outline"
+                    matTooltipPosition="right"
+                    type="button"
+                    [disabled]="toolsDisabled"
+                    (click)="startOutline('edit-outline')"
+                  >
+                    <mat-icon>border_style</mat-icon>
+                  </button>
+                } @else {
+                  <button
+                    aria-label="Create room outline"
+                    mat-icon-button
+                    matTooltip="Create room outline"
+                    matTooltipPosition="right"
+                    type="button"
+                    [disabled]="toolsDisabled"
+                    [matMenuTriggerFor]="outlineOptions"
+                  >
+                    <mat-icon>border_style</mat-icon>
+                  </button>
+                }
+                @if (draft) {
+                  @let drawing = draft.mode === 'outline';
+                  @let confirmLabel = drawing ? 'Close outline' : 'Apply outline';
+                  <div
+                    aria-label="Room outline tools"
+                    class="absolute -top-1 left-full ml-2 flex flex-col gap-1 rounded-lg bg-white p-1 shadow-sm"
+                    role="group"
+                  >
+                    <button
+                      color="primary"
+                      mat-icon-button
+                      matTooltipPosition="right"
+                      type="button"
+                      [attr.aria-label]="confirmLabel"
+                      [disabled]="
+                        busy() || !canFinishOutline() || (!drawing && !hasUnsavedChanges())
+                      "
+                      [matTooltip]="confirmLabel"
+                      (click)="drawing ? closeOutline() : finishOutline()"
+                    >
+                      <mat-icon>check</mat-icon>
+                    </button>
+                    <button
+                      aria-label="Cancel outline"
+                      mat-icon-button
+                      matTooltip="Cancel outline"
+                      matTooltipPosition="right"
+                      type="button"
+                      [disabled]="busy()"
+                      (click)="outline.set(null)"
+                    >
+                      <mat-icon>close</mat-icon>
+                    </button>
+                    @if (drawing) {
+                      <button
+                        aria-label="Undo point"
+                        mat-icon-button
+                        matTooltip="Undo point"
+                        matTooltipPosition="right"
+                        type="button"
+                        [disabled]="busy() || draft.points.length === 0"
+                        (click)="changeOutline(draft.points.slice(0, -1))"
+                      >
+                        <mat-icon>undo</mat-icon>
+                      </button>
+                    }
+                    <button
+                      aria-label="Redraw outline"
+                      mat-icon-button
+                      matTooltip="Redraw outline"
+                      matTooltipPosition="right"
+                      type="button"
+                      [disabled]="busy()"
+                      [matMenuTriggerFor]="outlineOptions"
+                    >
+                      <mat-icon>restart_alt</mat-icon>
+                    </button>
+                  </div>
+                }
+              </div>
             }
             <button
               aria-label="Edit plan orientation"
@@ -228,7 +242,7 @@
               matTooltip="Edit plan orientation"
               matTooltipPosition="right"
               type="button"
-              [disabled]="busy()"
+              [disabled]="toolsDisabled"
               (click)="startPlanOrientation()"
             >
               <mat-icon>rotate_right</mat-icon>
@@ -240,7 +254,7 @@
             matTooltip="Room plan options"
             matTooltipPosition="right"
             type="button"
-            [disabled]="busy()"
+            [disabled]="toolsDisabled"
             [matMenuTriggerFor]="planOptions"
           >
             <mat-icon>layers</mat-icon>

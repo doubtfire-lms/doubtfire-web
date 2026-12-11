@@ -5,10 +5,10 @@
     tabindex="0"
     [attr.aria-label]="
       mode() === 'preview'
-        ? 'Plan preview. Scroll to zoom and drag to pan.'
-        : mode() === 'rectangle'
-          ? 'Plan canvas. Drag to draw a rectangle. Hold Alt to pan or use the arrow keys and Enter to set the corners.'
-          : 'Plan canvas. Scroll to zoom, drag to pan, or use the arrow keys and Enter to place a point.'
+        ? 'Plan preview'
+        : mode() === 'tables'
+          ? 'Table placement canvas'
+          : 'Room outline editor'
     "
     [attr.viewBox]="viewBox()"
     [class.cursor-crosshair]="!panning() && mode() !== 'preview'"
