@@ -52,9 +52,7 @@ export class ProgressDashboardComponent implements OnInit {
       this.project.unit.gradeDefinitions.map((definition) => [definition.value, definition.label]),
     );
     this.updateTaskCompletionValues();
-    if (!this.project.unit.learningModule) {
-      this.project.refreshBurndownChartData();
-    }
+    this.project?.refreshBurndownChartData();
     this.contentLinks = [...this.project.unit.contentLinks];
   }
 

@@ -44,9 +44,6 @@ export class Project extends Entity {
   public requiredModuleTasks: Record<number, string[]> = {};
   public moduleTaskPlacements: Record<number, ModuleTaskPlacement[]> = {};
 
-  public get canPlanTaskDates(): boolean {
-    return this.unit.learningModule || this.unit.allowFlexibleDates;
-  }
   public submittedGrade: number; //TODO: range
 
   public enrolled: boolean;

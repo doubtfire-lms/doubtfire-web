@@ -23,9 +23,7 @@ describe('AddModuleTaskDialogComponent', () => {
 
   beforeEach(() => {
     const module = new LearningModule();
-    for (const task of [mt2, mt3, mt4, mt5, mt6]) {
-      module.taskDefinitionsCache.add(task);
-    }
+    module.taskDefinitions = [mt2, mt3, mt4, mt5, mt6];
     close.mockClear();
     placeModuleTasks.mockReset();
     unit = new Unit();
@@ -105,10 +103,12 @@ describe('AddModuleTaskDialogComponent', () => {
   });
 
   function createTask(id: number, prerequisiteIds: number[] = []): ModuleTaskDefinition {
-    return Object.assign(new ModuleTaskDefinition(), {
+    return {
       id,
       abbreviation: `MT${id}`,
-      prerequisiteIds,
-    });
+      name: `Task ${id}`,
+      description: '',
+      prerequisite_ids: prerequisiteIds,
+    };
   }
 });

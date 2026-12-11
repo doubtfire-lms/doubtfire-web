@@ -155,7 +155,7 @@ export class AddModuleTaskDialogComponent {
 
   prerequisiteCodes(task: ModuleTaskDefinition): string {
     const definitions = this.definitions();
-    return task.prerequisiteIds
+    return task.prerequisite_ids
       .map((id) => definitions.get(id)?.abbreviation)
       .filter(Boolean)
       .join(', ');
@@ -197,7 +197,7 @@ export class AddModuleTaskDialogComponent {
     definitions: ReadonlyMap<number, ModuleTaskDefinition>,
   ): ReadonlySet<number> {
     const required: Set<number> = new Set();
-    const pending = [...task.prerequisiteIds];
+    const pending = [...task.prerequisite_ids];
     while (pending.length) {
       const id = pending.pop();
       if (id === task.id || required.has(id)) {
@@ -206,7 +206,7 @@ export class AddModuleTaskDialogComponent {
       required.add(id);
       definitions
         .get(id)
-        ?.prerequisiteIds.forEach((prerequisiteId) => pending.push(prerequisiteId));
+        ?.prerequisite_ids.forEach((prerequisiteId) => pending.push(prerequisiteId));
     }
     return required;
   }

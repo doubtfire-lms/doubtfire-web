@@ -77,16 +77,6 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   private sectionChangesSubscription?: Subscription;
   private overseerEnabledSubscription?: Subscription;
   private readonly scrollTopOffsetPx: number = 112;
-  private readonly moduleManagedSections: ReadonlySet<TaskDefinitionSectionId> = new Set([
-    'upload-requirements',
-    'task-resources',
-    'prerequisite-tasks',
-    'discussion-prompts',
-    'task-assessment-automation',
-    'scorm-test',
-    'optional-settings',
-  ]);
-
   constructor(
     private taskDefinitionService: TaskDefinitionService,
     private alerts: AlertService,
@@ -127,9 +117,7 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
   public get visibleSections(): TaskDefinitionSection[] {
     return this.sectionList.filter(
       (section) =>
-        (this.overseerEnabled ||
-          this.isModuleManagedSection(section.id) ||
-          section.id !== 'task-assessment-automation') &&
+        (this.showOverseer || section.id !== 'task-assessment-automation') &&
         (!this.unit?.learningModule ||
           !['inbox', 'submission-open-date', 'due-dates', 'task-learning-outcomes'].includes(
             section.id,
@@ -137,10 +125,8 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
     );
   }
 
-  public isModuleManagedSection(sectionId: TaskDefinitionSectionId): boolean {
-    return (
-      !!this.taskDefinition?.moduleTaskDefinitionId && this.moduleManagedSections.has(sectionId)
-    );
+  public get showOverseer(): boolean {
+    return this.overseerEnabled || !!this.taskDefinition?.moduleTaskDefinitionId;
   }
 
   public scrollToSection(sectionId: TaskDefinitionSectionId) {

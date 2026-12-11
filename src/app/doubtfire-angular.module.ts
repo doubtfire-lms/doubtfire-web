@@ -157,8 +157,6 @@ import {GroupService} from './api/services/group.service';
 import {LearningModuleService} from './api/services/learning-module.service';
 import {LtiService} from './api/services/lti.service';
 import {MarkingSessionService} from './api/services/marking-session.service';
-import {ModuleTaskDefinitionService} from './api/services/module-task-definition.service';
-import {ModuleTaskService} from './api/services/module-task.service';
 import {NotificationSettingsService} from './api/services/notification-settings.service';
 import {NotificationService} from './api/services/notification.service';
 import {OverseerStepResultService} from './api/services/overseer-step-result.service';
@@ -781,8 +779,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     UnitRoleService,
     LearningOutcomeService,
     LearningModuleService,
-    ModuleTaskDefinitionService,
-    ModuleTaskService,
     TaskDefinitionService,
     TeachingPeriodService,
     TiiActionService,
