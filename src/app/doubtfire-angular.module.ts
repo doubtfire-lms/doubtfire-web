@@ -247,6 +247,7 @@ import {SettingCheckboxComponent} from './common/setting-checkbox/setting-checkb
 import {SettingToggleComponent} from './common/setting-toggle/setting-toggle.component';
 import {StatusIconComponent} from './common/status-icon/status-icon.component';
 import {SubmissionFileStackComponent} from './common/submission-file-stack/submission-file-stack.component';
+import {SubmissionFileUploadComponent} from './common/submission-file-upload/submission-file-upload.component';
 import {SubmissionFilesDownloadComponent} from './common/submission-files-download/submission-files-download.component';
 import {SuccessCloseComponent} from './common/success-close/success-close.component';
 import {TaskFileViewerComponent} from './common/task-file-viewer/task-file-viewer.component';
@@ -344,6 +345,7 @@ import {ScormExtensionCommentComponent} from './tasks/task-comments-viewer/scorm
 import {SubmissionCommentComponent} from './tasks/task-comments-viewer/submission-comment/submission-comment.component';
 import {TaskAssessmentCommentComponent} from './tasks/task-comments-viewer/task-assessment-comment/task-assessment-comment.component';
 import {TaskCommentsViewerComponent} from './tasks/task-comments-viewer/task-comments-viewer.component';
+import {TaskPresenceBannerComponent} from './tasks/task-presence-banner/task-presence-banner.component';
 import {UnitStudentEnrolmentModalComponent} from './units/modals/unit-student-enrolment-modal/unit-student-enrolment-modal.component';
 import {UnitTutorialModalComponent} from './units/modals/unit-tutorial-modal/unit-tutorial-modal.component';
 import {AnalyticsTutorTimesComponent} from './units/states/analytics/directives/analytics-tutor-times/analytics-tutor-times.component';
@@ -572,6 +574,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     TaskDescriptionCardComponent,
     StatusIconComponent,
     TaskCommentsViewerComponent,
+    TaskPresenceBannerComponent,
     UserIconComponent,
     AudioPlayerComponent,
     ProjectProgressDashboardComponent,
@@ -732,6 +735,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     GroupSelectorComponent,
     GroupSetManagerComponent,
     FileUploaderComponent,
+    SubmissionFileUploadComponent,
     PortfolioWelcomeStepComponent,
     PortfolioLearningSummaryReportStepComponent,
     PortfolioAddExtraFilesStepComponent,
