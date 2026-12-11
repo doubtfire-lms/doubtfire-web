@@ -66,14 +66,14 @@
         @if (loading) {
           <ng-container *ngTemplateOutlet="TaskListSkeleton"></ng-container>
         } @else if (taskData) {
-          <f-staff-task-list
+          <df-staff-task-list
             [filters]="filters"
             [isNarrow]="narrowTaskInbox"
             [taskData]="taskData"
             [unit]="unit"
             [unitRole]="unitRole"
             [viewType]="viewType"
-          ></f-staff-task-list>
+          ></df-staff-task-list>
         }
       </div>
       @if (subs$ | async) {
@@ -177,14 +177,14 @@
       @if (loading) {
         <ng-container *ngTemplateOutlet="TaskListSkeleton"></ng-container>
       } @else if (taskData) {
-        <f-staff-task-list
+        <df-staff-task-list
           [filters]="filters"
           [isNarrow]="false"
           [taskData]="taskData"
           [unit]="unit"
           [unitRole]="unitRole"
           [viewType]="viewType"
-        ></f-staff-task-list>
+        ></df-staff-task-list>
       }
     </div>
     <div

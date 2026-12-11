@@ -35,9 +35,9 @@
       </div>
     </div>
   </div>
-  <!-- <f-unit-tutorials-list [unit]="unit"></f-unit-tutorials-list> -->
+  <!-- <df-unit-tutorials-list [unit]="unit"></df-unit-tutorials-list> -->
   @for (stream of unit.tutorialStreams; track stream) {
-    <f-unit-tutorials-list [stream]="stream" [unit]="unit"></f-unit-tutorials-list>
+    <df-unit-tutorials-list [stream]="stream" [unit]="unit"></df-unit-tutorials-list>
   } @empty {
     <div class="no-tutorials container mx-auto">
       <div class="mx-auto flex max-w-4xl flex-col items-center justify-center">

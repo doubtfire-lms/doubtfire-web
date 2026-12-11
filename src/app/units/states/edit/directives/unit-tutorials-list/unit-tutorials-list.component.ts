@@ -15,7 +15,7 @@ import {AlertService} from 'src/app/common/services/alert.service';
 import {UnitTutorialModalService} from 'src/app/units/modals/unit-tutorial-modal/unit-tutorial-modal.service';
 
 @Component({
-  selector: 'f-unit-tutorials-list',
+  selector: 'df-unit-tutorials-list',
   templateUrl: 'unit-tutorials-list.component.html',
   styleUrls: ['unit-tutorials-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,

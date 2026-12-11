@@ -112,7 +112,7 @@ const DEFAULT_SORT_BY_VIEW: Partial<Record<StaffTaskListViewType, typeof WAITING
 };
 
 @Component({
-  selector: 'f-staff-task-list',
+  selector: 'df-staff-task-list',
   templateUrl: './staff-task-list.component.html',
   styleUrls: ['./staff-task-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
