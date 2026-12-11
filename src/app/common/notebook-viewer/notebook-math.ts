@@ -1,4 +1,5 @@
 import katex from 'katex';
+import {readDataUrl} from '../blob-data-url';
 
 export interface NotebookMath {
   styles: string | null;
@@ -35,15 +36,6 @@ async function fetchAsset(path: string): Promise<Blob> {
   return response.blob();
 }
 
-function dataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result as string);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
-
 // The notebook iframe only allows data: fonts, so KaTeX's fonts are inlined into its stylesheet.
 async function loadStyles(): Promise<string> {
   const css = await (await fetchAsset('katex.min.css')).text();
@@ -55,7 +47,7 @@ async function loadStyles(): Promise<string> {
     await Promise.all(
       Array.from(files, async (file) => {
         const font = new Blob([await fetchAsset(`fonts/${file}`)], {type: 'font/woff2'});
-        return [file, await dataUrl(font)] as const;
+        return [file, await readDataUrl(font)] as const;
       }),
     ),
   );
