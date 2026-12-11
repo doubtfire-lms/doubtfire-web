@@ -77,22 +77,18 @@
 
       <div class="relative w-full min-w-0 flex-1">
         @let switchingLocation = (loadingFloor() || loadingRoom()) && panel() !== 'new-floor';
-        @let loadingPlan = switchingLocation && loadingRoomPlan();
-        @if (loadingPlan) {
+        @if (switchingLocation) {
           <div class="absolute inset-0 z-20 grid place-items-center">
-            <mat-spinner aria-label="Loading room plan" diameter="40" strokeWidth="3" />
+            <mat-spinner
+              diameter="40"
+              strokeWidth="3"
+              [attr.aria-label]="loadingRoomPlan() ? 'Loading room plan' : 'Loading floor plan'"
+            />
           </div>
-        } @else if (switchingLocation) {
-          <p
-            class="pointer-events-none absolute top-2 right-2 z-20 m-0 rounded-md bg-white px-3 py-1.5 text-sm shadow-sm"
-            role="status"
-          >
-            {{ loadingFloor() ? 'Loading floor…' : 'Loading room plan…' }}
-          </p>
         }
         <div
           [attr.inert]="switchingLocation ? '' : null"
-          [class.invisible]="loadingPlan"
+          [class.invisible]="switchingLocation"
           [class.min-h-105]="switchingLocation && !floorLoaded()"
         >
           @switch (panel()) {
