@@ -29,6 +29,7 @@ import {
 } from './plan-canvas-bounds';
 import {
   OutlineMode,
+  outlineLabelPosition,
   pointInRoomOutline,
   pointOnEdge,
   rectangleOutline,
@@ -37,6 +38,12 @@ import {
 } from './room-outline';
 
 export type FloorLayerPreview = FloorLayer & PlanImage & {contentType?: string};
+
+export interface FloorRoomOutline {
+  id: number;
+  label: string;
+  points: PlanPoint[];
+}
 
 interface PlanViewSource {
   frame: PlanBounds;
@@ -55,6 +62,7 @@ let nextCanvasId = 0;
 const FITTED_VIEW = {x: 0, y: 0, zoom: 1};
 const DRAG_THRESHOLD = 4;
 const TABLE_ACTION_SIZE = 36;
+const ROOM_OUTLINE_COLORS = ['#1d4ed8', '#047857', '#7e22ce', '#b45309', '#be185d', '#0e7490'];
 
 @Component({
   selector: 'f-plan-canvas',
@@ -84,12 +92,14 @@ export class PlanCanvasComponent {
   readonly highlightedImageUrl = input<string | null>(null);
   readonly leftInset = input(0);
   readonly mask = input<PlanPoint[]>([]);
+  readonly roomOutlines = input<FloorRoomOutline[]>([]);
   readonly tables = input<RoomTable[]>([]);
   readonly tablesMovable = input(false);
   readonly activeTable = input<number | null>(null);
   readonly orientation = input(DEFAULT_ROOM_PLAN_ORIENTATION);
   readonly mode = input<'preview' | 'tables' | OutlineMode>('preview');
   readonly placePoint = output<PlanPoint>();
+  readonly selectRoom = output<number>();
   readonly selectTable = output<number | null>();
   readonly editTable = output<number>();
   readonly deleteTable = output<number>();
@@ -125,6 +135,21 @@ export class PlanCanvasComponent {
       .map(({x, y}) => `${x * SIZE},${y * SIZE}`)
       .join(' '),
   );
+  readonly floorOutlineOverlays = computed(() =>
+    this.roomOutlines().map(({id, label, points}) => {
+      const {x, y} = outlineLabelPosition(points);
+      return {
+        id,
+        label,
+        color: ROOM_OUTLINE_COLORS[id % ROOM_OUTLINE_COLORS.length],
+        x: x * SIZE,
+        y: y * SIZE,
+        shape: points.map((point) => `${point.x * SIZE},${point.y * SIZE}`).join(' '),
+      };
+    }),
+  );
+  readonly outlineLabelSize = computed(() => this.canvasDistance(13));
+  readonly outlineLabelHalo = computed(() => this.canvasDistance(3));
   readonly cropped = computed(
     () => (this.mode() === 'preview' || this.mode() === 'tables') && this.mask().length >= 3,
   );
@@ -808,6 +833,15 @@ export class PlanCanvasComponent {
       default:
         return undefined;
     }
+  }
+
+  openRoom(event: Event, id: number): void {
+    event.stopPropagation();
+    event.preventDefault();
+    if (event instanceof MouseEvent && event.detail > 0 && this.ignorePointerClick) {
+      return;
+    }
+    this.selectRoom.emit(id);
   }
 
   selectMarker(event: Event, id: number): void {

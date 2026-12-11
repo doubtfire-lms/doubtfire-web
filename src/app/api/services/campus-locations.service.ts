@@ -106,9 +106,12 @@ export class CampusLocationsService {
 
   getFloor(location: FloorLocation) {
     return this.http
-      .get<BuildingFloor & {layers: FloorLayer[]; rooms: {id: number; room_code: string}[]}>(
-        this.floorUrl(location),
-      )
+      .get<
+        BuildingFloor & {
+          layers: FloorLayer[];
+          rooms: {id: number; room_code: string; floor_outline?: PlanPoint[]}[];
+        }
+      >(this.floorUrl(location))
       .pipe(
         map(({rooms, ...floor}) => ({
           ...floor,

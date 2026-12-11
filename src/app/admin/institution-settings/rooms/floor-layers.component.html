@@ -237,6 +237,8 @@
             class="mt-2 block"
             [highlightedImageUrl]="highlightedImageUrl()"
             [images]="preview()"
+            [roomOutlines]="roomOutlines()"
+            (selectRoom)="selectRoom.emit($event)"
           />
         </div>
       </div>

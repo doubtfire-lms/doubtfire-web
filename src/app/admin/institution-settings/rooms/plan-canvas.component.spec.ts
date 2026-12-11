@@ -40,6 +40,82 @@ describe('PlanCanvasComponent', () => {
     expect(clip?.querySelector('polygon')?.getAttribute('points')).toBe('200,200 600,200 600,600');
   });
 
+  it('renders differently colored outlines and labels without cropping the floor', () => {
+    fixture.componentRef.setInput('roomOutlines', [
+      {
+        id: 1,
+        label: '101',
+        points: [
+          {x: 0.1, y: 0.1},
+          {x: 0.4, y: 0.1},
+          {x: 0.1, y: 0.4},
+        ],
+      },
+      {
+        id: 2,
+        label: '102',
+        points: [
+          {x: 0.6, y: 0.6},
+          {x: 0.9, y: 0.6},
+          {x: 0.6, y: 0.9},
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const canvas: SVGSVGElement = fixture.nativeElement.querySelector('svg');
+    const [first, second] = canvas.querySelectorAll('polygon');
+    expect(first.getAttribute('points')).toBe('100,100 400,100 100,400');
+    expect(first.getAttribute('stroke')).not.toBe(second.getAttribute('stroke'));
+    expect(
+      Array.from(canvas.querySelectorAll('text'), (label) => label.textContent?.trim()),
+    ).toEqual(['101', '102']);
+    expect(canvas.querySelector('clipPath')).toBeNull();
+  });
+
+  it('opens a room by click or keyboard and pans without opening it', () => {
+    fixture.componentRef.setInput('roomOutlines', [
+      {
+        id: 1,
+        label: '101',
+        points: [
+          {x: 0.1, y: 0.1},
+          {x: 0.4, y: 0.1},
+          {x: 0.1, y: 0.4},
+        ],
+      },
+    ]);
+    const select = vi.fn();
+    fixture.componentInstance.selectRoom.subscribe(select);
+    fixture.detectChanges();
+
+    const canvas = canvasWithScreenCoordinates();
+    const room = canvas.querySelector<SVGPolygonElement>('[aria-label="Open room 101"]')!;
+    const down = {
+      isPrimary: true,
+      pointerId: 1,
+      button: 0,
+      clientX: 150,
+      clientY: 150,
+      bubbles: true,
+    };
+    const moved = {...down, clientX: 210};
+    const initialTransform = fixture.componentInstance.viewTransform();
+    room.dispatchEvent(new PointerEvent('pointerdown', down));
+    room.dispatchEvent(new PointerEvent('pointermove', moved));
+    room.dispatchEvent(new PointerEvent('pointerup', moved));
+    room.dispatchEvent(new MouseEvent('click', {...moved, detail: 1}));
+
+    expect(fixture.componentInstance.viewTransform()).not.toBe(initialTransform);
+    expect(select).not.toHaveBeenCalled();
+
+    room.dispatchEvent(new PointerEvent('pointerdown', down));
+    room.dispatchEvent(new PointerEvent('pointerup', down));
+    room.dispatchEvent(new MouseEvent('click', {...down, detail: 1}));
+    room.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+    expect(select.mock.calls).toEqual([[1], [1]]);
+  });
+
   it('fits the outer painted bounds of all visible layers with a 25 pixel margin', () => {
     const floor = {url: 'floor', rotation: 270, scale: 1, offset_x: 0, offset_y: 0, opacity: 1};
     const furniture = {...floor, url: 'furniture', rotation: 0, offset_x: 0.15, offset_y: 0.05};

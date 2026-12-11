@@ -134,6 +134,7 @@
                       [location]="location"
                       [room]="room"
                       (busyChange)="childBusy.set($event)"
+                      (floorOutlineChange)="updateRoomOutline(room.id, $event)"
                     />
                   }
                 }
@@ -264,10 +265,12 @@
                     <f-floor-layers
                       [layers]="layers()"
                       [location]="activeLocation"
+                      [roomOutlines]="floorRoomOutlines()"
                       (busyChange)="childBusy.set($event)"
                       (layerAdded)="addLayer($event)"
                       (layerRemoved)="removeLayer($event)"
                       (layerUpdated)="updateLayer($event)"
+                      (selectRoom)="selectRoom($event)"
                     />
                   }
                 }

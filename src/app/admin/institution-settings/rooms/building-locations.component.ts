@@ -24,6 +24,7 @@ import {
   FloorDetails,
   FloorLayer,
   FloorLocation,
+  PlanPoint,
 } from 'src/app/api/services/campus-locations.service';
 import {LocationRoomService} from 'src/app/api/services/locations/location-room.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
@@ -108,7 +109,21 @@ export class BuildingLocationsComponent {
     })),
   );
   readonly roomItems = computed(() =>
-    this.rooms().map(({id, roomCode}) => ({id, title: roomCode, description: 'Room'})),
+    this.rooms().map(({id, roomCode, floorOutline}) => ({
+      id,
+      title: roomCode,
+      description:
+        this.panel() === 'floor'
+          ? floorOutline?.length
+            ? 'On floor plan'
+            : 'No floor outline'
+          : 'Room',
+    })),
+  );
+  readonly floorRoomOutlines = computed(() =>
+    this.rooms().flatMap(({id, roomCode, floorOutline}) =>
+      floorOutline && floorOutline.length >= 3 ? [{id, label: roomCode, points: floorOutline}] : [],
+    ),
   );
   readonly selectedRoom = computed(() => this.rooms().find(({id}) => id === this.roomPlan()?.id));
   readonly roomId = computed(() => (this.creating() ? null : (this.selectedRoom()?.id ?? null)));
@@ -484,9 +499,18 @@ export class BuildingLocationsComponent {
   }
 
   private updateRoom(room: LocationRoom): void {
-    this.rooms.update((rooms) =>
-      [...rooms.filter(({id}) => id !== room.id), room].sort((a, b) =>
+    this.rooms.update((rooms) => {
+      room.floorOutline ??= rooms.find(({id}) => id === room.id)?.floorOutline;
+      return [...rooms.filter(({id}) => id !== room.id), room].sort((a, b) =>
         a.roomCode.localeCompare(b.roomCode),
+      );
+    });
+  }
+
+  updateRoomOutline(roomId: number, floorOutline: PlanPoint[]): void {
+    this.rooms.update((rooms) =>
+      rooms.map((room) =>
+        room.id === roomId ? Object.assign(new LocationRoom(), room, {floorOutline}) : room,
       ),
     );
   }

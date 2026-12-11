@@ -13,6 +13,32 @@ export function pointInRoomOutline({x, y}: PlanPoint, polygon: PlanPoint[]): boo
   return inside;
 }
 
+export function outlineLabelPosition(points: PlanPoint[]): PlanPoint {
+  const heights = points.map(({y}) => y);
+  const y = (Math.min(...heights) + Math.max(...heights)) / 2;
+  const crossings: number[] = [];
+  for (const [index, start] of points.entries()) {
+    const end = points[(index + 1) % points.length];
+    if (start.y > y !== end.y > y) {
+      crossings.push(start.x + ((end.x - start.x) * (y - start.y)) / (end.y - start.y));
+    }
+  }
+  crossings.sort((a, b) => a - b);
+
+  // The widest interior span keeps labels inside concave rooms.
+  let x = points[0].x;
+  let widest = 0;
+  for (let index = 0; index + 1 < crossings.length; index += 2) {
+    const left = crossings[index];
+    const width = crossings[index + 1] - left;
+    if (width > widest) {
+      x = left + width / 2;
+      widest = width;
+    }
+  }
+  return {x, y};
+}
+
 export function rectangleOutline(start: PlanPoint, end: PlanPoint): PlanPoint[] {
   const left = Math.min(start.x, end.x);
   const right = Math.max(start.x, end.x);

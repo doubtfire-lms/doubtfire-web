@@ -98,6 +98,7 @@
               <button
                 class="flex h-full min-w-0 flex-1 cursor-pointer items-center rounded-[6px] px-[6px] text-left"
                 type="button"
+                [attr.aria-description]="item.description"
                 [attr.aria-label]="item.title"
                 [attr.aria-pressed]="selection() === item.id"
                 [disabled]="busy()"

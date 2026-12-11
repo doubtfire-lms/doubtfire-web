@@ -98,6 +98,7 @@ export class RoomEditorComponent implements OnInit {
   readonly floorLayers = input.required<FloorLayerPreview[]>();
   readonly initialPlan = input.required<RoomEditorPlan>();
   readonly busyChange = output<boolean>();
+  readonly floorOutlineChange = output<PlanPoint[]>();
 
   readonly imageTypes = PLAN_IMAGE_TYPES;
   readonly busy = signal(false);
@@ -485,7 +486,9 @@ export class RoomEditorComponent implements OnInit {
     this.saved.update((saved) => ({...saved, [source]: layout}));
     this.tables.update((tables) => ({...tables, [source]: layout?.tables ?? []}));
     if (source === 'floor') {
-      this.mask.set(layout?.mask_points ?? []);
+      const points = layout?.mask_points ?? [];
+      this.mask.set(points);
+      this.floorOutlineChange.emit(points);
     }
     this.draftRevisions.delete(source);
   }

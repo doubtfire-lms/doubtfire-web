@@ -60,6 +60,47 @@
         }
       </svg:g>
 
+      @if (floorOutlineOverlays().length) {
+        @for (room of floorOutlineOverlays(); track room.id) {
+          <svg:polygon
+            class="hover:[fill-opacity:0.09] focus-visible:outline-none focus-visible:[fill-opacity:0.18]"
+            fill-opacity="0"
+            role="button"
+            stroke-linejoin="round"
+            stroke-width="2"
+            tabindex="0"
+            vector-effect="non-scaling-stroke"
+            [attr.aria-label]="'Open room ' + room.label"
+            [attr.fill]="room.color"
+            [attr.points]="room.shape"
+            [attr.stroke]="room.color"
+            [class.cursor-pointer]="!panning()"
+            (click)="openRoom($event, room.id)"
+            (keydown.enter)="openRoom($event, room.id)"
+            (keydown.space)="openRoom($event, room.id)"
+          />
+        }
+        <svg:g aria-hidden="true" pointer-events="none">
+          @for (room of floorOutlineOverlays(); track room.id) {
+            <svg:text
+              dominant-baseline="central"
+              font-weight="600"
+              paint-order="stroke"
+              stroke="white"
+              stroke-linejoin="round"
+              text-anchor="middle"
+              [attr.fill]="room.color"
+              [attr.font-size]="outlineLabelSize()"
+              [attr.stroke-width]="outlineLabelHalo()"
+              [attr.x]="room.x"
+              [attr.y]="room.y"
+            >
+              {{ room.label }}
+            </svg:text>
+          }
+        </svg:g>
+      }
+
       @if (mode() === 'edit-outline') {
         <svg:path
           fill="white"
