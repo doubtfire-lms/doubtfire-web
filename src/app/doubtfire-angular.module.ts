@@ -103,7 +103,6 @@ import {ActivityTypeListComponent} from './admin/institution-settings/activity-t
 import {CampusListComponent} from './admin/institution-settings/campuses/campus-list/campus-list.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
 import {OverseerImageListComponent} from './admin/institution-settings/overseer-images/overseer-image-list.component';
-import {RoomManagementComponent} from './admin/institution-settings/rooms/room-management.component';
 import {StatisticsComponent} from './admin/institution-settings/statistics/statistics.component';
 import {TimetableComponent} from './admin/institution-settings/timetable/timetable.component';
 import {CreateNewUnitModalContentComponent} from './admin/modals/create-new-unit-modal/create-new-unit-modal-content.component';
@@ -868,7 +867,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     },
   ],
   imports: [
-    RoomManagementComponent,
     FlexLayoutModule,
     BrowserModule,
     BrowserAnimationsModule,

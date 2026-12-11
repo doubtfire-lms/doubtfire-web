@@ -1,0 +1,82 @@
+<div class="mx-auto max-w-6xl px-4 py-5">
+  <a mat-button routerLink="/admin/institution-settings/campuses">
+    <mat-icon>arrow_back</mat-icon>
+    Campuses
+  </a>
+
+  @if (campusName()) {
+    <div class="my-4 flex flex-wrap items-center justify-between gap-2">
+      <h1 class="m-0">{{ campusName() }} buildings</h1>
+      <button color="primary" mat-raised-button [disabled]="!!draft()" (click)="createBuilding()">
+        Create building
+      </button>
+    </div>
+  }
+
+  @if (draft(); as building) {
+    <f-building-form
+      title="Create building"
+      [busy]="busy()"
+      [details]="building"
+      (cancelled)="draft.set(null)"
+      (saved)="saveBuilding($event)"
+    />
+  }
+
+  @if (loading()) {
+    <p role="status">Loading buildings…</p>
+  } @else if (campusName()) {
+    <div class="mt-4 overflow-x-auto">
+      <table mat-table [dataSource]="buildings()">
+        <ng-container matColumnDef="code">
+          <th *matHeaderCellDef mat-header-cell>Code</th>
+          <td *matCellDef="let building" mat-cell>{{ building.code }}</td>
+        </ng-container>
+        <ng-container matColumnDef="name">
+          <th *matHeaderCellDef mat-header-cell>Building</th>
+          <td *matCellDef="let building" mat-cell>
+            <a mat-button [routerLink]="[building.id]" (click)="$event.stopPropagation()">{{
+              building.full_name
+            }}</a>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="address">
+          <th *matHeaderCellDef mat-header-cell>Address</th>
+          <td *matCellDef="let building" mat-cell>
+            {{ building.address_line1 }}
+            @if (building.address_line2) {
+              <br />{{ building.address_line2 }}
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="options">
+          <th *matHeaderCellDef mat-header-cell></th>
+          <td *matCellDef="let building" mat-cell>
+            <a
+              mat-icon-button
+              [attr.aria-label]="'Open ' + building.full_name"
+              [routerLink]="[building.id]"
+              (click)="$event.stopPropagation()"
+            >
+              <mat-icon>chevron_right</mat-icon>
+            </a>
+          </td>
+        </ng-container>
+        <tr *matHeaderRowDef="columns" mat-header-row></tr>
+        <tr
+          *matRowDef="let row; columns: columns"
+          class="cursor-pointer hover:bg-gray-50"
+          mat-row
+          tabindex="0"
+          (click)="openBuilding(row.id)"
+          (keydown.enter)="openBuilding(row.id)"
+        ></tr>
+        <tr *matNoDataRow>
+          <td class="p-4" [attr.colspan]="columns.length">
+            No buildings have been created for this campus.
+          </td>
+        </tr>
+      </table>
+    </div>
+  }
+</div>

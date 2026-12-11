@@ -1,0 +1,313 @@
+<mat-card>
+  <mat-card-content>
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h3 class="m-0">Room plan</h3>
+      @if (outline() === null && rotationDraft() === null && source() && hasUnsavedChanges()) {
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-sm text-gray-500 italic" role="status">Unsaved changes</span>
+          <button
+            color="primary"
+            mat-raised-button
+            [disabled]="busy() || !planReady() || !tablesValid()"
+            (click)="savePlan()"
+          >
+            Save room plan
+          </button>
+        </div>
+      }
+    </div>
+    <input #roomImage hidden type="file" [accept]="imageTypes" (change)="uploadImage(roomImage)" />
+    <mat-menu #planOptions="matMenu">
+      <button mat-menu-item type="button" (click)="roomImage.click()">
+        <mat-icon>upload_file</mat-icon>
+        {{ hasRoomImage() ? 'Replace room plan' : 'Upload room plan' }}
+      </button>
+      @if (hasRoomImage() && canUseFloor()) {
+        @if (source() === 'image') {
+          <button mat-menu-item type="button" (click)="changeSource('floor')">
+            <mat-icon>layers</mat-icon>
+            Use floor plan
+          </button>
+        } @else {
+          <button mat-menu-item type="button" (click)="changeSource('image')">
+            <mat-icon>image</mat-icon>
+            Use uploaded room plan
+          </button>
+        }
+      }
+      @if (canResetPlan()) {
+        <button mat-menu-item type="button" (click)="confirmResetPlan()">
+          <mat-icon>restart_alt</mat-icon>
+          Reset room plan
+        </button>
+      }
+    </mat-menu>
+
+    @if (rotationDraft() !== null) {
+      <div class="flex flex-wrap items-center gap-2">
+        <div aria-label="Plan rotation" class="flex items-center" role="group">
+          <button
+            aria-label="Rotate left 90°"
+            mat-icon-button
+            title="Rotate left 90°"
+            type="button"
+            [disabled]="busy()"
+            (click)="rotatePlan(-90)"
+          >
+            <mat-icon>rotate_left</mat-icon>
+          </button>
+          <output aria-label="Rotation angle" class="w-12 text-center text-sm tabular-nums">
+            {{ previewOrientation().rotation }}°
+          </output>
+          <button
+            aria-label="Rotate right 90°"
+            mat-icon-button
+            title="Rotate right 90°"
+            type="button"
+            [disabled]="busy()"
+            (click)="rotatePlan(90)"
+          >
+            <mat-icon>rotate_right</mat-icon>
+          </button>
+        </div>
+        <button mat-button type="button" [disabled]="busy()" (click)="rotationDraft.set(null)">
+          Cancel
+        </button>
+        @if (hasUnsavedChanges()) {
+          <span class="text-sm text-gray-500 italic" role="status">Unsaved changes</span>
+        }
+        <button
+          color="primary"
+          mat-raised-button
+          type="button"
+          [disabled]="busy() || !hasUnsavedChanges()"
+          (click)="savePlanOrientation()"
+        >
+          Save orientation
+        </button>
+      </div>
+    }
+
+    <mat-menu #outlineOptions="matMenu">
+      <button mat-menu-item type="button" (click)="startOutline('rectangle')">
+        <mat-icon>crop_square</mat-icon>
+        Draw rectangle
+      </button>
+      <button mat-menu-item type="button" (click)="startOutline()">
+        <mat-icon>polyline</mat-icon>
+        Draw room outline
+      </button>
+    </mat-menu>
+
+    @if (outline(); as draft) {
+      <div class="flex flex-wrap items-center gap-2">
+        @switch (draft.mode) {
+          @case ('rectangle') {
+            <p class="m-0 flex-1">Drag across the room to draw a rectangle. Hold Alt to pan.</p>
+          }
+          @case ('outline') {
+            <p class="m-0 flex-1">
+              Click each corner, then click either endpoint to close the outline. Shift-drag a point
+              to align it with a neighbour.
+            </p>
+            <button
+              mat-button
+              [disabled]="draft.points.length === 0"
+              (click)="changeOutline(draft.points.slice(0, -1))"
+            >
+              Undo point
+            </button>
+            <button
+              color="primary"
+              mat-raised-button
+              [disabled]="!canFinishOutline()"
+              (click)="closeOutline()"
+            >
+              Close outline
+            </button>
+          }
+          @case ('edit-outline') {
+            <p class="m-0 flex-1">
+              Shift-drag a point to align its edges. Drag an edge to slide it, Shift-click to add a
+              point, or Alt-click a point to remove it.
+            </p>
+            <button mat-button [disabled]="busy()" [matMenuTriggerFor]="outlineOptions">
+              Redraw
+            </button>
+            <button
+              color="primary"
+              mat-raised-button
+              [disabled]="busy() || !canFinishOutline() || !hasUnsavedChanges()"
+              (click)="finishOutline()"
+            >
+              {{ busy() ? 'Saving outline…' : 'Apply outline' }}
+            </button>
+            @if (!canFinishOutline()) {
+              <p class="m-0 basis-full text-sm" role="status">
+                Move points to remove overlapping or crossing edges.
+              </p>
+            }
+          }
+        }
+        @if (hasUnsavedChanges()) {
+          <span class="text-sm text-gray-500 italic" role="status">Unsaved changes</span>
+        }
+        <button mat-button [disabled]="busy()" (click)="outline.set(null)">Cancel outline</button>
+      </div>
+    }
+
+    @if (addingTables()) {
+      <p class="mt-2 mb-0">Click the plan to place the next table. Drag a table to move it.</p>
+    }
+
+    @if (!tablesValid()) {
+      <p role="alert">Give each table a unique number.</p>
+    }
+
+    <div class="relative mt-2 min-h-[max(18rem,min(65vh,42rem))]">
+      @if (outline() === null && rotationDraft() === null) {
+        <div
+          aria-label="Room plan tools"
+          class="flex w-fit flex-col items-center gap-1 rounded-lg bg-white p-1 shadow-sm"
+          role="group"
+          [class]="planReady() ? 'absolute top-2 left-2 z-10' : ''"
+        >
+          @if (planReady()) {
+            <button
+              aria-label="Add table"
+              color="primary"
+              mat-mini-fab
+              matTooltipPosition="right"
+              type="button"
+              [attr.aria-pressed]="addingTables()"
+              [disabled]="busy()"
+              [matTooltip]="addingTables() ? 'Done adding tables' : 'Add table'"
+              (click)="addingTables.set(!addingTables())"
+            >
+              @if (addingTables()) {
+                <mat-icon>check</mat-icon>
+              } @else {
+                <span class="relative inline-flex align-middle">
+                  <mat-icon>table_restaurant</mat-icon>
+                  <mat-icon class="absolute -top-1 -right-1 size-3! text-xs! leading-3!"
+                    >add</mat-icon
+                  >
+                </span>
+              }
+            </button>
+            @if (source() === 'floor') {
+              @if (mask().length) {
+                <button
+                  aria-label="Edit room outline"
+                  mat-icon-button
+                  matTooltip="Edit room outline"
+                  matTooltipPosition="right"
+                  type="button"
+                  [disabled]="busy()"
+                  (click)="startOutline('edit-outline')"
+                >
+                  <mat-icon>border_style</mat-icon>
+                </button>
+              } @else {
+                <button
+                  aria-label="Create room outline"
+                  mat-icon-button
+                  matTooltip="Create room outline"
+                  matTooltipPosition="right"
+                  type="button"
+                  [disabled]="busy()"
+                  [matMenuTriggerFor]="outlineOptions"
+                >
+                  <mat-icon>border_style</mat-icon>
+                </button>
+              }
+            }
+            <button
+              aria-label="Edit plan orientation"
+              mat-icon-button
+              matTooltip="Edit plan orientation"
+              matTooltipPosition="right"
+              type="button"
+              [disabled]="busy()"
+              (click)="startPlanOrientation()"
+            >
+              <mat-icon>rotate_right</mat-icon>
+            </button>
+          }
+          <button
+            aria-label="Room plan options"
+            mat-icon-button
+            matTooltip="Room plan options"
+            matTooltipPosition="right"
+            type="button"
+            [disabled]="busy()"
+            [matMenuTriggerFor]="planOptions"
+          >
+            <mat-icon>layers</mat-icon>
+          </button>
+        </div>
+      }
+      @if (planReady()) {
+        <f-plan-canvas
+          class="block"
+          [activeTable]="selectedTableId()"
+          [images]="images()"
+          [leftInset]="50"
+          [mask]="outline()?.points ?? (source() === 'floor' ? mask() : [])"
+          [mode]="outline()?.mode ?? (addingTables() && !busy() ? 'tables' : 'preview')"
+          [orientation]="previewOrientation()"
+          [tables]="outline() === null ? markers() : []"
+          [tablesMovable]="!busy() && rotationDraft() === null"
+          (changeOutline)="changeOutline($event)"
+          (closeOutline)="closeOutline()"
+          (deleteTable)="removeTable($event)"
+          (drawRectangle)="closeOutline($event)"
+          (editTable)="editTableNumber($event)"
+          (moveTable)="moveTable($event)"
+          (placePoint)="placePoint($event)"
+          (selectTable)="selectedTableId.set($event)"
+        />
+      } @else if (source() !== 'image' && !canUseFloor()) {
+        <p class="mt-2 mb-0">Upload a room plan or add a layer to the shared floor plan.</p>
+      }
+    </div>
+  </mat-card-content>
+</mat-card>
+
+<ng-template #tableNumberDialog let-dialogRef="dialogRef" let-table>
+  <h2 mat-dialog-title>Edit table number</h2>
+  <form
+    (ngSubmit)="
+      canUseTableNumber(table.id, tableNumber.value) && dialogRef.close(tableNumber.value.trim())
+    "
+  >
+    <mat-dialog-content>
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>Table number</mat-label>
+        <input
+          #tableNumber="ngModel"
+          inputmode="numeric"
+          matInput
+          maxlength="9"
+          name="tableNumber"
+          required
+          [ngModel]="table.label"
+        />
+      </mat-form-field>
+      @if (tableNumber.value?.trim() && !canUseTableNumber(table.id, tableNumber.value)) {
+        <p class="m-0 text-sm text-red-700" role="alert">This table number is already in use.</p>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button mat-dialog-close type="button">Cancel</button>
+      <button
+        color="primary"
+        mat-raised-button
+        type="submit"
+        [disabled]="!canUseTableNumber(table.id, tableNumber.value)"
+      >
+        Save
+      </button>
+    </mat-dialog-actions>
+  </form>
+</ng-template>

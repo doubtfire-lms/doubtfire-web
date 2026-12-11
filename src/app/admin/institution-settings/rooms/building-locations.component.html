@@ -1,0 +1,281 @@
+<div class="px-4 py-5 md:px-6">
+  <a mat-button routerLink="..">
+    <mat-icon>arrow_back</mat-icon>
+    {{ campusName() || 'Campus' }} buildings
+  </a>
+
+  @if (loading()) {
+    <p role="status">Loading building…</p>
+  }
+
+  @if (building(); as locationBuilding) {
+    <div class="my-4">
+      <div class="flex items-center gap-1">
+        <h1 class="m-0">{{ locationBuilding.full_name }}</h1>
+        <button
+          aria-label="Edit building"
+          class="shrink-0"
+          mat-icon-button
+          title="Edit building"
+          type="button"
+          [disabled]="busy() || !!buildingDraft()"
+          (click)="buildingDraft.set({...locationBuilding})"
+        >
+          <mat-icon>edit</mat-icon>
+        </button>
+      </div>
+      <p class="mt-1 mb-0">
+        {{ locationBuilding.code }}
+        @if (locationBuilding.address_line1) {
+          · {{ locationBuilding.address_line1 }}
+        }
+        @if (locationBuilding.address_line2) {
+          · {{ locationBuilding.address_line2 }}
+        }
+      </p>
+    </div>
+    @if (buildingDraft(); as draft) {
+      <div class="mb-4">
+        <f-building-form
+          title="Building details"
+          [busy]="saving()"
+          [details]="draft"
+          (cancelled)="buildingDraft.set(null)"
+          (saved)="saveBuilding($event)"
+        />
+      </div>
+    }
+
+    <div class="flex flex-col items-start gap-2.5 lg:flex-row">
+      <f-location-list
+        icon="layers"
+        title="Floors"
+        [busy]="busy()"
+        [items]="floorItems()"
+        [selection]="panel() === 'new-floor' ? null : floorSelection()"
+        (createItem)="createFloor()"
+        (selectItem)="selectFloor($event)"
+      />
+      @if (floorLoaded() && panel() !== 'new-floor') {
+        <f-location-list
+          icon="meeting_room"
+          title="Rooms"
+          [attr.inert]="loadingFloor() ? '' : null"
+          [busy]="busy()"
+          [editable]="true"
+          [editingId]="editingRoomId()"
+          [items]="roomItems()"
+          [selection]="roomSelection()"
+          (cancelEdit)="editingRoomId.set(null)"
+          (createItem)="createRoom()"
+          (deleteItem)="confirmDeleteRoom($event)"
+          (editItem)="editingRoomId.set($event)"
+          (renameItem)="renameRoom($event)"
+          (selectItem)="selectRoom($event)"
+        />
+      }
+
+      <div class="relative w-full min-w-0 flex-1">
+        @let switchingLocation = (loadingFloor() || loadingRoom()) && panel() !== 'new-floor';
+        @if (switchingLocation) {
+          <p
+            class="pointer-events-none absolute top-2 right-2 z-20 m-0 rounded-md bg-white px-3 py-1.5 text-sm shadow-sm"
+            role="status"
+          >
+            {{ loadingFloor() ? 'Loading floor…' : 'Loading room plan…' }}
+          </p>
+        }
+        <div
+          [attr.inert]="switchingLocation ? '' : null"
+          [class.min-h-105]="switchingLocation && !floorLoaded()"
+        >
+          @switch (panel()) {
+            @case ('new-room') {
+              <mat-card>
+                <mat-card-content>
+                  <h3>Create room</h3>
+                  <form #roomForm="ngForm" (ngSubmit)="saveNewRoom()">
+                    <mat-form-field appearance="outline">
+                      <mat-label>Room Name</mat-label>
+                      <input
+                        autocomplete="off"
+                        data-1p-ignore
+                        matInput
+                        maxlength="255"
+                        name="roomName"
+                        required
+                        [ngModel]="roomDraft()"
+                        (ngModelChange)="roomDraft.set($event)"
+                      />
+                    </mat-form-field>
+                    <div class="flex flex-wrap justify-end gap-2">
+                      <button mat-button type="button" [disabled]="busy()" (click)="cancelFloor()">
+                        Cancel
+                      </button>
+                      <button
+                        color="primary"
+                        mat-raised-button
+                        [disabled]="busy() || roomForm.invalid"
+                      >
+                        Create room
+                      </button>
+                    </div>
+                  </form>
+                </mat-card-content>
+              </mat-card>
+            }
+            @case ('room') {
+              @if (roomPlan(); as plan) {
+                @if (floorLocation(); as location) {
+                  @for (room of selectedRoom() ? [selectedRoom()!] : []; track room.id) {
+                    <f-room-editor
+                      [floorLayers]="layers()"
+                      [initialPlan]="plan"
+                      [location]="location"
+                      [room]="room"
+                      (busyChange)="childBusy.set($event)"
+                    />
+                  }
+                }
+              }
+            }
+            @default {
+              @if (floorLoaded() || panel() === 'new-floor') {
+                <mat-card class="mb-3">
+                  <mat-card-content>
+                    @if (panel() === 'floor' && selectedFloor(); as floor) {
+                      <div class="flex flex-wrap items-center gap-x-3">
+                        <div class="flex min-w-0 items-center gap-1">
+                          <h3 class="m-0">{{ floor.display_name }}</h3>
+                          <button
+                            aria-label="Edit floor"
+                            class="shrink-0"
+                            mat-icon-button
+                            title="Edit floor"
+                            type="button"
+                            [attr.aria-expanded]="!!floorDraft()"
+                            [disabled]="busy() || !!floorDraft()"
+                            (click)="editFloor()"
+                          >
+                            <mat-icon>edit</mat-icon>
+                          </button>
+                        </div>
+                        @if (!floorDraft()) {
+                          <p class="m-0 text-sm text-gray-600">
+                            {{ floor.code }} · Level {{ floor.level }}
+                          </p>
+                        }
+                      </div>
+                    }
+                    @if (floorDraft(); as details) {
+                      <form
+                        #floorForm="ngForm"
+                        class="flex flex-wrap items-center gap-3"
+                        [class.mt-2]="panel() === 'floor'"
+                        (ngSubmit)="saveFloor(details)"
+                      >
+                        @if (panel() === 'new-floor') {
+                          <h3 class="m-0 shrink-0">Create floor</h3>
+                        }
+                        <mat-form-field
+                          appearance="outline"
+                          class="w-24 shrink-0"
+                          subscriptSizing="dynamic"
+                        >
+                          <mat-label>Code</mat-label>
+                          <input
+                            matInput
+                            maxlength="50"
+                            name="code"
+                            required
+                            [(ngModel)]="details.code"
+                          />
+                        </mat-form-field>
+                        <mat-form-field
+                          appearance="outline"
+                          class="min-w-40 flex-1"
+                          subscriptSizing="dynamic"
+                        >
+                          <mat-label>Floor name</mat-label>
+                          <input
+                            autocomplete="off"
+                            data-1p-ignore
+                            matInput
+                            maxlength="255"
+                            name="floorName"
+                            required
+                            [(ngModel)]="details.display_name"
+                          />
+                        </mat-form-field>
+                        <mat-form-field
+                          appearance="outline"
+                          class="w-20 shrink-0"
+                          subscriptSizing="dynamic"
+                        >
+                          <mat-label>Level</mat-label>
+                          <input
+                            matInput
+                            name="level"
+                            required
+                            step="1"
+                            type="number"
+                            [(ngModel)]="details.level"
+                          />
+                        </mat-form-field>
+                        <div class="ml-auto flex shrink-0 items-center gap-2">
+                          <button
+                            mat-button
+                            type="button"
+                            [disabled]="busy()"
+                            (click)="cancelFloor()"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            color="primary"
+                            mat-raised-button
+                            type="submit"
+                            [disabled]="busy() || floorForm.invalid"
+                          >
+                            {{ panel() === 'new-floor' ? 'Create floor' : 'Save floor' }}
+                          </button>
+                        </div>
+                      </form>
+                    }
+                  </mat-card-content>
+                </mat-card>
+              } @else if (!floorItems().length) {
+                <div
+                  class="flex min-h-105 flex-col items-center justify-center gap-4 p-10 text-center"
+                >
+                  <mat-icon class="text-gray-400">layers</mat-icon>
+                  <div>
+                    <h4 class="m-0 text-base font-bold">No floors yet</h4>
+                    <p class="m-0 text-sm">Create a floor to add its rooms and floor plan.</p>
+                  </div>
+                  <button color="primary" mat-raised-button (click)="createFloor()">
+                    Create floor
+                  </button>
+                </div>
+              }
+              @if (panel() === 'floor' && floorLoaded()) {
+                @if (floorLocation(); as location) {
+                  @for (activeLocation of [location]; track activeLocation.floorId) {
+                    <f-floor-layers
+                      [layers]="layers()"
+                      [location]="activeLocation"
+                      (busyChange)="childBusy.set($event)"
+                      (layerAdded)="addLayer($event)"
+                      (layerRemoved)="removeLayer($event)"
+                      (layerUpdated)="updateLayer($event)"
+                    />
+                  }
+                }
+              }
+            }
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

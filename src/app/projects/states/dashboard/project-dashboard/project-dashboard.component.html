@@ -261,13 +261,13 @@
 <div #mobile fxLayout="row" fxFill fxHide fxShow.lt-md>
   <div id="inboxpanel" #inboxpanel class="inbox-panel mobile" [hidden]="taskSelected">
     @if (taskData) {
-      <df-staff-task-list
+      <f-staff-task-list
         [isNarrow]="false"
         [filters]="filters"
         [taskData]="taskData"
         [unit]="unit"
         [unitRole]="unitRole"
-      ></df-staff-task-list>
+      ></f-staff-task-list>
     }
   </div>
   <div [hidden]="!taskSelected" fxLayout="column" fxFill fxLayoutAlign="space-between stretch">
