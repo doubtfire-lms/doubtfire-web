@@ -1,4 +1,5 @@
 <div class="relative" (keydown.escape)="clearSelection(); canvas.focus({preventScroll: true})">
+  @let hideCanvas = loadingImages() || imagesFailed();
   <svg
     #canvas
     class="block h-[min(65vh,42rem)] min-h-72 w-full touch-none select-none"
@@ -14,6 +15,7 @@
     [class.cursor-crosshair]="!panning() && mode() !== 'preview'"
     [class.cursor-grab]="!panning() && mode() === 'preview'"
     [class.cursor-grabbing]="panning()"
+    [class.invisible]="hideCanvas"
     (blur)="keyboardPosition.set(null)"
     (click)="onCanvasClick($event)"
     (keydown)="onCanvasKey($event)"
@@ -45,16 +47,18 @@
     <svg:g [attr.transform]="viewTransform()">
       @let draggedPart = draggedOutlinePart();
       <svg:g pointer-events="none" [attr.clip-path]="cropped() ? 'url(#' + clipId + ')' : null">
-        @for (image of images(); track $index) {
-          @if (image.url) {
+        @for (image of images(); track image.url ?? $index) {
+          @if (image.url; as url) {
             <svg:image
               height="1000"
               preserveAspectRatio="xMidYMid meet"
               width="1000"
               [attr.filter]="image.url === highlightedUrl ? 'url(#' + layerHighlightId + ')' : null"
-              [attr.href]="image.url"
+              [attr.href]="url"
               [attr.opacity]="image.opacity"
               [attr.transform]="imageTransform(image)"
+              (error)="setImageLoaded(url, false)"
+              (load)="setImageLoaded(url, true)"
             />
           }
         }
@@ -251,7 +255,16 @@
       }
     </svg:g>
   </svg>
-  @if (tableActions(); as actions) {
+  @if (loadingImages()) {
+    <div class="absolute inset-0 grid place-items-center">
+      <mat-spinner aria-label="Loading plan images" diameter="40" strokeWidth="3" />
+    </div>
+  } @else if (imagesFailed()) {
+    <p class="absolute inset-0 m-0 grid place-items-center" role="alert">
+      Unable to display the plan images.
+    </p>
+  }
+  @if (!hideCanvas && tableActions(); as actions) {
     <div
       class="absolute z-10 flex flex-col overflow-hidden rounded-lg bg-white shadow-sm"
       [style.left.px]="actions.left"
@@ -283,7 +296,7 @@
       </button>
     </div>
   }
-  @if (canResetView()) {
+  @if (!hideCanvas && canResetView()) {
     <button
       aria-label="Reset view"
       class="absolute top-1 right-1"

@@ -40,6 +40,32 @@ describe('PlanCanvasComponent', () => {
     expect(clip?.querySelector('polygon')?.getAttribute('points')).toBe('200,200 600,200 600,600');
   });
 
+  it('keeps the masked plan hidden until its images finish loading', () => {
+    const [floor] = fixture.componentInstance.images();
+    fixture.componentRef.setInput('images', [floor, {...floor, url: 'blob:furniture'}]);
+    fixture.componentRef.setInput('mask', [
+      {x: 0.2, y: 0.2},
+      {x: 0.6, y: 0.2},
+      {x: 0.6, y: 0.6},
+    ]);
+    fixture.detectChanges();
+
+    const root: HTMLElement = fixture.nativeElement;
+    const canvas = root.querySelector('svg')!;
+    const [plan, furniture] = canvas.querySelectorAll('image');
+    expect(canvas.classList.contains('invisible')).toBe(true);
+    expect(root.querySelector('mat-spinner')).not.toBeNull();
+
+    plan.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+    expect(canvas.classList.contains('invisible')).toBe(true);
+
+    furniture.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(canvas.classList.contains('invisible')).toBe(false);
+    expect(root.querySelector('mat-spinner')).toBeNull();
+  });
+
   it('renders differently colored outlines and labels without cropping the floor', () => {
     fixture.componentRef.setInput('roomOutlines', [
       {
@@ -303,6 +329,8 @@ describe('PlanCanvasComponent', () => {
     expect(place).toHaveBeenCalledWith({x: 0.45, y: 0.3});
     expect(fixture.componentInstance.viewTransform()).toBe('translate(100 50) scale(1)');
 
+    fixture.detectChanges();
+    canvas.querySelector('image')?.dispatchEvent(new Event('load'));
     fixture.detectChanges();
     const reset: HTMLButtonElement = fixture.nativeElement.querySelector(
       '[aria-label="Reset view"]',

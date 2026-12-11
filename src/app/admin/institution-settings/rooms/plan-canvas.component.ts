@@ -16,6 +16,7 @@ import {
 } from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
+import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
 import {DEFAULT_ROOM_PLAN_ORIENTATION} from 'src/app/api/models/locations/room-plan-orientation';
 import {FloorLayer, PlanPoint, RoomTable} from 'src/app/api/services/campus-locations.service';
 import {
@@ -66,7 +67,7 @@ const ROOM_OUTLINE_COLORS = ['#1d4ed8', '#047857', '#7e22ce', '#b45309', '#be185
 
 @Component({
   selector: 'f-plan-canvas',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
   host: {
     '(window:keydown.shift)': 'onShiftChange(true)',
     '(window:keyup.shift)': 'onShiftChange(false)',
@@ -123,6 +124,17 @@ export class PlanCanvasComponent {
     () => this.images().flatMap(({url}) => (url ? [url] : [])),
     {equal: (a, b) => a.length === b.length && a.every((url, index) => url === b[index])},
   );
+  private readonly imageStatus = linkedSignal<string[], Map<string, boolean | undefined>>({
+    source: this.imageUrls,
+    computation: (urls, previous) => new Map(urls.map((url) => [url, previous?.value.get(url)])),
+  });
+  readonly loadingImages = computed(() =>
+    Array.from(this.imageStatus().values()).some((loaded) => loaded === undefined),
+  );
+  readonly imagesFailed = computed(() => {
+    const status = this.imageStatus();
+    return status.size > 0 && Array.from(status.values()).every((loaded) => loaded === false);
+  });
   // Capture the initial fit so outline and alignment edits keep the current view.
   private readonly fittedPlan = linkedSignal({
     source: this.imageUrls,
@@ -344,6 +356,12 @@ export class PlanCanvasComponent {
         },
       );
     });
+  }
+
+  setImageLoaded(url: string, loaded: boolean): void {
+    this.imageStatus.update((status) =>
+      status.has(url) ? new Map(status).set(url, loaded) : status,
+    );
   }
 
   imageTransform(image: PlanImage): string {

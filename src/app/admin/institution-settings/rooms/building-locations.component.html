@@ -77,7 +77,12 @@
 
       <div class="relative w-full min-w-0 flex-1">
         @let switchingLocation = (loadingFloor() || loadingRoom()) && panel() !== 'new-floor';
-        @if (switchingLocation) {
+        @let loadingPlan = switchingLocation && loadingRoomPlan();
+        @if (loadingPlan) {
+          <div class="absolute inset-0 z-20 grid place-items-center">
+            <mat-spinner aria-label="Loading room plan" diameter="40" strokeWidth="3" />
+          </div>
+        } @else if (switchingLocation) {
           <p
             class="pointer-events-none absolute top-2 right-2 z-20 m-0 rounded-md bg-white px-3 py-1.5 text-sm shadow-sm"
             role="status"
@@ -87,6 +92,7 @@
         }
         <div
           [attr.inert]="switchingLocation ? '' : null"
+          [class.invisible]="loadingPlan"
           [class.min-h-105]="switchingLocation && !floorLoaded()"
         >
           @switch (panel()) {

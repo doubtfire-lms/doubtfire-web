@@ -200,12 +200,14 @@ describe('BuildingLocationsComponent', () => {
     details.next(room);
     details.complete();
     expect(component.loadingRoom()).toBe(true);
+    expect(component.loadingRoomPlan()).toBe(true);
     expect(component.roomPlan()).toBe(currentPlan);
 
     const blob = new Blob();
     image.next(blob);
     image.complete();
     expect(component.loadingRoom()).toBe(false);
+    expect(component.loadingRoomPlan()).toBe(false);
     expect(component.roomId()).toBe(11);
     expect(component.roomPlan()).toEqual({id: 11, layout, image: blob});
     expect(getFloor).toHaveBeenCalledOnce();

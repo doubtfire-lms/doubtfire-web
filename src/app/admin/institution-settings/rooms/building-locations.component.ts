@@ -13,6 +13,7 @@ import {MatCardModule} from '@angular/material/card';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
+import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {EMPTY, Subscription, catchError, finalize, forkJoin, map, of, switchMap, tap} from 'rxjs';
 import {LocationRoom} from 'src/app/api/models/locations/location-room';
@@ -46,6 +47,7 @@ import {RoomEditorComponent, RoomEditorPlan} from './room-editor.component';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatProgressSpinnerModule,
     BuildingFormComponent,
     FloorLayersComponent,
     LocationListComponent,
@@ -87,6 +89,7 @@ export class BuildingLocationsComponent {
     return pending !== null && pending.floorId !== this.floorId();
   });
   readonly loadingRoom = computed(() => this.pendingLocation() !== null && !this.loadingFloor());
+  readonly loadingRoomPlan = computed(() => this.pendingLocation()?.roomId != null);
   readonly floorLoaded = computed(() => this.floorId() !== null);
   readonly floorSelection = computed(() => this.pendingLocation()?.floorId ?? this.floorId());
   readonly saving = signal(false);
