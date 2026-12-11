@@ -37,13 +37,17 @@ import {
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {PLAN_IMAGE_TYPES} from './floor-layers.component';
+import {LocationDrafts, RoomDraft} from './location-drafts';
 import {FloorLayerPreview, PlanCanvasComponent} from './plan-canvas.component';
 import {OutlineMode, pointInRoomOutline, validRoomOutline} from './room-outline';
 
 export interface RoomEditorPlan {
   layout: RoomPlan | null;
+  layouts?: RoomPlan[];
   image: Blob | null;
 }
+
+const PLAN_SOURCES = ['floor', 'image'] as const;
 
 function samePlanPoint(a: PlanPoint, b: PlanPoint): boolean {
   // Room points are stored to six decimal places.
@@ -69,13 +73,19 @@ function samePlanPoint(a: PlanPoint, b: PlanPoint): boolean {
 })
 export class RoomEditorComponent implements OnInit {
   private readonly api = inject(CampusLocationsService);
+  private readonly drafts = inject(LocationDrafts);
   private readonly alerts = inject(AlertService);
   private readonly confirmation = inject(ConfirmationModalService);
   private readonly dialog = inject(MatDialog);
   private readonly destroyRef = inject(DestroyRef);
   private readonly tableNumberDialog =
     viewChild.required<TemplateRef<unknown>>('tableNumberDialog');
-  private readonly saved = signal<RoomPlan | null>(null);
+  private readonly saved = signal<Record<RoomPlan['source'], RoomPlan | null>>({
+    floor: null,
+    image: null,
+  });
+  private readonly savedSelection = signal<RoomPlan['source'] | null>(null);
+  private readonly draftRevisions: Map<RoomPlan['source'], RoomPlan | null> = new Map();
   private readonly sourceChoice = signal<RoomPlan['source'] | null>(null);
   private readonly imageFile = signal<File | null>(null);
   private readonly uploadedUrl = signal<string | null>(null);
@@ -99,10 +109,10 @@ export class RoomEditorComponent implements OnInit {
 
   readonly canUseFloor = computed(() => this.floorLayers().some(({url}) => url));
   private readonly savedSource = computed(
-    () => this.saved()?.source ?? (this.canUseFloor() ? 'floor' : null),
+    () => this.savedSelection() ?? (this.canUseFloor() ? 'floor' : null),
   );
   readonly source = computed(() => this.sourceChoice() ?? this.savedSource());
-  readonly hasRoomImage = computed(() => this.saved()?.source === 'image' || !!this.uploadedUrl());
+  readonly hasRoomImage = computed(() => !!this.saved().image || !!this.uploadedUrl());
   readonly images = computed(() => {
     if (this.source() === 'floor') {
       return this.floorLayers();
@@ -115,9 +125,13 @@ export class RoomEditorComponent implements OnInit {
     return source ? this.tables()[source] : [];
   });
   readonly planReady = computed(() => this.images().some(({url}) => !!url));
+  private readonly savedPlan = computed(() => {
+    const source = this.source();
+    return source ? this.saved()[source] : null;
+  });
   private readonly savedOrientation = computed<RoomPlanOrientation>(() => ({
-    rotation: this.saved()?.rotation ?? DEFAULT_ROOM_PLAN_ORIENTATION.rotation,
-    scale: this.saved()?.scale ?? DEFAULT_ROOM_PLAN_ORIENTATION.scale,
+    rotation: this.savedPlan()?.rotation ?? DEFAULT_ROOM_PLAN_ORIENTATION.rotation,
+    scale: this.savedPlan()?.scale ?? DEFAULT_ROOM_PLAN_ORIENTATION.scale,
   }));
   readonly previewOrientation = computed(() => {
     const saved = this.savedOrientation();
@@ -125,19 +139,26 @@ export class RoomEditorComponent implements OnInit {
   });
   readonly hasUnsavedChanges = computed(() => {
     const source = this.source();
-    if (source !== this.savedSource() || (source === 'image' && this.imageFile())) {
+    return source !== this.savedSource() || (source !== null && this.planHasEdits(source));
+  });
+
+  private planHasEdits(source: RoomPlan['source']): boolean {
+    if (source === 'image' && this.imageFile()) {
       return true;
     }
-
     const rotation = this.rotationDraft();
-    if (rotation !== null && rotation !== this.savedOrientation().rotation) {
+    if (
+      source === this.source() &&
+      rotation !== null &&
+      rotation !== this.savedOrientation().rotation
+    ) {
       return true;
     }
 
-    const saved = this.saved();
+    const saved = this.saved()[source];
     const mask = source === 'floor' ? (this.outline()?.points ?? this.mask()) : [];
     const savedMask = saved?.mask_points ?? [];
-    const tables = this.markers();
+    const tables = this.tables()[source];
     const savedTables = saved?.tables ?? [];
     return (
       mask.length !== savedMask.length ||
@@ -152,9 +173,9 @@ export class RoomEditorComponent implements OnInit {
         );
       })
     );
-  });
+  }
   readonly canResetPlan = computed(() => {
-    const layout = this.saved();
+    const layout = this.savedPlan();
     const {rotation, scale} = this.savedOrientation();
     return (
       !!layout &&
@@ -173,19 +194,30 @@ export class RoomEditorComponent implements OnInit {
 
   constructor() {
     this.destroyRef.onDestroy(() => {
+      this.cacheDraft();
       this.revoke(this.uploadedUrl());
       this.revoke(this.savedImageUrl());
     });
   }
 
   ngOnInit(): void {
-    const {layout, image} = this.initialPlan();
-    this.applySaved(layout);
+    const {layout, layouts, image} = this.initialPlan();
+    const available = layouts ?? (layout ? [layout] : []);
+    const floor = available.find(({source}) => source === 'floor') ?? null;
+    const uploaded = available.find(({source}) => source === 'image') ?? null;
+    this.saved.set({floor, image: uploaded});
+    this.savedSelection.set(layout?.source ?? null);
+    this.mask.set(floor?.mask_points ?? []);
+    this.tables.set({floor: floor?.tables ?? [], image: uploaded?.tables ?? []});
     this.savedImageUrl.set(image ? URL.createObjectURL(image) : null);
+    const draft = this.drafts.rooms.get(this.room().id);
+    if (draft) {
+      this.restoreDraft(draft);
+    }
   }
 
-  changeSource(source: RoomPlan['source']): void {
-    this.sourceChoice.set(source);
+  changeSource(source: RoomPlan['source'] | null): void {
+    this.sourceChoice.set(source === this.savedSource() ? null : source);
     this.outline.set(null);
     this.rotationDraft.set(null);
     this.addingTables.set(false);
@@ -365,7 +397,7 @@ export class RoomEditorComponent implements OnInit {
       .saveRoomPlan(
         this.location(),
         this.room().id,
-        this.saved(),
+        this.revisionFor(source),
         source,
         mask,
         tables,
@@ -378,17 +410,17 @@ export class RoomEditorComponent implements OnInit {
       )
       .subscribe({
         next: (layout) => {
-          if (layout.source === 'image' && this.uploadedUrl()) {
-            this.revoke(this.savedImageUrl());
-            this.savedImageUrl.set(this.uploadedUrl());
-          } else if (layout.source === 'floor') {
-            this.revoke(this.savedImageUrl());
-            this.savedImageUrl.set(null);
-            this.revoke(this.uploadedUrl());
+          if (layout.source === 'image') {
+            if (this.uploadedUrl()) {
+              this.revoke(this.savedImageUrl());
+              this.savedImageUrl.set(this.uploadedUrl());
+            }
+            this.uploadedUrl.set(null);
+            this.imageFile.set(null);
           }
-          this.uploadedUrl.set(null);
-          this.imageFile.set(null);
-          this.applySaved(layout);
+          this.updateSavedPlan(layout.source, layout);
+          this.savedSelection.set(layout.source);
+          this.changeSource(layout.source);
           this.alerts.success('Room plan saved.');
         },
         error: (response) =>
@@ -397,16 +429,18 @@ export class RoomEditorComponent implements OnInit {
   }
 
   confirmResetPlan(): void {
-    const layout = this.saved();
+    const layout = this.savedPlan();
     if (!layout || !this.canResetPlan() || this.busy()) {
       return;
     }
 
-    const message = `This clears the outline, table markers, orientation, and any uploaded image for ${this.room().roomCode}.`;
-    const fallback = this.canUseFloor() ? ' The room will use the shared floor plan.' : '';
+    const message =
+      layout.source === 'floor'
+        ? `This clears the outline, table markers, and orientation for ${this.room().roomCode} on the shared floor plan.`
+        : `This removes the uploaded plan, its table markers, and its orientation for ${this.room().roomCode}.`;
     this.confirmation.show(
       'Reset room plan',
-      message + fallback,
+      message,
       () => this.resetPlan(layout),
       () => undefined,
       'Reset plan',
@@ -414,7 +448,7 @@ export class RoomEditorComponent implements OnInit {
   }
 
   private resetPlan(layout: RoomPlan): void {
-    if (this.destroyRef.destroyed || this.busy() || this.saved() !== layout) {
+    if (this.destroyRef.destroyed || this.busy() || this.savedPlan() !== layout) {
       return;
     }
     this.setBusy(true);
@@ -426,12 +460,20 @@ export class RoomEditorComponent implements OnInit {
       )
       .subscribe({
         next: () => {
-          this.revoke(this.savedImageUrl());
-          this.revoke(this.uploadedUrl());
-          this.savedImageUrl.set(null);
-          this.uploadedUrl.set(null);
-          this.imageFile.set(null);
-          this.applySaved(null);
+          if (layout.source === 'image') {
+            this.revoke(this.savedImageUrl());
+            this.revoke(this.uploadedUrl());
+            this.savedImageUrl.set(null);
+            this.uploadedUrl.set(null);
+            this.imageFile.set(null);
+          }
+          this.updateSavedPlan(layout.source, null);
+          if (this.savedSelection() === layout.source) {
+            this.savedSelection.set(
+              this.saved().floor?.source ?? this.saved().image?.source ?? null,
+            );
+          }
+          this.changeSource(this.savedSource());
           this.alerts.success('Room plan reset.');
         },
         error: (response) =>
@@ -439,18 +481,63 @@ export class RoomEditorComponent implements OnInit {
       });
   }
 
-  private applySaved(layout: RoomPlan | null): void {
-    this.saved.set(layout);
-    this.sourceChoice.set(null);
-    this.mask.set(layout?.mask_points ?? []);
-    this.tables.set({
-      floor: layout?.source === 'floor' ? layout.tables : [],
-      image: layout?.source === 'image' ? layout.tables : [],
+  private updateSavedPlan(source: RoomPlan['source'], layout: RoomPlan | null): void {
+    this.saved.update((saved) => ({...saved, [source]: layout}));
+    this.tables.update((tables) => ({...tables, [source]: layout?.tables ?? []}));
+    if (source === 'floor') {
+      this.mask.set(layout?.mask_points ?? []);
+    }
+    this.draftRevisions.delete(source);
+  }
+
+  private revisionFor(source: RoomPlan['source']): RoomPlan | null {
+    const revision = this.draftRevisions.get(source);
+    return revision === undefined ? this.saved()[source] : revision;
+  }
+
+  private cacheDraft(): void {
+    const roomId = this.room().id;
+    const revisions: RoomDraft['revisions'] = {};
+    for (const source of PLAN_SOURCES) {
+      if (this.planHasEdits(source) || (source === this.source() && this.hasUnsavedChanges())) {
+        revisions[source] = this.revisionFor(source);
+      }
+    }
+    if (Object.keys(revisions).length === 0) {
+      this.drafts.rooms.delete(roomId);
+      return;
+    }
+    this.drafts.rooms.set(roomId, {
+      source: this.source(),
+      image: this.imageFile(),
+      mask: this.mask(),
+      tables: this.tables(),
+      revisions,
+      outline: this.outline(),
+      rotation: this.rotationDraft(),
+      addingTables: this.addingTables(),
+      nextTableId: this.nextDraftId,
     });
-    this.outline.set(null);
-    this.rotationDraft.set(null);
-    this.addingTables.set(false);
-    this.selectedTableId.set(null);
+  }
+
+  private restoreDraft(draft: RoomDraft): void {
+    for (const source of PLAN_SOURCES) {
+      const revision = draft.revisions[source];
+      if (revision !== undefined) {
+        this.draftRevisions.set(source, revision);
+        this.tables.update((tables) => ({...tables, [source]: draft.tables[source]}));
+      }
+    }
+    if (draft.revisions.floor !== undefined) {
+      this.mask.set(draft.mask);
+    }
+    this.sourceChoice.set(draft.source);
+    this.imageFile.set(draft.image);
+    this.uploadedUrl.set(draft.image ? URL.createObjectURL(draft.image) : null);
+    this.outline.set(draft.outline);
+    this.rotationDraft.set(draft.rotation);
+    this.addingTables.set(draft.addingTables);
+    this.nextDraftId = draft.nextTableId;
   }
 
   private setMarkers(markers: RoomTable[]): void {

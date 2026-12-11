@@ -30,6 +30,7 @@ import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal
 import {AlertService} from 'src/app/common/services/alert.service';
 import {BuildingFormComponent} from './building-form.component';
 import {FloorLayersComponent} from './floor-layers.component';
+import {LocationDrafts} from './location-drafts';
 import {LocationListComponent} from './location-list.component';
 import {FloorLayerPreview} from './plan-canvas.component';
 import {RoomEditorComponent, RoomEditorPlan} from './room-editor.component';
@@ -50,10 +51,12 @@ import {RoomEditorComponent, RoomEditorPlan} from './room-editor.component';
     RoomEditorComponent,
   ],
   templateUrl: 'building-locations.component.html',
+  providers: [LocationDrafts],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BuildingLocationsComponent {
   private readonly api = inject(CampusLocationsService);
+  private readonly drafts = inject(LocationDrafts);
   private readonly roomService = inject(LocationRoomService);
   private readonly confirmation = inject(ConfirmationModalService);
   private readonly alerts = inject(AlertService);
@@ -240,17 +243,16 @@ export class BuildingLocationsComponent {
 
   private getRoomPlan(location: FloorLocation, id: number) {
     return this.roomService.get({...location, id}).pipe(
-      switchMap(({layout}) => {
-        const image =
-          layout?.source === 'image'
-            ? this.api.getRoomImage(location, id).pipe(
-                catchError(() => {
-                  this.alerts.error('Unable to load the saved room image.');
-                  return of(null);
-                }),
-              )
-            : of(null);
-        return image.pipe(map((blob) => ({id, layout, image: blob})));
+      switchMap(({layout, layouts}) => {
+        const image = (layouts ?? [layout]).some((plan) => plan?.source === 'image')
+          ? this.api.getRoomImage(location, id).pipe(
+              catchError(() => {
+                this.alerts.error('Unable to load the saved room image.');
+                return of(null);
+              }),
+            )
+          : of(null);
+        return image.pipe(map((blob) => ({id, layout, image: blob, ...(layouts && {layouts})})));
       }),
       catchError((response) => {
         this.alerts.error(response.error?.error || 'Unable to open the room plan.');
@@ -459,6 +461,7 @@ export class BuildingLocationsComponent {
       )
       .subscribe({
         next: () => {
+          this.drafts.rooms.delete(id);
           if (this.floorId() === location.floorId) {
             this.rooms.update((rooms) => rooms.filter((room) => room.id !== id));
             if (this.editingRoomId() === id) {

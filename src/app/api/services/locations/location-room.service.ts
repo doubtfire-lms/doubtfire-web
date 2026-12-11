@@ -13,7 +13,7 @@ export class LocationRoomService extends EntityService<LocationRoom> {
 
   constructor(httpClient: HttpClient) {
     super(httpClient, API_URL);
-    this.mapping.addKeys('id', 'roomCode', 'layout');
+    this.mapping.addKeys('id', 'roomCode', 'layout', 'layouts');
   }
 
   protected override createInstanceFrom(): LocationRoom {

@@ -4,6 +4,7 @@ import {of, throwError} from 'rxjs';
 import {CampusLocationsService} from 'src/app/api/services/campus-locations.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {FloorLayersComponent} from './floor-layers.component';
+import {LocationDrafts} from './location-drafts';
 import {FloorLayerPreview} from './plan-canvas.component';
 
 const location = {campusId: 1, buildingId: 1, floorId: 1};
@@ -30,6 +31,7 @@ describe('FloorLayersComponent drafts', () => {
     removeLayer.mockReset();
     TestBed.configureTestingModule({
       providers: [
+        LocationDrafts,
         {provide: CampusLocationsService, useValue: {updateLayer, removeLayer}},
         {provide: AlertService, useValue: {error: vi.fn(), success: vi.fn()}},
       ],
@@ -102,6 +104,19 @@ describe('FloorLayersComponent drafts', () => {
     expect(component.draft()?.opacity).toBe(0.8);
     expect(saveIcon('Floor Plan')).toBeNull();
     expect(saveIcon('Furniture')).not.toBeNull();
+  });
+
+  it('restores a floor layer draft after reopening the floor editor', () => {
+    fixture.componentInstance.selectLayer(floorPlan.id);
+    fixture.componentInstance.adjustAlignment('offset_x', 1);
+    fixture.destroy();
+
+    fixture = TestBed.createComponent(FloorLayersComponent);
+    fixture.componentRef.setInput('location', location);
+    fixture.componentRef.setInput('layers', [floorPlan, furniture]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.preview()[0].offset_x).toBe(0.01);
+    expect(saveIcon('Floor Plan')).not.toBeNull();
   });
 
   it('keeps a failed draft when switching away and back', () => {

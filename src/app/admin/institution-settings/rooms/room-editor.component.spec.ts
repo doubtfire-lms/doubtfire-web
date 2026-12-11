@@ -12,6 +12,7 @@ import {DEFAULT_ROOM_PLAN_ORIENTATION} from 'src/app/api/models/locations/room-p
 import {CampusLocationsService, RoomPlan} from 'src/app/api/services/campus-locations.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {LocationDrafts} from './location-drafts';
 import {RoomEditorComponent} from './room-editor.component';
 
 const room = Object.assign(new LocationRoom(), {id: 1, roomCode: 'LG01'});
@@ -56,6 +57,7 @@ describe('RoomEditorComponent plan source', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        LocationDrafts,
         {
           provide: CampusLocationsService,
           useValue: {saveRoomPlan, removeRoomPlan},
@@ -71,14 +73,19 @@ describe('RoomEditorComponent plan source', () => {
     vi.unstubAllGlobals();
   });
 
-  function openRoom(layout: RoomPlan | null, hasFloorPlan = true): RoomEditorComponent {
+  function openRoom(
+    layout: RoomPlan | null,
+    hasFloorPlan = true,
+    layouts = layout ? [layout] : [],
+  ): RoomEditorComponent {
     fixture = TestBed.createComponent(RoomEditorComponent);
     fixture.componentRef.setInput('location', {campusId: 1, buildingId: 1, floorId: 1});
     fixture.componentRef.setInput('room', room);
     fixture.componentRef.setInput('floorLayers', hasFloorPlan ? [floorLayer] : []);
     fixture.componentRef.setInput('initialPlan', {
       layout,
-      image: layout?.source === 'image' ? new Blob() : null,
+      layouts,
+      image: layouts.some(({source}) => source === 'image') ? new Blob() : null,
     });
     fixture.detectChanges();
     return fixture.componentInstance;
@@ -178,6 +185,55 @@ describe('RoomEditorComponent plan source', () => {
     component.changeSource('image');
     expect(component.hasUnsavedChanges()).toBe(false);
     expect(saveRoomPlan).not.toHaveBeenCalled();
+  });
+
+  it('uses each saved plan and retains unsaved tables for the inactive source', () => {
+    const floor: RoomPlan = {
+      id: 1,
+      lock_version: 3,
+      source: 'floor',
+      mask_points: floorMask,
+      tables: [{id: 3, label: '1', x: 0.2, y: 0.2}],
+    };
+    const image: RoomPlan = {
+      id: 2,
+      lock_version: 1,
+      source: 'image',
+      mask_points: [],
+      tables: [{id: 4, label: '2', x: 0.6, y: 0.6}],
+    };
+    const component = openRoom(floor, true, [floor, image]);
+    const moved = {...floor.tables[0], x: 0.4};
+    component.moveTable(moved);
+    component.changeSource('image');
+    expect(component.markers()).toEqual(image.tables);
+    expect(component.images()[0].url).toBe('blob:room-image');
+    saveRoomPlan.mockReturnValueOnce(of({...image, lock_version: 2}));
+    component.savePlan();
+    expect(saveRoomPlan.mock.lastCall?.[2]).toBe(image);
+    component.changeSource('floor');
+    expect(component.markers()).toEqual([moved]);
+    expect(component.mask()).toEqual(floorMask);
+  });
+
+  it('restores a room draft when its editor is reopened and keeps its original revision', () => {
+    const layout: RoomPlan = {
+      id: 2,
+      lock_version: 1,
+      source: 'floor',
+      mask_points: floorMask,
+      tables: [{id: 3, label: '1', x: 0.2, y: 0.2}],
+    };
+    const moved = {...layout.tables[0], x: 0.4};
+    openRoom(layout).moveTable(moved);
+    fixture.destroy();
+
+    const reopened = openRoom({...layout, lock_version: 2});
+    expect(reopened.markers()).toEqual([moved]);
+    expect(reopened.hasUnsavedChanges()).toBe(true);
+    saveRoomPlan.mockReturnValueOnce(of({...layout, tables: [moved]}));
+    reopened.savePlan();
+    expect(saveRoomPlan.mock.lastCall?.[2]).toBe(layout);
   });
 
   it('only shows Save room plan for a changed table and clears the label after saving', () => {
@@ -337,7 +393,7 @@ describe('RoomEditorComponent plan source', () => {
     expect(removeRoomPlan).not.toHaveBeenCalled();
     const [title, message, , cancel] = showConfirmation.mock.lastCall!;
     expect(title).toBe('Reset room plan');
-    expect(message).toContain('The room will use the shared floor plan.');
+    expect(message).toContain('outline, table markers, and orientation');
     cancel!();
     expect(removeRoomPlan).not.toHaveBeenCalled();
 

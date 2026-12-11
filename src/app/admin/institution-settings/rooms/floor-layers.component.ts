@@ -25,6 +25,7 @@ import {
   LayerAlignment,
 } from 'src/app/api/services/campus-locations.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {LocationDrafts} from './location-drafts';
 import {FloorLayerPreview, PlanCanvasComponent} from './plan-canvas.component';
 
 export const PLAN_IMAGE_TYPES =
@@ -57,7 +58,7 @@ export class FloorLayersComponent {
   private readonly api = inject(CampusLocationsService);
   private readonly alerts = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly drafts = signal<ReadonlyMap<number, LayerAlignment>>(new Map());
+  private readonly drafts = inject(LocationDrafts).layers;
 
   readonly location = input.required<FloorLocation>();
   readonly layers = input.required<FloorLayerPreview[]>();
