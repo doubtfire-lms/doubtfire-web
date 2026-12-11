@@ -1,6 +1,10 @@
 import {ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges} from '@angular/core';
 import {Task} from 'src/app/api/models/task';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
+import {
+  downloadArchiveBlob,
+  isZipArchive,
+} from 'src/app/common/file-downloader/submission-archive.helpers';
 
 /**
  * Shows the files of a task's latest submission, one tab per file.
@@ -57,8 +61,8 @@ export class TaskFileViewerComponent implements OnChanges {
     this.isLoading = true;
 
     try {
-      const blob = await this.downloadArchive(task.submittedFilesUrl());
-      const isZip = await this.isZipArchive(blob);
+      const blob = await downloadArchiveBlob(this.fileDownloader, task.submittedFilesUrl());
+      const isZip = await isZipArchive(blob);
       if (token !== this.loadToken) {
         return;
       }
@@ -78,27 +82,5 @@ export class TaskFileViewerComponent implements OnChanges {
         this.isLoading = false;
       }
     }
-  }
-
-  private downloadArchive(url: string): Promise<Blob> {
-    return new Promise((resolve, reject) => {
-      this.fileDownloader.downloadBlob(
-        url,
-        (resourceUrl: string) => {
-          // Read the assembled blob url rather than the response body, as large
-          // files arrive in parts and the body only holds the last part.
-          fetch(resourceUrl)
-            .then((response) => response.blob())
-            .then(resolve, reject)
-            .finally(() => URL.revokeObjectURL(resourceUrl));
-        },
-        (error) => reject(error),
-      );
-    });
-  }
-
-  private async isZipArchive(blob: Blob): Promise<boolean> {
-    const signature = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
-    return signature.length === 2 && signature[0] === 0x50 && signature[1] === 0x4b;
   }
 }
