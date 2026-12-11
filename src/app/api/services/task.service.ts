@@ -36,7 +36,6 @@ export class TaskService extends CachedEntityService<Task> {
     this.mapping.addKeys(
       'id',
       'moduleTaskId',
-      'moduleUnitStatuses',
       {
         keys: 'projectId',
         toEntityOp: (data: object, jsonKey: string, task: Task) => {
