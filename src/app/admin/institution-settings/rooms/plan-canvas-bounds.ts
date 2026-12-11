@@ -30,7 +30,7 @@ const imageEdges: Map<string, Promise<PlanPoint[] | null>> = new Map();
 
 export function measurePlanImage(url: string): Promise<PlanPoint[] | null> {
   const cached = imageEdges.get(url);
-  if (cached) {
+  if (cached !== undefined) {
     return cached;
   }
   if (imageEdges.size >= MAX_CACHED_IMAGES) {

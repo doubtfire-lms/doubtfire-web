@@ -41,26 +41,9 @@ export function snapOutlinePoint(
   threshold: number,
 ): PlanPoint {
   const [previous, next] = neighbours;
-  // If the neighbours share a coordinate, both intersections land on existing vertices.
-  if (previous && next && previous.x !== next.x && previous.y !== next.y) {
-    const corners = [
-      {x: previous.x, y: next.y},
-      {x: next.x, y: previous.y},
-    ];
-    let corner: PlanPoint | undefined;
-    let distance = Infinity;
-    for (const candidate of corners) {
-      const dx = Math.abs(point.x - candidate.x);
-      const dy = Math.abs(point.y - candidate.y);
-      const squaredDistance = dx * dx + dy * dy;
-      if (dx <= threshold && dy <= threshold && squaredDistance < distance) {
-        corner = candidate;
-        distance = squaredDistance;
-      }
-    }
-    if (corner) {
-      return corner;
-    }
+  const corner = nearestOutlineCorner(point, previous, next, threshold);
+  if (corner) {
+    return corner;
   }
 
   let snapped = point;
@@ -76,6 +59,34 @@ export function snapOutlinePoint(
     }
   }
   return snapped;
+}
+
+function nearestOutlineCorner(
+  point: PlanPoint,
+  previous: PlanPoint | undefined,
+  next: PlanPoint | undefined,
+  threshold: number,
+): PlanPoint | undefined {
+  // If the neighbours share a coordinate, both intersections land on existing vertices.
+  if (!previous || !next || previous.x === next.x || previous.y === next.y) {
+    return undefined;
+  }
+  const corners = [
+    {x: previous.x, y: next.y},
+    {x: next.x, y: previous.y},
+  ];
+  let corner: PlanPoint | undefined;
+  let distance = Infinity;
+  for (const candidate of corners) {
+    const dx = Math.abs(point.x - candidate.x);
+    const dy = Math.abs(point.y - candidate.y);
+    const squaredDistance = dx * dx + dy * dy;
+    if (dx <= threshold && dy <= threshold && squaredDistance < distance) {
+      corner = candidate;
+      distance = squaredDistance;
+    }
+  }
+  return corner;
 }
 
 export function slideOutlineEdge(
@@ -136,8 +147,8 @@ export function validRoomOutline(points: PlanPoint[]): boolean {
   return Math.abs(area) > 0.000001;
 }
 
-function cross(a: PlanPoint, b: PlanPoint, c: PlanPoint): number {
-  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+function cross(start: PlanPoint, end: PlanPoint, point: PlanPoint): number {
+  return (end.x - start.x) * (point.y - start.y) - (end.y - start.y) * (point.x - start.x);
 }
 
 function edgesIntersect(a: PlanPoint, b: PlanPoint, c: PlanPoint, d: PlanPoint): boolean {

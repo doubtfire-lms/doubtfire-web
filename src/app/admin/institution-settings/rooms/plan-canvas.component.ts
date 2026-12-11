@@ -362,12 +362,12 @@ export class PlanCanvasComponent {
     if (this.drag) {
       return;
     }
-    const unit =
-      event.deltaMode === WheelEvent.DOM_DELTA_LINE
-        ? 16
-        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-          ? (event.currentTarget as SVGSVGElement).clientHeight
-          : 1;
+    let unit = 1;
+    if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+      unit = 16;
+    } else if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+      unit = (event.currentTarget as SVGSVGElement).clientHeight;
+    }
     const factor = Math.max(0.84, Math.min(1.16, Math.exp(-event.deltaY * unit * 0.0009)));
     this.zoomAt(point, factor);
   }
@@ -456,7 +456,7 @@ export class PlanCanvasComponent {
 
   onPointerMove(event: PointerEvent): void {
     const drag = this.drag;
-    if (!drag || drag.pointerId !== event.pointerId) {
+    if (drag?.pointerId !== event.pointerId) {
       return;
     }
     if (
@@ -496,34 +496,39 @@ export class PlanCanvasComponent {
 
   onPointerEnd(event: PointerEvent): void {
     const drag = this.drag;
-    if (!drag || drag.pointerId !== event.pointerId) {
+    if (drag?.pointerId !== event.pointerId) {
       return;
     }
     this.drag = null;
     this.panning.set(false);
     this.draggedOutlinePart.set(null);
-    if (drag.kind === 'rectangle') {
-      const end = this.viewPoint(event);
-      this.rectangle.set(null);
-      if (event.type === 'pointerup' && end && this.ignorePointerClick) {
-        this.finishRectangle(drag.corner, this.clampPoint(this.planPoint(end)));
-      }
-    } else if (drag.kind === 'table') {
-      if (event.type === 'pointerup' && this.ignorePointerClick) {
-        const end = this.viewPoint(event);
+    const completed = this.ignorePointerClick && event.type === 'pointerup';
+    const cancelled = this.ignorePointerClick && !completed;
+    switch (drag.kind) {
+      case 'rectangle': {
+        this.rectangle.set(null);
+        const end = completed ? this.viewPoint(event) : null;
         if (end) {
-          this.previewTableMove(drag, this.planPoint(end));
+          this.finishRectangle(drag.corner, this.clampPoint(this.planPoint(end)));
         }
-        const position = this.draggedTable();
-        if (position && (position.x !== drag.original.x || position.y !== drag.original.y)) {
-          this.moveTable.emit(position);
-        }
+        break;
       }
-      this.draggedTable.set(null);
-    } else if (drag.kind === 'vertex' && event.type !== 'pointerup' && this.ignorePointerClick) {
-      this.moveVertex(drag.index, drag.original);
-    } else if (drag.kind === 'edge' && event.type !== 'pointerup' && this.ignorePointerClick) {
-      this.moveEdge(drag.index, drag.endpoints);
+      case 'table':
+        if (completed) {
+          this.finishTableDrag(drag, event);
+        }
+        this.draggedTable.set(null);
+        break;
+      case 'vertex':
+        if (cancelled) {
+          this.moveVertex(drag.index, drag.original);
+        }
+        break;
+      case 'edge':
+        if (cancelled) {
+          this.moveEdge(drag.index, drag.endpoints);
+        }
+        break;
     }
   }
 
@@ -553,6 +558,17 @@ export class PlanCanvasComponent {
     const position = this.clampPoint(this.dragPosition(drag, point));
     if (!this.cropped() || pointInRoomOutline(position, this.mask())) {
       this.draggedTable.set({id: drag.id, ...position});
+    }
+  }
+
+  private finishTableDrag(drag: Extract<PlanDrag, {kind: 'table'}>, event: PointerEvent): void {
+    const end = this.viewPoint(event);
+    if (end) {
+      this.previewTableMove(drag, this.planPoint(end));
+    }
+    const position = this.draggedTable();
+    if (position && (position.x !== drag.original.x || position.y !== drag.original.y)) {
+      this.moveTable.emit(position);
     }
   }
 
@@ -715,7 +731,6 @@ export class PlanCanvasComponent {
     if (event.target !== event.currentTarget) {
       return;
     }
-    const {x, y, width, height} = this.frame();
     if (event.key === '0') {
       event.preventDefault();
       this.resetView();
@@ -723,6 +738,7 @@ export class PlanCanvasComponent {
     }
     if (['+', '=', '-'].includes(event.key)) {
       event.preventDefault();
+      const {x, y, width, height} = this.frame();
       const factor = event.key === '-' ? 1 / 1.2 : 1.2;
       this.zoomAt({x: x + width / 2, y: y + height / 2}, factor);
       return;
@@ -731,45 +747,55 @@ export class PlanCanvasComponent {
       return;
     }
 
-    const {x: left, y: top, width: visibleWidth, height: visibleHeight} = this.visibleFrame();
+    const frame = this.visibleFrame();
     const point = this.keyboardPosition();
     const orientedPoint = point
       ? this.roomRotation().project({x: point.x * SIZE, y: point.y * SIZE})
-      : {x: left + visibleWidth / 2, y: top + visibleHeight / 2};
+      : {x: frame.x + frame.width / 2, y: frame.y + frame.height / 2};
     const direction = this.arrowDirection(event.key);
     if (direction) {
       event.preventDefault();
-      const step = Math.max(visibleWidth, visibleHeight) / 40;
-      const clamp = (value: number, min: number, max: number) =>
-        Math.min(max, Math.max(min, value));
-      const next = this.clampPoint(
-        this.unrotatedPlanPoint({
-          x: clamp(orientedPoint.x + direction[0] * step, left, left + visibleWidth),
-          y: clamp(orientedPoint.y + direction[1] * step, top, top + visibleHeight),
-        }),
-      );
-      this.keyboardPosition.set(next);
-      if (this.mode() === 'rectangle') {
-        this.rectangle.update((rectangle) => rectangle && {...rectangle, end: next});
-      }
+      this.moveKeyboardPosition(orientedPoint, frame, direction);
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      const position = point ?? this.unrotatedPlanPoint(orientedPoint);
-      if (this.mode() === 'rectangle') {
-        const corner = this.rectangle()?.start;
-        const next = this.clampPoint(position);
-        if (corner) {
-          this.finishRectangle(corner, next);
-        } else {
-          this.rectangle.set({start: next, end: next});
-        }
-      } else {
-        this.emitPoint(position);
-      }
+      this.placeKeyboardPoint(point ?? this.unrotatedPlanPoint(orientedPoint));
     }
   }
 
-  private arrowDirection(key: string): number[] | undefined {
+  private moveKeyboardPosition(
+    point: PlanPoint,
+    {x: left, y: top, width, height}: PlanBounds,
+    [dx, dy]: [number, number],
+  ): void {
+    const step = Math.max(width, height) / 40;
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+    const next = this.clampPoint(
+      this.unrotatedPlanPoint({
+        x: clamp(point.x + dx * step, left, left + width),
+        y: clamp(point.y + dy * step, top, top + height),
+      }),
+    );
+    this.keyboardPosition.set(next);
+    if (this.mode() === 'rectangle') {
+      this.rectangle.update((rectangle) => rectangle && {...rectangle, end: next});
+    }
+  }
+
+  private placeKeyboardPoint(position: PlanPoint): void {
+    if (this.mode() !== 'rectangle') {
+      this.emitPoint(position);
+      return;
+    }
+    const corner = this.rectangle()?.start;
+    const next = this.clampPoint(position);
+    if (corner) {
+      this.finishRectangle(corner, next);
+    } else {
+      this.rectangle.set({start: next, end: next});
+    }
+  }
+
+  private arrowDirection(key: string): [number, number] | undefined {
     switch (key) {
       case 'ArrowLeft':
         return [-1, 0];
