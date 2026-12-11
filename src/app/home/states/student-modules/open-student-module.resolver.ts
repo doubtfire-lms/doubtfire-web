@@ -19,7 +19,7 @@ export const openStudentModule: ResolveFn<never> = (route) => {
     ),
     catchError(() => {
       alerts.error('Could not open this learning module.', 4000);
-      return of(new RedirectCommand(router.createUrlTree(['/modules'])));
+      return of(new RedirectCommand(router.createUrlTree(['/home'])));
     }),
   );
 };

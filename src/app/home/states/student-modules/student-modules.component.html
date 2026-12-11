@@ -1,58 +1,54 @@
-@if (!embedded || modules.length) {
-  <section [class]="embedded ? 'my-6' : 'mx-auto max-w-6xl px-4 py-5 sm:px-8'">
-    @if (!embedded) {
-      <a mat-button routerLink="/home">
-        <mat-icon>arrow_back</mat-icon>
-        Home
-      </a>
-    }
-
-    @if (loading) {
-      <mat-spinner aria-label="Loading modules" diameter="40" />
-    } @else if (loadFailed) {
-      <p role="alert">Could not load modules.</p>
-    } @else {
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-        @if (embedded) {
-          <h2 class="m-0">Modules</h2>
-          <a mat-button routerLink="/modules">View all modules</a>
-        } @else {
-          <h1 class="m-0">Modules</h1>
-        }
-      </div>
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        @for (module of modules; track module.id) {
-          <a class="block h-full text-inherit no-underline" [routerLink]="['/modules', module.id]">
-            <mat-card appearance="raised" class="h-[174px] overflow-hidden rounded-[15px]">
-              <mat-card-header class="min-h-0 grow overflow-hidden">
-                <mat-card-title>
-                  <span class="line-clamp-1">{{ module.name }}</span>
-                </mat-card-title>
-                @if (module.description && module.description !== module.name) {
-                  <mat-card-subtitle>
-                    <span class="line-clamp-2">{{ module.description }}</span>
-                  </mat-card-subtitle>
-                }
-              </mat-card-header>
-              <mat-card-content class="shrink-0 py-4">
-                <p class="m-0 text-sm text-gray-600">
+@let modules = (modules$ | async) ?? [];
+@if (modules.length) {
+  <section class="my-6">
+    <h2 class="mt-0 mb-3">Modules</h2>
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      @for (module of modules; track module.id) {
+        <a class="block h-full text-inherit no-underline" [routerLink]="['/modules', module.id]">
+          <mat-card
+            appearance="raised"
+            class="h-full min-h-[174px] overflow-hidden rounded-[15px] shadow-none!"
+          >
+            <mat-card-header class="min-h-0 grow overflow-hidden">
+              <mat-card-title>
+                <span class="line-clamp-1">{{ module.name }}</span>
+              </mat-card-title>
+              @if (module.description && module.description !== module.name) {
+                <mat-card-subtitle>
+                  <span class="line-clamp-2 max-w-prose wrap-break-word">{{
+                    module.description
+                  }}</span>
+                </mat-card-subtitle>
+              }
+            </mat-card-header>
+            <mat-card-content class="shrink-0">
+              <mat-divider></mat-divider>
+              <div class="flex items-end justify-between gap-2 py-3">
+                <div class="flex min-w-0 flex-wrap gap-1">
+                  @for (unitCode of module.teachingUnitCodes; track unitCode) {
+                    <f-unit-code
+                      [shiftBetweenBadges]="false"
+                      [unit_code]="unitCode"
+                      [width]="64"
+                    ></f-unit-code>
+                  }
+                </div>
+                <p class="m-0 shrink-0 text-right text-sm leading-7.5 text-gray-600">
                   {{ module.completedTaskCount }} of {{ module.tasks.length }} complete
                 </p>
-              </mat-card-content>
-              <mat-card-footer>
-                <mat-progress-bar
-                  class="[--mat-progress-bar-active-indicator-height:16px] [--mat-progress-bar-track-height:16px]"
-                  mode="determinate"
-                  [attr.aria-label]="module.name + ' task completion'"
-                  [value]="module.progress"
-                />
-              </mat-card-footer>
-            </mat-card>
-          </a>
-        } @empty {
-          <p class="text-gray-600">No modules for your current units and target grades.</p>
-        }
-      </div>
-    }
+              </div>
+            </mat-card-content>
+            <mat-card-footer>
+              <mat-progress-bar
+                class="[--mat-progress-bar-active-indicator-height:16px] [--mat-progress-bar-track-height:16px]"
+                mode="determinate"
+                [attr.aria-label]="module.name + ' task completion'"
+                [value]="module.progress"
+              />
+            </mat-card-footer>
+          </mat-card>
+        </a>
+      }
+    </div>
   </section>
 }

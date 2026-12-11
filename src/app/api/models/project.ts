@@ -30,7 +30,8 @@ export interface ModuleTaskPlacement {
   task_abbreviation: string;
   required: boolean;
   submission_opens_on: string | null;
-  unit_feedback_deadline: string | null;
+  start_date: string | null;
+  target_date: string | null;
 }
 
 export class Project extends Entity {

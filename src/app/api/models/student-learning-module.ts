@@ -23,6 +23,13 @@ export class StudentLearningModule extends Entity {
   description: string;
   tasks: StudentModuleTask[] = [];
 
+  get teachingUnitCodes(): string[] {
+    const codes = this.tasks.flatMap((task) =>
+      task.placements.map((placement) => placement.unit_code),
+    );
+    return [...new Set(codes)].sort();
+  }
+
   get completedTaskCount(): number {
     return this.tasks.filter((task) => task.status === 'complete').length;
   }

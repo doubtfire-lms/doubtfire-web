@@ -1,7 +1,7 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {NO_ERRORS_SCHEMA} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {provideRouter} from '@angular/router';
+import {MatSelect, MatSelectChange} from '@angular/material/select';
 import {EMPTY} from 'rxjs';
 import {Task} from 'src/app/api/models/task';
 import {TaskStatus, TaskStatusEnum} from 'src/app/api/models/task-status';
@@ -36,7 +36,6 @@ describe('TaskStatusCardComponent', () => {
     await TestBed.configureTestingModule({
       declarations: [TaskStatusCardComponent],
       providers: [
-        provideRouter([]),
         {provide: SubmissionAccessModalService, useValue: emptyProvider},
         {provide: AlertService, useValue: emptyProvider},
         {provide: ExtensionModalService, useValue: emptyProvider},
@@ -78,18 +77,22 @@ describe('TaskStatusCardComponent', () => {
     expect(component.triggers.map((trigger) => trigger.status)).toEqual(TaskStatus.STATUS_KEYS);
   });
 
-  it('keeps the shared status visible without offering submission actions in the module', () => {
+  it('shows the shared status and ignores a Need help selection in the module', () => {
+    const triggerTransition = vi.fn();
     component.task = {
       status: 'ready_for_feedback',
       unit: {learningModule: true},
-      filterFutureStates: (states: unknown[]) => states,
+      triggerTransition,
     } as unknown as Task;
 
     component.reapplyTriggers();
 
-    expect(component.triggers.map((trigger) => trigger.status)).toContain('ready_for_feedback');
-    expect(component.canSelectStatus('ready_for_feedback')).toBe(false);
-    expect(component.canSelectStatus('assess_in_portfolio')).toBe(false);
-    expect(component.canSelectStatus('working_on_it')).toBe(true);
+    expect(component.triggers.map((trigger) => trigger.status)).toEqual(['ready_for_feedback']);
+
+    const select = {value: 'need_help'} as MatSelect;
+    component.triggerTransition(new MatSelectChange(select, 'need_help'));
+
+    expect(select.value).toBe('ready_for_feedback');
+    expect(triggerTransition).not.toHaveBeenCalled();
   });
 });

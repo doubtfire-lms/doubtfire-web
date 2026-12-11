@@ -72,6 +72,23 @@
   </div>
 </ng-template>
 
+<ng-template #ModuleTaskRequirements let-unitCodes="unitCodes">
+  <span class="inline-flex min-w-0 flex-wrap items-center gap-1 text-xs leading-none text-gray-600">
+    @if (unitCodes?.length) {
+      <span class="whitespace-nowrap">- Required in</span>
+      @for (unitCode of unitCodes; track unitCode) {
+        <f-chip class="ml-1" [compact]="true">{{ unitCode }}</f-chip>
+      }
+    } @else {
+      <span
+        class="inline-flex h-5 items-center rounded-full bg-gray-100 px-2 text-[11px] font-semibold"
+      >
+        Optional
+      </span>
+    }
+  </span>
+</ng-template>
+
 <div
   class="task-list flex min-h-0 flex-col"
   [ngClass]="{
@@ -184,6 +201,7 @@
   }
 
   <div class="scrollable min-h-0 flex-1 overflow-x-hidden" itemSize="60">
+    @let isModule = project?.unit?.learningModule;
     <mat-nav-list #taskDefinitions>
       @for (taskDef of filteredTaskDefinitions; track taskDef) {
         <mat-list-item
@@ -192,7 +210,8 @@
           [ngClass]="{
             'bg-blue-50 hover:bg-blue-50': isSelectedTaskDefinition(taskDef),
             'hover:bg-gray-50': !isSelectedTaskDefinition(taskDef),
-            'h-16.25': !isCollapsed,
+            'h-16.25': !isCollapsed && !isModule,
+            'h-auto! min-h-16.25 py-1!': !isCollapsed && isModule,
             'h-21': isCollapsed,
           }"
           (click)="setSelectedTaskDefinition(taskDef)"
@@ -217,25 +236,40 @@
               </div>
             } @else {
               @if (taskListItem(taskDef); as task) {
-                <task-list-item [task]="task"></task-list-item>
+                <task-list-item [showModuleRequirement]="!isModule" [task]="task">
+                  @if (isModule) {
+                    <ng-container
+                      *ngTemplateOutlet="
+                        ModuleTaskRequirements;
+                        context: {unitCodes: project.requiredModuleTasks[taskDef.id]}
+                      "
+                    ></ng-container>
+                  }
+                </task-list-item>
               } @else {
                 <div class="flex min-w-0 flex-col justify-center">
                   <div class="truncate">{{ taskDef.name }}</div>
-                  <div class="flex min-w-0 items-center gap-0.5 text-sm leading-none text-gray-500">
+                  <div
+                    class="flex min-w-0 items-center gap-0.5 text-sm leading-none text-gray-500"
+                    [class.flex-wrap]="isModule"
+                  >
                     <mat-icon class="shrink-0 scale-75 text-gray-600">
                       {{ taskDef.isGroupTask() ? 'groups' : 'person' }}
                     </mat-icon>
                     <span class="truncate">
-                      @if (project?.unit?.learningModule) {
-                        @if (project.requiredModuleTasks[taskDef.id]; as unitCodes) {
-                          Required in {{ unitCodes.join(', ') }}
-                        } @else {
-                          Optional
-                        }
-                      } @else {
-                        {{ taskDef.abbreviation }} - {{ taskDef.targetGradeText }} Task
+                      {{ taskDef.abbreviation }}
+                      @if (!isModule) {
+                        - {{ taskDef.targetGradeText }} Task
                       }
                     </span>
+                    @if (isModule) {
+                      <ng-container
+                        *ngTemplateOutlet="
+                          ModuleTaskRequirements;
+                          context: {unitCodes: project.requiredModuleTasks[taskDef.id]}
+                        "
+                      ></ng-container>
+                    }
                   </div>
                 </div>
               }

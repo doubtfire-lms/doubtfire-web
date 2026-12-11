@@ -1,5 +1,6 @@
 <div
-  class="mx-0.5 flex h-7 min-h-[30px] min-w-[50px] cursor-pointer items-center justify-center rounded-full bg-formatif-blue px-2 font-bold text-white"
+  class="flex cursor-pointer items-center justify-center rounded-full bg-formatif-blue font-bold text-white"
+  [class]="compact ? 'h-5 px-1.5' : 'mx-0.5 h-7 min-h-[30px] min-w-[50px] px-2'"
 >
-  <span class="text-xs"><ng-content></ng-content> </span>
+  <span [class]="compact ? 'text-[11px]' : 'text-xs'"><ng-content></ng-content></span>
 </div>

@@ -75,12 +75,6 @@ export const routes: Routes = [
   {path: '', pathMatch: 'full', redirectTo: 'home'},
   {path: 'home', component: HomeComponent},
   {
-    path: 'modules',
-    component: StudentModulesComponent,
-    canActivate: [roleWhitelistGuard],
-    data: {roleWhitelist: ['Student', 'Tutor', 'Convenor', 'Admin', 'Auditor']},
-  },
-  {
     path: 'modules/:moduleId',
     component: StudentModulesComponent,
     canActivate: [roleWhitelistGuard],

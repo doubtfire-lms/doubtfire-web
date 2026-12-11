@@ -13,21 +13,7 @@
     <!-- @if (task) {
       <f-task-date-slider [task]="task" />
     } -->
-    @if ((unit ?? taskDef?.unit)?.learningModule) {
-      @for (
-        placement of task?.project?.moduleTaskPlacements?.[taskDef.id];
-        track placement.project_id
-      ) {
-        @if (placement.unit_feedback_deadline) {
-          <p class="mt-2 mb-0 text-sm text-gray-600">
-            <span class="font-medium text-gray-800"
-              >{{ placement.unit_code }} feedback deadline</span
-            >
-            {{ placement.unit_feedback_deadline | date: 'mediumDate' }}
-          </p>
-        }
-      }
-    } @else {
+    @if (!(unit ?? taskDef?.unit)?.learningModule) {
       <ul>
         <li class="my-3">{{ grades.names[taskDef?.targetGrade] }} Task</li>
 

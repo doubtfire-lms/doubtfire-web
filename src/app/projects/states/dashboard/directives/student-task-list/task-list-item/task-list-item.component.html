@@ -4,7 +4,10 @@
       <div class="flex flex-col justify-start truncate text-ellipsis">
         <div class="truncate text-ellipsis">{{ task.definition.name }}</div>
 
-        <div class="flex min-w-0 items-center gap-0.5">
+        <div
+          class="flex min-w-0 items-center gap-0.5"
+          [class.flex-wrap]="task.unit.learningModule && !showModuleRequirement"
+        >
           @if (task.definition.isGroupTask()) {
             <mat-icon class="shrink-0 scale-75 text-gray-600">groups</mat-icon>
           } @else {
@@ -12,17 +15,18 @@
           }
 
           <div class="mr-1 truncate text-[14px] leading-none text-gray-500">
-            {{ task.definition.abbreviation }} -
-            @if (task.unit.learningModule) {
+            {{ task.definition.abbreviation }}
+            @if (!task.unit.learningModule) {
+              - {{ gradeName }} Task
+            } @else if (showModuleRequirement) {
               @if (task.project.requiredModuleTasks[task.definition.id]; as unitCodes) {
-                Required in {{ unitCodes.join(', ') }}
+                - Required in {{ unitCodes.join(', ') }}
               } @else {
-                Optional
+                - Optional
               }
-            } @else {
-              {{ gradeName }} Task
             }
           </div>
+          <ng-content></ng-content>
           @if (taskStartApproaching()) {
             <span class="flex shrink-0 items-center gap-px text-[12px] font-normal text-sky-500">
               <mat-icon class="size-4! text-[16px]!">event_upcoming</mat-icon>
