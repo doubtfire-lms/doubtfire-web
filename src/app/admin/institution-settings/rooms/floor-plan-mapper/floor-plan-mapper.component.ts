@@ -29,7 +29,8 @@ import {
   SavedRoomLayout,
 } from 'src/app/api/services/room-preview.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
-import {SvgLayer, importSvgShapes} from './floor-plan-svg-import';
+import {readDataUrl} from 'src/app/common/blob-data-url';
+import {SvgLayer, importSvgShapes, readSvgBounds} from './floor-plan-svg-import';
 
 interface Point {
   x: number;
@@ -159,11 +160,7 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
     }
     this.edgeStatus.set('Loading SVG edges…');
     try {
-      const response = await fetch(layer.source);
-      if (!response.ok) {
-        throw new Error();
-      }
-      const drawing = importSvgShapes(await response.text());
+      const drawing = importSvgShapes(await layer.file.text());
       if (request !== this.edgeRequest) {
         return;
       }
@@ -303,7 +300,7 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
           const layers = await Promise.all(
             plan.layers.map(async ({blob, ...layer}) => {
               const file = new File([blob], layer.name, {type: blob.type});
-              return {...layer, file, source: await this.readDataUrl(file)};
+              return {...layer, file, source: await readDataUrl(file)};
             }),
           );
           return {plan, layers};
@@ -578,7 +575,7 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
         if (!svg && !file.type.startsWith('image/')) {
           throw new Error(`${file.name} is not an image or SVG.`);
         }
-        const source = await this.readDataUrl(
+        const source = await readDataUrl(
           svg ? file.slice(0, file.size, 'image/svg+xml') : file,
         );
         const aspect = svg ? this.svgAspect(await file.text()) : await this.imageAspect(source);
@@ -608,32 +605,8 @@ export class FloorPlanMapperComponent implements OnInit, AfterViewInit {
     }
   }
 
-  private readDataUrl(file: Blob): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error('Could not read the floor drawing.'));
-      reader.readAsDataURL(file);
-    });
-  }
-
   private svgAspect(text: string): number {
-    const document = new DOMParser().parseFromString(text, 'image/svg+xml');
-    const root = document.documentElement;
-    if (root.localName !== 'svg' || document.querySelector('parsererror')) {
-      throw new Error('The SVG is invalid.');
-    }
-    const viewBox = (root.getAttribute('viewBox') ?? '')
-      .trim()
-      .split(/[\s,]+/)
-      .map(Number);
-    const width =
-      viewBox.length === 4 ? viewBox[2] : Number.parseFloat(root.getAttribute('width') ?? '');
-    const height =
-      viewBox.length === 4 ? viewBox[3] : Number.parseFloat(root.getAttribute('height') ?? '');
-    if (!(width > 0 && height > 0)) {
-      throw new Error('The SVG needs a viewBox or numeric dimensions.');
-    }
+    const {viewBox: [, , width, height]} = readSvgBounds(text);
     return width / height;
   }
 

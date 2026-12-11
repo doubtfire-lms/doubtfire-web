@@ -80,7 +80,7 @@ function transformsFor(element: Element, root: Element): string {
   return transforms.join(' ');
 }
 
-export function importSvgShapes(text: string): SvgLayer {
+export function readSvgBounds(text: string) {
   const document = new DOMParser().parseFromString(text, 'image/svg+xml');
   const root = document.documentElement;
   if (root.localName.toLowerCase() !== 'svg' || document.querySelector('parsererror')) {
@@ -90,10 +90,15 @@ export function importSvgShapes(text: string): SvgLayer {
   const bounds = numbers(root.getAttribute('viewBox') ?? '');
   const viewBox =
     bounds.length === 4 ? bounds : [0, 0, attribute(root, 'width'), attribute(root, 'height')];
-  if (viewBox[2] <= 0 || viewBox[3] <= 0) {
+  if (!viewBox.every(Number.isFinite) || viewBox[2] <= 0 || viewBox[3] <= 0) {
     throw new Error('The SVG needs a viewBox or numeric width and height.');
   }
 
+  return {root, viewBox};
+}
+
+export function importSvgShapes(text: string): SvgLayer {
+  const {root, viewBox} = readSvgBounds(text);
   const shapes: SvgShape[] = [];
   for (const element of Array.from(
     root.querySelectorAll('path, line, polyline, polygon, rect, circle, ellipse'),
