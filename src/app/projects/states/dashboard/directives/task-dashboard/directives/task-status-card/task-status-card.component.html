@@ -1,9 +1,13 @@
 <mat-card appearance="outlined">
-  @if (triggers?.length > 0) {
+  @if (isModuleDashboard) {
+    <mat-card-title class="flex items-center gap-2 p-3">
+      <status-icon [status]="task.status"></status-icon>
+      <span>{{ task.statusLabel() }}</span>
+    </mat-card-title>
+  } @else if (triggers?.length > 0) {
     <mat-form-field appearance="outline" class="px-2.5 pt-2.5">
       <mat-select
         [disabled]="
-          isModuleDashboard ||
           (task?.blockedByPrerequisiteTasks() && !isTutor) ||
           (task?.definition.staffManagedTask && !canManageStaffTask) ||
           (task?.submissionsNotOpen && !isTutor)
@@ -30,17 +34,6 @@
         }
       </mat-select>
     </mat-form-field>
-  }
-  @if (triggers?.length < 0) {
-    <mat-card-title>
-      <span style="display: inline-flex">
-        <status-icon
-          style="margin-right: 10px"
-          [status]="$safeNavigationMigration(task?.status)"
-        ></status-icon>
-        <h5>{{ task?.statusLabel() }}</h5>
-      </span>
-    </mat-card-title>
   }
 
   <mat-card-content>

@@ -87,7 +87,7 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
 
   reapplyTriggers(): void {
     if (this.isModuleDashboard) {
-      this.triggers = [this.taskService.statusData(this.task.status)];
+      this.triggers = [];
     } else if (this.isTutor) {
       this.triggers = this.taskService.statusKeys.map((k) => this.taskService.statusData(k));
     } else {

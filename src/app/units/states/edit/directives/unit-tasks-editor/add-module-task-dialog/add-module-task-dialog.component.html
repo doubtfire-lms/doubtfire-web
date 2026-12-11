@@ -35,16 +35,9 @@
               [class.bg-indigo-50]="isSelected"
               (click)="selectModule(module)"
             >
-              <f-task-badge
-                aria-hidden="true"
-                class="rounded-md!"
-                matListItemAvatar
-                [abbreviationText]="moduleAbbreviation(module)"
-                [highlight]="isSelected"
-              ></f-task-badge>
               <span class="text-sm! font-medium!" matListItemTitle>{{ module.name }}</span>
               <span class="text-xs!" matListItemLine
-                >{{ taskCount }} {{ taskCount === 1 ? 'task' : 'tasks' }}</span
+                >{{ module.code }} · {{ taskCount }} {{ taskCount === 1 ? 'task' : 'tasks' }}</span
               >
             </button>
           } @empty {

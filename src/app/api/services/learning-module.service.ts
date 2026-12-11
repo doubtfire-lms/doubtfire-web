@@ -10,7 +10,7 @@ export class LearningModuleService extends EntityService<LearningModule> {
 
   constructor(httpClient: HttpClient) {
     super(httpClient, API_URL);
-    this.mapping.addKeys('id', 'name', 'description', 'taskDefinitions');
+    this.mapping.addKeys('id', 'code', 'name', 'description', 'taskDefinitions');
   }
 
   public override createInstanceFrom(): LearningModule {

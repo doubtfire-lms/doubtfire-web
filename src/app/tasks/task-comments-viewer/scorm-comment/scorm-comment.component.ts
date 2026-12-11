@@ -29,6 +29,14 @@ export class ScormCommentComponent {
     this.user = this.userService.currentUser;
   }
 
+  get canManageAttempt(): boolean {
+    const role = this.task.unit.staff.find((staff) => staff.user?.id === this.user.id);
+    return (
+      (role?.role === 'Tutor' || role?.role === 'Convenor') &&
+      (!role.observerOnly || this.user.systemRole === 'Admin')
+    );
+  }
+
   reviewScormTest() {
     this.comment.testAttempt.review();
   }

@@ -22,7 +22,6 @@ import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {Unit} from 'src/app/api/models/unit';
 import {LearningModuleService} from 'src/app/api/services/learning-module.service';
 import {TaskDefinitionService} from 'src/app/api/services/task-definition.service';
-import {FTaskBadgeComponent} from 'src/app/common/task-badge/task-badge.component';
 
 type Catalog = {state: 'loading'} | {state: 'error'} | {state: 'ready'; modules: LearningModule[]};
 
@@ -41,7 +40,6 @@ type Catalog = {state: 'loading'} | {state: 'error'} | {state: 'ready'; modules:
     MatInputModule,
     MatListModule,
     MatProgressSpinnerModule,
-    FTaskBadgeComponent,
   ],
 })
 export class AddModuleTaskDialogComponent {
@@ -109,18 +107,16 @@ export class AddModuleTaskDialogComponent {
       return [];
     }
 
-    const filter = this.moduleFilter.trim().toLowerCase();
-    return catalog.modules.filter(
-      (module) =>
-        module.name.toLowerCase().includes(filter) ||
-        this.moduleAbbreviation(module).toLowerCase().includes(filter),
+    const matches = this.search(this.moduleFilter);
+    return catalog.modules.filter((module) =>
+      matches(module.code, module.name, module.description),
     );
   }
 
   get visibleTasks(): readonly ModuleTaskDefinition[] {
-    const filter = this.taskFilter.trim().toLowerCase();
+    const matches = this.search(this.taskFilter);
     return (this.selectedModule?.taskDefinitions ?? [])
-      .filter((task) => `${task.abbreviation} ${task.name}`.toLowerCase().includes(filter))
+      .filter((task) => matches(task.abbreviation, task.name, task.description))
       .sort((a, b) =>
         (a.abbreviation ?? '').localeCompare(b.abbreviation ?? '', undefined, {
           numeric: true,
@@ -134,16 +130,12 @@ export class AddModuleTaskDialogComponent {
     this.taskFilter = '';
   }
 
-  moduleAbbreviation(module: LearningModule): string {
-    const words = module.name.trim().split(/\s+/);
-    return (
-      words.length === 1
-        ? words[0].slice(0, 3)
-        : words
-            .slice(0, 4)
-            .map((word) => word.charAt(0))
-            .join('')
-    ).toUpperCase();
+  private search(query: string): (...fields: string[]) => boolean {
+    const terms = query.trim().toLowerCase().split(/\s+/);
+    return (...fields) => {
+      const text = fields.join(' ').toLowerCase();
+      return terms.every((term) => text.includes(term));
+    };
   }
 
   toggleTask(task: ModuleTaskDefinition, checked: boolean): void {

@@ -74,8 +74,7 @@ export class HomeComponent implements OnInit, OnDestroy {
             return;
           }
 
-          this.hasActiveEnrolments = projects.some((project) => project?.unit?.isActive);
-          this.projectsLoaded(projects.filter((project) => project?.unit?.myRole === 'Student'));
+          this.projectsLoaded(projects);
         },
       }),
     );
@@ -97,9 +96,13 @@ export class HomeComponent implements OnInit, OnDestroy {
             this.observedUnits = units
               .filter((unit) => {
                 const assignedRole = assignedRoles.get(unit.id);
-                return unit.isActive && (!assignedRole || assignedRole.observerOnly);
+                return (
+                  !unit.learningModule &&
+                  unit.isActive &&
+                  (!assignedRole || assignedRole.observerOnly)
+                );
               })
-              .sort((a, b) => b.startDate.getTime() - a.startDate.getTime());
+              .sort((a, b) => this.compareUnits(a, b));
             this.loadingObservedUnits = false;
           },
           error: () => {
@@ -129,7 +132,13 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   projectsLoaded(projects: Project[]): void {
-    this.projects = [...projects].sort((a, b) => this.compareUnits(a.unit, b.unit));
+    const teachingProjects = projects.filter(
+      (project) => project?.unit && !project.unit.learningModule,
+    );
+    this.hasActiveEnrolments = teachingProjects.some((project) => project.unit.isActive);
+    this.projects = teachingProjects
+      .filter((project) => project.unit.myRole === 'Student')
+      .sort((a, b) => this.compareUnits(a.unit, b.unit));
     this.loadingProjects = false;
   }
 
@@ -137,7 +146,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     const aStart = a.teachingPeriod?.startDate ?? a.startDate;
     const bStart = b.teachingPeriod?.startDate ?? b.startDate;
 
-    return bStart.getTime() - aStart.getTime() || a.code.localeCompare(b.code);
+    return (bStart?.getTime() ?? 0) - (aStart?.getTime() ?? 0) || a.code.localeCompare(b.code);
   }
 
   checkEnrolled(): boolean {

@@ -483,8 +483,12 @@
             <div class="flex flex-col gap-1">
               <h4 class="m-0 text-base font-bold text-gray-900">No tasks yet</h4>
               <p class="m-0 max-w-prose text-sm text-gray-600">
-                Use Add Task to create the first one, or import the whole list with the definitions
-                CSV upload.
+                @if (unit.learningModule) {
+                  Use Add Task to create the first task in this module.
+                } @else {
+                  Use Add Task to create the first one, or import the whole list with the
+                  definitions CSV upload.
+                }
               </p>
             </div>
           } @else {

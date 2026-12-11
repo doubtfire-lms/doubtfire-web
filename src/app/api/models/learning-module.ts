@@ -11,6 +11,7 @@ export interface ModuleTaskDefinition {
 // A catalogue entry for a learning module unit and its importable tasks.
 export class LearningModule extends Entity {
   id: number;
+  code: string;
   name: string;
   description: string;
   taskDefinitions: ModuleTaskDefinition[] = [];

@@ -23,6 +23,9 @@ describe('AddModuleTaskDialogComponent', () => {
 
   beforeEach(() => {
     const module = new LearningModule();
+    module.code = 'VC101';
+    module.name = 'Git Basics';
+    module.description = 'Version control';
     module.taskDefinitions = [mt2, mt3, mt4, mt5, mt6];
     close.mockClear();
     placeModuleTasks.mockReset();
@@ -42,6 +45,16 @@ describe('AddModuleTaskDialogComponent', () => {
       ],
     });
     component = TestBed.runInInjectionContext(() => new AddModuleTaskDialogComponent());
+  });
+
+  it('matches code, names and descriptions in any word order', () => {
+    component.moduleFilter = 'CONTROL   vc10 git';
+    expect(component.visibleModules).toHaveLength(1);
+    component.selectModule(component.visibleModules[0]);
+    component.taskFilter = 'exercise MT3 task';
+    expect(component.visibleTasks).toEqual([mt3]);
+    component.moduleFilter = 'VC999';
+    expect(component.visibleModules).toEqual([]);
   });
 
   it('saves selected tasks in one request and closes with the saved placements', () => {
@@ -107,7 +120,7 @@ describe('AddModuleTaskDialogComponent', () => {
       id,
       abbreviation: `MT${id}`,
       name: `Task ${id}`,
-      description: '',
+      description: 'Practice exercise',
       prerequisite_ids: prerequisiteIds,
     };
   }

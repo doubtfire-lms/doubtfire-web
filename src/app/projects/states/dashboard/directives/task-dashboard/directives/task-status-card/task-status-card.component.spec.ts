@@ -87,7 +87,7 @@ describe('TaskStatusCardComponent', () => {
 
     component.reapplyTriggers();
 
-    expect(component.triggers.map((trigger) => trigger.status)).toEqual(['ready_for_feedback']);
+    expect(component.triggers).toEqual([]);
 
     const select = {value: 'need_help'} as MatSelect;
     component.triggerTransition(new MatSelectChange(select, 'need_help'));
