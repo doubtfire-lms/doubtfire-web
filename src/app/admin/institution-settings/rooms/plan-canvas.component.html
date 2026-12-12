@@ -49,17 +49,34 @@
       <svg:g pointer-events="none" [attr.clip-path]="cropped() ? 'url(#' + clipId + ')' : null">
         @for (image of images(); track image.url ?? $index) {
           @if (image.url; as url) {
+            @let preview = panPreviews().get(url);
+            @let showPreview = panning() && preview;
+            @let filter = url === highlightedUrl ? 'url(#' + layerHighlightId + ')' : null;
+            @let transform = imageTransform(image);
             <svg:image
               height="1000"
               preserveAspectRatio="xMidYMid meet"
               width="1000"
-              [attr.filter]="image.url === highlightedUrl ? 'url(#' + layerHighlightId + ')' : null"
+              [attr.filter]="filter"
               [attr.href]="url"
               [attr.opacity]="image.opacity"
-              [attr.transform]="imageTransform(image)"
+              [attr.transform]="transform"
+              [class.hidden]="showPreview"
               (error)="setImageLoaded(url, false)"
               (load)="setImageLoaded(url, true)"
             />
+            @if (preview) {
+              <svg:image
+                height="1000"
+                preserveAspectRatio="xMidYMid meet"
+                width="1000"
+                [attr.filter]="filter"
+                [attr.href]="preview"
+                [attr.opacity]="image.opacity"
+                [attr.transform]="transform"
+                [class.hidden]="!showPreview"
+              />
+            }
           }
         }
       </svg:g>

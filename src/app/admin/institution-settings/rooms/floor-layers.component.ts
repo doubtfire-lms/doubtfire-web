@@ -63,6 +63,7 @@ export class FloorLayersComponent {
   readonly location = input.required<FloorLocation>();
   readonly layers = input.required<FloorLayerPreview[]>();
   readonly roomOutlines = input<FloorRoomOutline[]>([]);
+  readonly panPreviews = input<ReadonlyMap<string, string>>(new Map());
   readonly selectRoom = output<number>();
   readonly busyChange = output<boolean>();
   readonly layerAdded = output<{layer: FloorLayer; image: Blob | null}>();

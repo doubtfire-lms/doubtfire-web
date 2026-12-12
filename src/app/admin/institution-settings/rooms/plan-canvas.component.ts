@@ -90,6 +90,7 @@ export class PlanCanvasComponent {
   private readonly draggedTable = signal<Pick<RoomTable, 'id' | 'x' | 'y'> | null>(null);
 
   readonly images = input.required<PlanImage[]>();
+  readonly panPreviews = input<ReadonlyMap<string, string>>(new Map());
   readonly highlightedImageUrl = input<string | null>(null);
   readonly leftInset = input(0);
   readonly mask = input<PlanPoint[]>([]);

@@ -39,6 +39,7 @@ import {FloorLayersComponent} from './floor-layers.component';
 import {LocationDrafts} from './location-drafts';
 import {LocationListComponent} from './location-list.component';
 import {FloorLayerPreview} from './plan-canvas.component';
+import {createPlanPanPreview} from './plan-pan-preview';
 import {RoomEditorComponent, RoomEditorPlan} from './room-editor.component';
 
 @Component({
@@ -87,6 +88,7 @@ export class BuildingLocationsComponent {
   readonly roomDetailsDraft = signal<RoomDetails | null>(null);
   readonly floorId = signal<number | null>(null);
   readonly layers = signal<FloorLayerPreview[]>([]);
+  readonly panPreviews = signal<ReadonlyMap<string, string>>(new Map());
   readonly loading = signal(true);
   readonly roomPlan = signal<(RoomEditorPlan & {id: number}) | null>(null);
   readonly loadingFloor = computed(() => {
@@ -227,11 +229,7 @@ export class BuildingLocationsComponent {
             this.updateFloorDetails(floor);
             this.rooms.set(rooms);
             this.layers.set(
-              previews.map(({layer, image}) => ({
-                ...layer,
-                url: image ? URL.createObjectURL(image) : null,
-                contentType: image?.type,
-              })),
+              previews.map(({layer, image}) => this.createLayerPreview(layer, image)),
             );
             if (previews.some(({image}) => !image)) {
               this.alerts.error('One or more floor layers could not be loaded.');
@@ -594,10 +592,7 @@ export class BuildingLocationsComponent {
   }
 
   addLayer({layer, image}: {layer: FloorLayer; image: Blob | null}): void {
-    this.layers.update((layers) => [
-      ...layers,
-      {...layer, url: image ? URL.createObjectURL(image) : null, contentType: image?.type},
-    ]);
+    this.layers.update((layers) => [...layers, this.createLayerPreview(layer, image)]);
   }
 
   updateLayer(layer: FloorLayer): void {
@@ -609,15 +604,45 @@ export class BuildingLocationsComponent {
   removeLayer(id: number): void {
     const url = this.layers().find((layer) => layer.id === id)?.url;
     if (url) {
-      URL.revokeObjectURL(url);
+      this.releaseLayerPreview(url);
     }
     this.layers.update((layers) => layers.filter((layer) => layer.id !== id));
+  }
+
+  private createLayerPreview(layer: FloorLayer, image: Blob | null): FloorLayerPreview {
+    const url = image ? URL.createObjectURL(image) : null;
+    if (url && image?.type === 'image/svg+xml') {
+      void createPlanPanPreview(url).then((preview) => {
+        if (!preview) {
+          return;
+        }
+        if (this.layers().some((current) => current.url === url)) {
+          this.panPreviews.update((previews) => new Map(previews).set(url, preview));
+        } else {
+          URL.revokeObjectURL(preview);
+        }
+      });
+    }
+    return {...layer, url, contentType: image?.type};
+  }
+
+  private releaseLayerPreview(url: string): void {
+    URL.revokeObjectURL(url);
+    const preview = this.panPreviews().get(url);
+    if (preview) {
+      URL.revokeObjectURL(preview);
+      this.panPreviews.update((previews) => {
+        const remaining = new Map(previews);
+        remaining.delete(url);
+        return remaining;
+      });
+    }
   }
 
   private clearLayerImages(): void {
     this.layers().forEach(({url}) => {
       if (url) {
-        URL.revokeObjectURL(url);
+        this.releaseLayerPreview(url);
       }
     });
     this.layers.set([]);

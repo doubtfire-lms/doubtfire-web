@@ -245,6 +245,7 @@
                     <f-floor-layers
                       [layers]="layers()"
                       [location]="activeLocation"
+                      [panPreviews]="panPreviews()"
                       [roomOutlines]="floorRoomOutlines()"
                       (busyChange)="childBusy.set($event)"
                       (layerAdded)="addLayer($event)"

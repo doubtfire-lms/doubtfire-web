@@ -40,6 +40,32 @@ describe('PlanCanvasComponent', () => {
     expect(clip?.querySelector('polygon')?.getAttribute('points')).toBe('200,200 600,200 600,600');
   });
 
+  it('shows raster previews while panning and restores the original floor layers afterward', () => {
+    const [plan] = fixture.componentInstance.images();
+    fixture.componentRef.setInput('images', [plan, {...plan, url: 'blob:furniture'}]);
+    fixture.componentRef.setInput(
+      'panPreviews',
+      new Map([['blob:floor-plan', 'blob:pan-preview']]),
+    );
+    fixture.detectChanges();
+
+    const canvas = canvasWithScreenCoordinates();
+    const visibleImages = () =>
+      [...canvas.querySelectorAll('image:not(.hidden)')].map((image) => image.getAttribute('href'));
+    expect(visibleImages()).toEqual(['blob:floor-plan', 'blob:furniture']);
+
+    const down = {pointerId: 1, isPrimary: true, clientX: 150, clientY: 150};
+    const moved = {...down, clientX: 210};
+    canvas.dispatchEvent(new PointerEvent('pointerdown', down));
+    canvas.dispatchEvent(new PointerEvent('pointermove', moved));
+    fixture.detectChanges();
+    expect(visibleImages()).toEqual(['blob:pan-preview', 'blob:furniture']);
+
+    canvas.dispatchEvent(new PointerEvent('pointerup', moved));
+    fixture.detectChanges();
+    expect(visibleImages()).toEqual(['blob:floor-plan', 'blob:furniture']);
+  });
+
   it('keeps the masked plan hidden until its images finish loading', () => {
     const [floor] = fixture.componentInstance.images();
     fixture.componentRef.setInput('images', [floor, {...floor, url: 'blob:furniture'}]);
