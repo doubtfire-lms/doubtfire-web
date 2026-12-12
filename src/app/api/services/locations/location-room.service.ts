@@ -17,6 +17,12 @@ export class LocationRoomService extends EntityService<LocationRoom> {
       'id',
       'roomCode',
       'name',
+      'displayCode',
+      'buildingCode',
+      'buildingName',
+      'floorCode',
+      'floorLabel',
+      'locationLabel',
       'floorOutline',
       'hasRoomImage',
       'layout',
@@ -26,6 +32,13 @@ export class LocationRoomService extends EntityService<LocationRoom> {
 
   protected override createInstanceFrom(): LocationRoom {
     return new LocationRoom();
+  }
+
+  searchForTutorial(unitId: number, campusId: number, query: string) {
+    return this.query(
+      {unitId, campusId},
+      {endpointFormat: 'units/:unitId:/campuses/:campusId:/rooms', params: {query}},
+    );
   }
 
   createRoom(location: FloorLocation, {roomCode, name}: RoomDetails) {

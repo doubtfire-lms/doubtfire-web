@@ -65,11 +65,14 @@
 
     <!-- Location Column -->
     <ng-container matColumnDef="location" sticky>
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>Location</th>
-      <td *matCellDef="let tutorial" mat-cell>
-        <div>
-          {{ tutorial.meetingLocation }}
-        </div>
+      <th *matHeaderCellDef class="whitespace-nowrap" mat-header-cell mat-sort-header>Location</th>
+      <td *matCellDef="let tutorial" class="whitespace-nowrap" mat-cell>
+        <span
+          [attr.tabindex]="tutorial.room ? 0 : null"
+          [matTooltip]="tutorial.room?.fullLocationLabel ?? ''"
+        >
+          {{ tutorial.shortLocation }}
+        </span>
       </td>
     </ng-container>
 

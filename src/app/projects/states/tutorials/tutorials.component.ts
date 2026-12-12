@@ -150,7 +150,7 @@ export class TutorialsComponent implements OnInit, OnDestroy {
           );
         }
         case 'room': {
-          return this.sortCompare(a.meetingLocation, b.meetingLocation, sort.direction === 'asc');
+          return this.sortCompare(a.displayLocation, b.displayLocation, sort.direction === 'asc');
         }
         case 'tutor':
           return this.sortCompare(a.tutorName, b.tutorName, sort.direction === 'asc');
