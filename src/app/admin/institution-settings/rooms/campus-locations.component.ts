@@ -1,8 +1,19 @@
-import {ChangeDetectionStrategy, Component, DestroyRef, inject, signal} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
+import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
-import {MatTableModule} from '@angular/material/table';
+import {MatInputModule} from '@angular/material/input';
+import {MatPaginator, MatPaginatorModule} from '@angular/material/paginator';
+import {MatTableDataSource, MatTableModule} from '@angular/material/table';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {finalize} from 'rxjs';
 import {
@@ -15,7 +26,16 @@ import {BuildingFormComponent} from './building-form.component';
 
 @Component({
   selector: 'f-campus-locations',
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatTableModule, BuildingFormComponent],
+  imports: [
+    RouterLink,
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatPaginatorModule,
+    MatTableModule,
+    BuildingFormComponent,
+  ],
   templateUrl: 'campus-locations.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -25,16 +45,25 @@ export class CampusLocationsComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly paginator = viewChild(MatPaginator);
   private readonly campusId = Number(this.route.snapshot.paramMap.get('campusId'));
 
   readonly campusName = signal('');
-  readonly buildings = signal<CampusBuilding[]>([]);
+  readonly dataSource: MatTableDataSource<CampusBuilding> = new MatTableDataSource();
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly draft = signal<BuildingDetails | null>(null);
   readonly columns = ['code', 'name', 'address', 'options'];
 
   constructor() {
+    this.dataSource.filterPredicate = ({code, full_name, address_line1, address_line2}, query) => {
+      const searchable = [code, full_name, address_line1, address_line2].join(' ').toLowerCase();
+      return query.split(/\s+/).every((term) => searchable.includes(term));
+    };
+    effect(() => {
+      this.dataSource.paginator = this.paginator() ?? null;
+    });
+
     this.api
       .getBuildings(this.campusId)
       .pipe(
@@ -44,11 +73,16 @@ export class CampusLocationsComponent {
       .subscribe({
         next: ({campus_name, buildings}) => {
           this.campusName.set(campus_name);
-          this.buildings.set(buildings);
+          this.dataSource.data = buildings;
         },
         error: (response) =>
           this.alerts.error(response.error?.error || 'Unable to load campus locations.'),
       });
+  }
+
+  filterBuildings(value: string): void {
+    this.dataSource.filter = value.trim().toLowerCase();
+    this.paginator()?.firstPage();
   }
 
   createBuilding(): void {

@@ -26,8 +26,19 @@
   @if (loading()) {
     <p role="status">Loading buildings…</p>
   } @else if (campusName()) {
+    <mat-form-field appearance="outline" class="mt-4 w-full sm:w-80" subscriptSizing="dynamic">
+      <mat-label>Search buildings</mat-label>
+      <mat-icon matPrefix>search</mat-icon>
+      <input
+        #buildingSearch
+        matInput
+        placeholder="Code, name, or address"
+        type="search"
+        (input)="filterBuildings(buildingSearch.value)"
+      />
+    </mat-form-field>
     <div class="mt-4 overflow-x-auto">
-      <table mat-table [dataSource]="buildings()">
+      <table mat-table [dataSource]="dataSource">
         <ng-container matColumnDef="code">
           <th *matHeaderCellDef mat-header-cell>Code</th>
           <td *matCellDef="let building" mat-cell>{{ building.code }}</td>
@@ -73,10 +84,15 @@
         ></tr>
         <tr *matNoDataRow>
           <td class="p-4" [attr.colspan]="columns.length">
-            No buildings have been created for this campus.
+            @if (dataSource.filter) {
+              No buildings match your search.
+            } @else {
+              No buildings have been created for this campus.
+            }
           </td>
         </tr>
       </table>
     </div>
+    <mat-paginator aria-label="Building pages" [pageSize]="10" [pageSizeOptions]="[10, 25, 50]" />
   }
 </div>
