@@ -78,11 +78,11 @@ export class SkillLevelPickerComponent {
       .sort((a, b) => a.skill.code.localeCompare(b.skill.code));
   }
 
-  displaySkill(skill?: Skill | string): string {
-    if (typeof skill === 'object') {
-      return `${skill.code} · ${skill.name}`;
+  displaySkill(skill?: Skill | string | null): string {
+    if (typeof skill === 'string') {
+      return skill;
     }
-    return skill ?? '';
+    return skill ? `${skill.code} · ${skill.name}` : '';
   }
 
   pickSkill(skill: Skill): void {
