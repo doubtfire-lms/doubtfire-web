@@ -1,0 +1,248 @@
+<mat-card>
+  <mat-card-content>
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <h3 class="m-0">Floor plan layers</h3>
+      <input
+        #layerPicker
+        hidden
+        multiple
+        type="file"
+        [accept]="imageTypes"
+        (change)="upload(layerPicker)"
+      />
+      <button mat-raised-button type="button" [disabled]="busy()" (click)="layerPicker.click()">
+        <mat-icon>upload_file</mat-icon>
+        Upload layers
+      </button>
+    </div>
+
+    @if (busy()) {
+      <p role="status">Saving floor layers…</p>
+    }
+    @if (layers().length === 0) {
+      <p>Upload the floor plan and any furniture or fixture layers you want to display.</p>
+    } @else {
+      <div class="grid items-start gap-3 xl:grid-cols-[13rem_minmax(0,1fr)]">
+        <mat-list
+          aria-label="Floor plan layers"
+          class="max-h-52 overflow-y-auto p-0! xl:max-h-[min(65vh,42rem)]"
+        >
+          @for (layer of layers(); track layer.id) {
+            @let edit = pendingEdits().get(layer.id);
+            @let name = edit?.name.trim() || layer.name;
+            <mat-list-item class="h-12! p-0!" [disableRipple]="true">
+              <div
+                class="flex h-12 items-center rounded-md hover:bg-gray-50"
+                [class]="selected() === layer.id ? 'bg-[#e7e7ff]' : ''"
+              >
+                <button
+                  class="h-full min-w-0 flex-1 cursor-pointer truncate rounded-md px-3 text-left text-[15px]"
+                  type="button"
+                  [attr.aria-pressed]="selected() === layer.id"
+                  [disabled]="busy()"
+                  (click)="selectLayer(layer.id)"
+                >
+                  {{ name }}
+                </button>
+                @if (edit) {
+                  <button
+                    class="shrink-0"
+                    color="primary"
+                    mat-icon-button
+                    title="Save layer"
+                    type="button"
+                    [attr.aria-label]="'Save layer ' + name"
+                    [disabled]="busy() || !edit.name.trim()"
+                    (click)="save(layer.id)"
+                  >
+                    <mat-icon>save</mat-icon>
+                  </button>
+                }
+                <button
+                  class="shrink-0"
+                  color="warn"
+                  mat-icon-button
+                  title="Delete layer"
+                  type="button"
+                  [attr.aria-label]="'Delete layer ' + name"
+                  [disabled]="busy()"
+                  (click)="remove(layer.id)"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </div>
+            </mat-list-item>
+          }
+        </mat-list>
+
+        <div class="min-w-0">
+          @if (draft(); as layer) {
+            <form #layerForm="ngForm" class="flex flex-col gap-2" (ngSubmit)="save()">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <mat-form-field
+                  appearance="outline"
+                  class="w-full sm:w-72"
+                  subscriptSizing="dynamic"
+                >
+                  <mat-label>Layer name</mat-label>
+                  <input
+                    autocomplete="off"
+                    data-1p-ignore
+                    matInput
+                    maxlength="255"
+                    name="layerName"
+                    required
+                    [disabled]="busy()"
+                    [ngModel]="layer.name"
+                    (ngModelChange)="edit('name', $event)"
+                  />
+                </mat-form-field>
+                <div class="flex items-center gap-2">
+                  <label for="floor-layer-opacity">Opacity</label>
+                  <mat-slider class="w-36" discrete max="1" min="0" step="0.1" [disabled]="busy()">
+                    <input
+                      id="floor-layer-opacity"
+                      matSliderThumb
+                      name="opacity"
+                      [ngModel]="layer.opacity"
+                      (ngModelChange)="edit('opacity', $event)"
+                    />
+                  </mat-slider>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div aria-label="Layer rotation" class="flex items-center" role="group">
+                  <button
+                    aria-label="Rotate left 90°"
+                    mat-icon-button
+                    title="Rotate left 90°"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="rotate(-90)"
+                  >
+                    <mat-icon>rotate_left</mat-icon>
+                  </button>
+                  <output aria-label="Rotation angle" class="w-12 text-center text-sm tabular-nums">
+                    {{ layer.rotation }}°
+                  </output>
+                  <button
+                    aria-label="Rotate right 90°"
+                    mat-icon-button
+                    title="Rotate right 90°"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="rotate(90)"
+                  >
+                    <mat-icon>rotate_right</mat-icon>
+                  </button>
+                </div>
+                <div aria-label="Horizontal offset" class="flex items-center" role="group">
+                  <button
+                    aria-label="Move layer left"
+                    mat-icon-button
+                    title="Move layer left"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="adjustAlignment('offset_x', -1)"
+                  >
+                    <mat-icon>arrow_back</mat-icon>
+                  </button>
+                  <output
+                    aria-label="Horizontal offset value"
+                    class="w-16 text-center text-sm tabular-nums"
+                  >
+                    {{ layer.offset_x }}
+                  </output>
+                  <button
+                    aria-label="Move layer right"
+                    mat-icon-button
+                    title="Move layer right"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="adjustAlignment('offset_x', 1)"
+                  >
+                    <mat-icon>arrow_forward</mat-icon>
+                  </button>
+                </div>
+                <div aria-label="Vertical offset" class="flex items-center" role="group">
+                  <button
+                    aria-label="Move layer up"
+                    mat-icon-button
+                    title="Move layer up"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="adjustAlignment('offset_y', -1)"
+                  >
+                    <mat-icon>arrow_upward</mat-icon>
+                  </button>
+                  <output
+                    aria-label="Vertical offset value"
+                    class="w-16 text-center text-sm tabular-nums"
+                  >
+                    {{ layer.offset_y }}
+                  </output>
+                  <button
+                    aria-label="Move layer down"
+                    mat-icon-button
+                    title="Move layer down"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="adjustAlignment('offset_y', 1)"
+                  >
+                    <mat-icon>arrow_downward</mat-icon>
+                  </button>
+                </div>
+                <div aria-label="Layer scale" class="flex items-center" role="group">
+                  <button
+                    aria-label="Shrink layer"
+                    mat-icon-button
+                    title="Shrink layer"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="adjustAlignment('scale', -1)"
+                  >
+                    <mat-icon>close_fullscreen</mat-icon>
+                  </button>
+                  <output aria-label="Scale value" class="w-16 text-center text-sm tabular-nums">
+                    {{ layer.scale }}×
+                  </output>
+                  <button
+                    aria-label="Enlarge layer"
+                    mat-icon-button
+                    title="Enlarge layer"
+                    type="button"
+                    [disabled]="busy()"
+                    (click)="adjustAlignment('scale', 1)"
+                  >
+                    <mat-icon>open_in_full</mat-icon>
+                  </button>
+                </div>
+                @if (hasUnsavedChanges()) {
+                  <div class="ml-auto flex flex-wrap items-center gap-2">
+                    <span class="text-sm text-gray-500 italic" role="status">Unsaved changes</span>
+                    <button
+                      color="primary"
+                      mat-raised-button
+                      type="submit"
+                      [disabled]="busy() || layerForm.invalid"
+                    >
+                      Save layer
+                    </button>
+                  </div>
+                }
+              </div>
+            </form>
+          }
+          <f-plan-canvas
+            class="mt-2 block"
+            [highlightedImageUrl]="highlightedImageUrl()"
+            [images]="preview()"
+            [panPreviews]="panPreviews()"
+            [roomOutlines]="roomOutlines()"
+            (selectRoom)="selectRoom.emit($event)"
+          />
+        </div>
+      </div>
+    }
+  </mat-card-content>
+</mat-card>

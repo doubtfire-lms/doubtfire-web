@@ -189,7 +189,7 @@ export class UnitTutorialsListComponent
         case 'campus':
           return this.sortCompare(a.campus?.abbreviation, b.campus?.abbreviation, isAsc);
         case 'location':
-          return this.sortCompare(a.meetingLocation, b.meetingLocation, isAsc);
+          return this.sortCompare(a.shortLocation, b.shortLocation, isAsc);
         case 'day':
           return this.sortCompare(a.meetingDay, b.meetingDay, isAsc);
         case 'time':

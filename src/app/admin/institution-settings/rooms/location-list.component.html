@@ -1,0 +1,107 @@
+<aside
+  class="w-full"
+  [attr.aria-label]="title() + ' list'"
+  [class]="collapsed() ? 'lg:w-23' : 'lg:w-58'"
+>
+  <div class="overflow-hidden rounded-2xl bg-white lg:flex lg:max-h-[calc(100vh-2rem)] lg:flex-col">
+    <div class="flex items-center gap-1 px-0.5">
+      <button
+        mat-icon-button
+        [attr.aria-label]="(collapsed() ? 'Expand ' : 'Collapse ') + title()"
+        (click)="collapsed.set(!collapsed())"
+      >
+        <mat-icon>{{ collapsed() ? 'chevron_right' : 'chevron_left' }}</mat-icon>
+      </button>
+      @if (!collapsed()) {
+        <h3 class="m-0 min-w-0 flex-1 text-[15px]">{{ title() }}</h3>
+      }
+      <button
+        mat-icon-button
+        [attr.aria-label]="title() === 'Floors' ? 'Create floor' : 'Create room'"
+        [disabled]="busy()"
+        [matTooltip]="title() === 'Floors' ? 'Create floor' : 'Create room'"
+        (click)="createItem.emit()"
+      >
+        <mat-icon>add</mat-icon>
+      </button>
+    </div>
+
+    @if (!collapsed() && items().length > 0) {
+      <div class="flex items-center px-2">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input
+          #searchInput
+          autocomplete="off"
+          class="min-w-0 flex-1 border-0 bg-transparent px-2 outline-none"
+          [attr.aria-label]="'Search ' + title().toLowerCase()"
+          [placeholder]="'Search ' + title().toLowerCase()"
+          [value]="search()"
+          (input)="search.set(searchInput.value)"
+        />
+      </div>
+    }
+
+    <mat-list class="max-h-56 overflow-auto lg:max-h-none lg:flex-1">
+      @if (visible().length === 0 && !collapsed()) {
+        <p class="text-muted p-2 text-center">No {{ title().toLowerCase() }} to display</p>
+      }
+      @for (item of visible(); track item.id) {
+        <mat-list-item class="clearfix h-auto! min-h-15 p-0" [disableRipple]="true">
+          <div
+            class="flex min-h-15 w-full items-center rounded-[6px]"
+            [class]="
+              selection() === item.id ? 'bg-[#e7e7ff] hover:bg-[#dadaff]' : 'hover:bg-gray-50'
+            "
+          >
+            <button
+              class="relative flex min-w-0 flex-1 cursor-pointer items-center self-stretch rounded-[6px] px-[6px] text-left"
+              type="button"
+              [attr.aria-description]="
+                [item.inactive ? 'Inactive room' : '', item.description, item.planStatus]
+                  .join(' ')
+                  .trim()
+              "
+              [attr.aria-label]="item.title"
+              [attr.aria-pressed]="selection() === item.id"
+              [class.text-gray-500]="item.inactive"
+              [disabled]="busy()"
+              [matTooltip]="
+                item.collapsedLabel ? item.title + ' (' + item.collapsedLabel + ')' : item.title
+              "
+              [matTooltipDisabled]="!collapsed()"
+              [matTooltipShowDelay]="250"
+              (click)="selectItem.emit(item.id)"
+            >
+              <mat-icon class="shrink-0">{{ icon() }}</mat-icon>
+              @if (collapsed()) {
+                <span class="ml-2 min-w-0 truncate text-xs" [class.line-through]="item.inactive">
+                  {{ item.collapsedLabel ?? item.title }}
+                </span>
+              } @else {
+                <span class="ml-2.5 min-w-0 flex-1">
+                  <span class="line-clamp-1 text-[15px]" [class.line-through]="item.inactive">
+                    {{ item.title }}
+                  </span>
+                  <span
+                    class="block text-[12px] wrap-anywhere whitespace-normal"
+                    [class.line-through]="item.inactive"
+                    [class.pr-4]="item.planStatus"
+                    >{{ item.description }}</span
+                  >
+                </span>
+                @if (item.planStatus; as status) {
+                  <mat-icon
+                    aria-hidden="true"
+                    class="absolute right-1 bottom-1 size-3.5! text-[14px]! leading-none! text-gray-500"
+                    [matTooltip]="status"
+                    >map</mat-icon
+                  >
+                }
+              }
+            </button>
+          </div>
+        </mat-list-item>
+      }
+    </mat-list>
+  </div>
+</aside>

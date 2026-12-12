@@ -15,7 +15,11 @@
         </mat-form-field>
         <mat-form-field appearance="outline" class="min-w-0 flex-1">
           <mat-label>Campus</mat-label>
-          <mat-select formControlName="campus" [compareWith]="compareSelection">
+          <mat-select
+            formControlName="campus"
+            [compareWith]="compareSelection"
+            (selectionChange)="changeCampus()"
+          >
             <mat-option [value]="null">Not Specified</mat-option>
             @for (campus of campuses; track campus) {
               <mat-option [value]="campus">{{ campus.name }}</mat-option>
@@ -24,9 +28,61 @@
         </mat-form-field>
       </div>
 
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" class="mb-2">
         <mat-label>Location</mat-label>
-        <input formControlName="meetingLocation" matInput required />
+        <input
+          autocomplete="off"
+          formControlName="meetingLocation"
+          matInput
+          maxlength="255"
+          required
+          [matAutocomplete]="roomAutocomplete"
+          (input)="clearRoomLink()"
+        />
+        @if (formData.get('roomId').value) {
+          <button
+            aria-label="Clear linked room"
+            mat-icon-button
+            matIconSuffix
+            matTooltip="Clear linked room"
+            type="button"
+            (click)="clearLinkedLocation()"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+        @if (formData.get('roomId').value) {
+          <mat-hint>Linked to a campus room</mat-hint>
+        } @else if (formData.get('campus').value) {
+          <mat-hint>Search by building, floor or room, or enter a location</mat-hint>
+        }
+        <mat-autocomplete
+          #roomAutocomplete="matAutocomplete"
+          [displayWith]="displayRoomOption"
+          (optionSelected)="selectRoom($event.option.value)"
+        >
+          @let search = roomSearch$ | async;
+          @for (room of search?.rooms; track room.id) {
+            <mat-option [value]="room">
+              <span class="block text-sm leading-snug">{{ room.locationLabel }}</span>
+              @if (room.name && !room.locationLabel?.endsWith(' · ' + room.name)) {
+                <span class="block text-xs opacity-70">{{ room.name }}</span>
+              }
+            </mat-option>
+          } @empty {
+            @switch (search?.status) {
+              @case ('loading') {
+                <mat-option disabled>Searching rooms…</mat-option>
+              }
+              @case ('ready') {
+                <mat-option disabled>No matching rooms</mat-option>
+              }
+              @case ('error') {
+                <mat-option disabled>Room search unavailable</mat-option>
+              }
+            }
+          }
+        </mat-autocomplete>
       </mat-form-field>
 
       <div class="flex gap-4">

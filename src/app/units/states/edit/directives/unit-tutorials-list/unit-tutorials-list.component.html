@@ -65,11 +65,19 @@
 
     <!-- Location Column -->
     <ng-container matColumnDef="location" sticky>
-      <th *matHeaderCellDef mat-header-cell mat-sort-header>Location</th>
-      <td *matCellDef="let tutorial" mat-cell>
-        <div>
-          {{ tutorial.meetingLocation }}
-        </div>
+      <th *matHeaderCellDef class="whitespace-nowrap" mat-header-cell mat-sort-header>Location</th>
+      <td *matCellDef="let tutorial" class="whitespace-nowrap" mat-cell>
+        @if (tutorial.roomId) {
+          <button
+            class="cursor-pointer text-left text-formatif-blue hover:underline"
+            type="button"
+            [matTooltip]="tutorial.room?.fullLocationLabel ?? ''"
+          >
+            {{ tutorial.shortLocation }}
+          </button>
+        } @else {
+          {{ tutorial.shortLocation }}
+        }
       </td>
     </ng-container>
 

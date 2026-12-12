@@ -72,6 +72,7 @@ function unitCodeContentRouteMatcher(segments: UrlSegment[]): UrlMatchResult | n
 export const routes: Routes = [
   {path: '', pathMatch: 'full', redirectTo: 'home'},
   {path: 'home', component: HomeComponent},
+  {path: 'floor-plan', pathMatch: 'full', redirectTo: 'admin/institution-settings/campuses'},
   {path: 'sign_in', component: SignInComponent},
   {path: 'welcome', component: WelcomeComponent},
   {path: 'unauthorised', component: UnauthorisedComponent},
@@ -142,6 +143,29 @@ export const routes: Routes = [
     component: InstitutionSettingsComponent,
     canActivate: [roleWhitelistGuard],
     data: {roleWhitelist: ['Admin', 'Auditor']},
+  },
+  {
+    path: 'admin/institution-settings/campuses/:campusId/locations/:buildingId',
+    loadComponent: () =>
+      import('./admin/institution-settings/rooms/building-locations.component').then(
+        (module) => module.BuildingLocationsComponent,
+      ),
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Admin']},
+  },
+  {
+    path: 'admin/institution-settings/campuses/:campusId/locations',
+    loadComponent: () =>
+      import('./admin/institution-settings/rooms/campus-locations.component').then(
+        (module) => module.CampusLocationsComponent,
+      ),
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Admin']},
+  },
+  {
+    path: 'admin/institution-settings/rooms',
+    pathMatch: 'full',
+    redirectTo: 'admin/institution-settings/campuses',
   },
   {
     path: 'admin/institution-settings/:tab',
