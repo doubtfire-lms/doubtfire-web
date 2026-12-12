@@ -66,6 +66,56 @@ describe('PlanCanvasComponent', () => {
     expect(visibleImages()).toEqual(['blob:floor-plan', 'blob:furniture']);
   });
 
+  it('keeps room overlays visible during wheel zoom and restores SVGs after the last scroll', () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+    try {
+      fixture.componentRef.setInput(
+        'panPreviews',
+        new Map([['blob:floor-plan', 'blob:pan-preview']]),
+      );
+      fixture.componentRef.setInput('roomOutlines', [
+        {
+          id: 1,
+          label: '101',
+          points: [
+            {x: 0.1, y: 0.1},
+            {x: 0.4, y: 0.1},
+            {x: 0.1, y: 0.4},
+          ],
+        },
+      ]);
+      fixture.detectChanges();
+
+      const canvas = canvasWithScreenCoordinates();
+      const visibleImage = () => canvas.querySelector('image:not(.hidden)')?.getAttribute('href');
+      const room = canvas.querySelector('polygon[role="button"]');
+      const label = canvas.querySelector('text');
+      const wheel = () =>
+        canvas.dispatchEvent(new WheelEvent('wheel', {deltaY: -120, clientX: 150, clientY: 150}));
+
+      expect(visibleImage()).toBe('blob:floor-plan');
+      expect(room?.getAttribute('aria-label')).toBe('Open room 101');
+      expect(label?.textContent?.trim()).toBe('101');
+      wheel();
+      fixture.detectChanges();
+      expect(visibleImage()).toBe('blob:pan-preview');
+      expect(canvas.querySelector('polygon[role="button"]')).toBe(room);
+      expect(canvas.querySelector('text')).toBe(label);
+
+      vi.advanceTimersByTime(100);
+      wheel();
+      vi.advanceTimersByTime(100);
+      fixture.detectChanges();
+      expect(visibleImage()).toBe('blob:pan-preview');
+
+      vi.advanceTimersByTime(50);
+      fixture.detectChanges();
+      expect(visibleImage()).toBe('blob:floor-plan');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps the masked plan hidden until its images finish loading', () => {
     const [floor] = fixture.componentInstance.images();
     fixture.componentRef.setInput('images', [floor, {...floor, url: 'blob:furniture'}]);

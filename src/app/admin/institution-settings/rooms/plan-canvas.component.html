@@ -50,7 +50,7 @@
         @for (image of images(); track image.url ?? $index) {
           @if (image.url; as url) {
             @let preview = panPreviews().get(url);
-            @let showPreview = panning() && preview;
+            @let showPreview = useArtworkPreviews() && preview;
             @let filter = url === highlightedUrl ? 'url(#' + layerHighlightId + ')' : null;
             @let transform = imageTransform(image);
             <svg:image

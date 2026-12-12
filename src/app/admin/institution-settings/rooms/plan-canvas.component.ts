@@ -62,6 +62,7 @@ type PlanDrag =
 let nextCanvasId = 0;
 const FITTED_VIEW = {x: 0, y: 0, zoom: 1};
 const DRAG_THRESHOLD = 4;
+const WHEEL_ZOOM_IDLE_MS = 150;
 const TABLE_ACTION_SIZE = 36;
 const ROOM_OUTLINE_COLORS = ['#1d4ed8', '#047857', '#7e22ce', '#b45309', '#be185d', '#0e7490'];
 
@@ -84,6 +85,8 @@ export class PlanCanvasComponent {
       })
     | null = null;
   private ignorePointerClick = false;
+  private wheelZoomTimeout?: ReturnType<typeof setTimeout>;
+  private readonly wheelZooming = signal(false);
   private readonly canvas = viewChild.required<ElementRef<SVGSVGElement>>('canvas');
   private readonly viewportSize = signal({width: 0, height: 0});
   private readonly edgesByImage = signal<ReadonlyMap<string, PlanPoint[] | null>>(new Map());
@@ -112,6 +115,7 @@ export class PlanCanvasComponent {
   readonly clipId = `room-outline-${nextCanvasId++}`;
   readonly layerHighlightId = `${this.clipId}-layer-highlight`;
   readonly panning = signal(false);
+  readonly useArtworkPreviews = computed(() => this.panning() || this.wheelZooming());
   readonly draggedOutlinePart = signal<{kind: 'edge' | 'vertex'; index: number} | null>(null);
   readonly draggedTableId = computed(() => this.draggedTable()?.id);
   readonly visibleTables = computed(() => {
@@ -331,6 +335,7 @@ export class PlanCanvasComponent {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => clearTimeout(this.wheelZoomTimeout));
     afterNextRender(() => {
       if (typeof ResizeObserver === 'undefined') {
         return;
@@ -413,7 +418,18 @@ export class PlanCanvasComponent {
       unit = (event.currentTarget as SVGSVGElement).clientHeight;
     }
     const factor = Math.max(0.84, Math.min(1.16, Math.exp(-event.deltaY * unit * 0.0009)));
-    this.zoomAt(point, factor);
+    const zoomed = this.zoomAt(point, factor);
+    if (this.panPreviews().size && (zoomed || this.wheelZooming())) {
+      this.wheelZooming.set(true);
+      clearTimeout(this.wheelZoomTimeout);
+      this.wheelZoomTimeout = setTimeout(() => this.finishWheelZoom(), WHEEL_ZOOM_IDLE_MS);
+    }
+  }
+
+  private finishWheelZoom(): void {
+    clearTimeout(this.wheelZoomTimeout);
+    this.wheelZoomTimeout = undefined;
+    this.wheelZooming.set(false);
   }
 
   onPointerDown(event: PointerEvent): void {
@@ -716,6 +732,7 @@ export class PlanCanvasComponent {
   }
 
   resetView(): void {
+    this.finishWheelZoom();
     const mask =
       this.mode() === 'outline' || this.mode() === 'rectangle'
         ? this.fittedPlan().mask
@@ -725,18 +742,20 @@ export class PlanCanvasComponent {
     this.keyboardPosition.set(null);
   }
 
-  private zoomAt(point: PlanPoint, factor: number): void {
+  private zoomAt(point: PlanPoint, factor: number): boolean {
     const view = this.view();
     const zoom = Math.min(64, Math.max(0.25, view.zoom * factor));
     const scale = zoom / view.zoom;
-    if (scale !== 1) {
-      this.view.set({
-        x: point.x - (point.x - view.x) * scale,
-        y: point.y - (point.y - view.y) * scale,
-        zoom,
-      });
-      this.keyboardPosition.set(null);
+    if (scale === 1) {
+      return false;
     }
+    this.view.set({
+      x: point.x - (point.x - view.x) * scale,
+      y: point.y - (point.y - view.y) * scale,
+      zoom,
+    });
+    this.keyboardPosition.set(null);
+    return true;
   }
 
   onCanvasClick(event: MouseEvent): void {
