@@ -60,8 +60,7 @@
           </div>
         }
 
-        <f-file-uploader
-          #fileUploader
+        <f-submission-file-upload
           [files]="fileRequirements"
           [maxFileSize]="maxFileSize"
           [onBeforeUpload]="onBeforeUpload"
@@ -70,14 +69,13 @@
           [onRequestDenied]="onRequestDenied"
           [onSuccess]="onUploadSuccess"
           [payload]="payload"
-          [resetAfterUpload]="false"
-          [showUploadButton]="false"
-          [singleDropZone]="true"
+          [previousFilesUrl]="previousFilesUrl"
+          [requireChangedFile]="requireChangedFile"
           [url]="uploadUrl"
           (isReadyChange)="onReadyChange($event)"
           (uploadReady)="onUploaderReady($event)"
         >
-        </f-file-uploader>
+        </f-submission-file-upload>
       </mat-card-content>
     </mat-card>
 
