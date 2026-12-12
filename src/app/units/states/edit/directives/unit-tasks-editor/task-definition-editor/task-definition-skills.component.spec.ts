@@ -1,0 +1,144 @@
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {Subject, of, throwError} from 'rxjs';
+import {SkillLevel} from 'src/app/api/models/skills';
+import {CompetencyService} from 'src/app/api/services/competency.service';
+import {TaskDefinitionSkillsComponent} from './task-definition-skills.component';
+
+describe('TaskDefinitionSkillsComponent', () => {
+  const first = Object.assign(new SkillLevel(), {skillId: 1, id: 11});
+  const second = Object.assign(new SkillLevel(), {skillId: 2, id: 22});
+  const taskMappings = vi.fn<CompetencyService['taskMappings']>();
+  const saveTaskMappings = vi.fn<CompetencyService['saveTaskMappings']>();
+  let fixture: ComponentFixture<TaskDefinitionSkillsComponent>;
+  let component: TaskDefinitionSkillsComponent;
+
+  beforeEach(() => {
+    taskMappings.mockReset().mockImplementation((_, id) => of([id === 1 ? first : second]));
+    saveTaskMappings.mockReset().mockReturnValue(of([]));
+    const skills = [first, second].map((level) => ({
+      id: level.skillId,
+      code: 'S' + level.skillId,
+      name: 'Skill ' + level.skillId,
+      levels: [level],
+    }));
+    TestBed.configureTestingModule({
+      imports: [TaskDefinitionSkillsComponent],
+      providers: [
+        {
+          provide: CompetencyService,
+          useValue: {
+            frameworks: () => of([{skills}]),
+            suggestions: () => of([]),
+            taskMappings,
+            saveTaskMappings,
+          },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(TaskDefinitionSkillsComponent);
+    component = fixture.componentInstance;
+  });
+
+  function select(id: number): void {
+    fixture.componentRef.setInput('taskDefinition', {
+      id,
+      unit: {id: 42},
+      allowStudentSkillSelection: false,
+    });
+    fixture.detectChanges();
+  }
+
+  it('clears the picker while switching tasks and cancels stale loads', () => {
+    select(1);
+    expect(fixture.nativeElement.querySelector('f-skill-level-picker')).toBeTruthy();
+
+    const pending: Subject<SkillLevel[]> = new Subject();
+    taskMappings.mockReturnValueOnce(pending);
+    select(2);
+    expect(fixture.nativeElement.querySelector('f-skill-level-picker')).toBeNull();
+    component.saveMappings();
+    expect(saveTaskMappings).not.toHaveBeenCalled();
+
+    select(1);
+    expect(pending.observed).toBe(false);
+    pending.next([second]);
+    pending.complete();
+    expect(component.editor.selectedLevels).toEqual({1: 11});
+    component.saveMappings();
+    expect(saveTaskMappings).toHaveBeenCalledWith(42, 1, [11]);
+  });
+
+  it('blocks edits after a failed load until the selected task loads successfully', () => {
+    select(1);
+    taskMappings.mockReturnValueOnce(throwError(() => new Error('Unavailable')));
+    select(2);
+    expect(component.loadFailed).toBe(true);
+    component.saveMappings();
+    expect(saveTaskMappings).not.toHaveBeenCalled();
+
+    component.load();
+    expect(component.loadFailed).toBe(false);
+    expect(component.editor.selectedLevels).toEqual({2: 22});
+  });
+
+  it.each(['success', 'failure'])('isolates a late save %s from the next task', (outcome) => {
+    const pending: Subject<SkillLevel[]> = new Subject();
+    saveTaskMappings.mockReturnValueOnce(pending);
+    select(1);
+    delete component.editor.selectedLevels[1];
+    component.saveMappings();
+    expect(saveTaskMappings).toHaveBeenCalledWith(42, 1, []);
+    select(2);
+
+    if (outcome === 'success') {
+      pending.next([]);
+      pending.complete();
+    } else {
+      pending.error(new Error('Could not save'));
+    }
+
+    expect(component.editor.selectedLevels).toEqual({2: 22});
+    expect(component.editor.error).toBe('');
+    expect(component.editor.message).toBe('');
+    expect(component.saving).toBe(false);
+  });
+
+  it('keeps the saved mappings when returning from an unsaved task during a save', () => {
+    const pending: Subject<SkillLevel[]> = new Subject();
+    saveTaskMappings.mockReturnValueOnce(pending);
+    select(1);
+    component.editor.selectedLevels[2] = second.id;
+    component.saveMappings();
+
+    fixture.componentRef.setInput('taskDefinition', null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Save the task before choosing skills.');
+    select(1);
+    expect(taskMappings).toHaveBeenCalledTimes(1);
+    pending.next([first, second]);
+    pending.complete();
+    expect(component.editor.selectedLevels).toEqual({1: 11, 2: 22});
+    expect(component.saving).toBe(false);
+  });
+
+  it('restores the original levels when a save fails after returning to its task', () => {
+    const pending: Subject<SkillLevel[]> = new Subject();
+    saveTaskMappings.mockReturnValueOnce(pending);
+    select(1);
+    delete component.editor.selectedLevels[1];
+    component.saveMappings();
+    select(2);
+    select(1);
+
+    expect(taskMappings).toHaveBeenCalledTimes(2);
+    expect(component.saving).toBe(true);
+    expect(fixture.nativeElement.querySelector('f-skill-level-picker')).toBeNull();
+    component.saveMappings();
+    expect(saveTaskMappings).toHaveBeenCalledTimes(1);
+    pending.error(new Error('Could not save'));
+    expect(component.saving).toBe(false);
+    expect(component.editor.selectedLevels).toEqual({1: 11});
+    expect(component.editor.error).toContain('Could not save');
+  });
+});

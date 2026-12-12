@@ -55,7 +55,9 @@
       data-section-id="task-skills"
     >
       <h3>Develop Skills</h3>
-      <f-task-definition-skills [taskDefinition]="taskDefinition"></f-task-definition-skills>
+      <f-task-definition-skills
+        [taskDefinition]="taskDefinition.id ? taskDefinition : null"
+      ></f-task-definition-skills>
     </section>
     <mat-divider class="my-[25px]"></mat-divider>
 
