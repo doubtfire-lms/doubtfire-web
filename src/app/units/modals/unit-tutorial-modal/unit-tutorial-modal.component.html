@@ -18,7 +18,7 @@
           <mat-select
             formControlName="campus"
             [compareWith]="compareSelection"
-            (selectionChange)="clearLinkedLocation()"
+            (selectionChange)="changeCampus()"
           >
             <mat-option [value]="null">Not Specified</mat-option>
             @for (campus of campuses; track campus) {

@@ -139,6 +139,20 @@ export class UnitTutorialModalComponent extends EntityFormComponent<Tutorial> im
     this.formData.patchValue({roomId: room.id, meetingLocation: room.locationLabel});
   }
 
+  changeCampus(): void {
+    const tutorial = this.data.tutorial;
+    const {roomId, meetingLocation} = this.formData.value;
+    if (roomId && roomId === tutorial?.roomId) {
+      this.formData.patchValue({
+        roomId: null,
+        meetingLocation: tutorial.meetingLocation || meetingLocation,
+      });
+      return;
+    }
+
+    this.clearRoomLink();
+  }
+
   clearRoomLink(): void {
     const roomId = this.formData.get('roomId');
     if (roomId.value !== null) {
