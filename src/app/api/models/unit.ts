@@ -61,6 +61,7 @@ import {SidekiqJob} from './sidekiq-job';
 import {expandTaskCompletionSnapshot} from './task-completion-snapshot';
 import {TaskPrerequisite} from './task-prerequisite';
 import {UnitContentLink, UnitContentSite} from './unit-content-link';
+import type {UnitDefinition} from './unit-definition';
 
 export interface GradeDefinition {
   id: string;
@@ -76,6 +77,8 @@ export class Unit extends Entity {
   code: string;
   name: string;
   description: string;
+  unitDefinitionId: number | null;
+  unitDefinition?: UnitDefinition;
 
   active: boolean;
 

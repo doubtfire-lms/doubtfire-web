@@ -99,6 +99,7 @@ import {
   TaskCommentComposerComponent,
 } from 'src/app/tasks/task-comment-composer/task-comment-composer.component';
 import {EditProfileComponent} from './account/edit-profile/edit-profile.component';
+import {UserSkillsComponent} from './account/user-skills/user-skills.component';
 import {ActivityTypeListComponent} from './admin/institution-settings/activity-type-list/activity-type-list.component';
 import {CampusListComponent} from './admin/institution-settings/campuses/campus-list/campus-list.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
@@ -107,6 +108,7 @@ import {StatisticsComponent} from './admin/institution-settings/statistics/stati
 import {TimetableComponent} from './admin/institution-settings/timetable/timetable.component';
 import {CreateNewUnitModalContentComponent} from './admin/modals/create-new-unit-modal/create-new-unit-modal-content.component';
 import {CreateNewUnitModal} from './admin/modals/create-new-unit-modal/create-new-unit-modal.component';
+import {FrameworkEditorComponent} from './admin/states/competencies/framework-editor.component';
 import {
   NewTeachingPeriodDialogComponent,
   TeachingPeriodListComponent,
@@ -245,6 +247,7 @@ import {HttpAuthenticationInterceptor} from './common/services/http-authenticati
 import {HttpErrorInterceptor} from './common/services/http-error.interceptor';
 import {SettingCheckboxComponent} from './common/setting-checkbox/setting-checkbox.component';
 import {SettingToggleComponent} from './common/setting-toggle/setting-toggle.component';
+import {SkillOverviewComponent} from './common/skill-overview/skill-overview.component';
 import {StatusIconComponent} from './common/status-icon/status-icon.component';
 import {SubmissionFileStackComponent} from './common/submission-file-stack/submission-file-stack.component';
 import {SubmissionFileUploadComponent} from './common/submission-file-upload/submission-file-upload.component';
@@ -312,6 +315,7 @@ import {PortfolioReviewStepComponent} from './projects/states/portfolio/directiv
 import {PortfolioWelcomeStepComponent} from './projects/states/portfolio/directives/portfolio-welcome-step/portfolio-welcome-step.component';
 import {PortfolioStateComponent} from './projects/states/portfolio/portfolio-state.component';
 import {ProjectRootStateComponent} from './projects/states/project-root-state.component';
+import {ProjectSkillsComponent} from './projects/states/skills/project-skills.component';
 import {StaffNotesComponent} from './projects/states/staff-notes/staff-notes.component';
 import {TutorDiscussionComponent} from './projects/states/tutor-discussion/tutor-discussion.component';
 import {TutorNotesComponent} from './projects/states/tutor-notes/tutor-notes.component';
@@ -389,6 +393,7 @@ import {TaskDefinitionOverseerComponent} from './units/states/edit/directives/un
 import {TaskDefinitionPrerequisitesComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-prerequisites/task-definition-prerequisites.component';
 import {TaskDefinitionResourcesComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-resources/task-definition-resources.component';
 import {TaskDefinitionScormComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-scorm/task-definition-scorm.component';
+import {TaskDefinitionSkillsComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-skills.component';
 import {TaskDefinitionSubmissionDateComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-submission-date/task-definition-submission-date.component';
 import {TaskDefinitionUploadComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-upload/task-definition-upload.component';
 import {TaskDefinitionWhoComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-who/task-definition-who.component';
@@ -614,6 +619,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     SignInComponent,
     EditProfileFormComponent,
     EditProfileComponent,
+    UserSkillsComponent,
+    SkillOverviewComponent,
     UserBadgeComponent,
     TaskStatusCardComponent,
     TaskDueCardComponent,
@@ -645,6 +652,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     FTaskSheetViewComponent,
     UnitRootStateComponent,
     ProjectRootStateComponent,
+    ProjectSkillsComponent,
     UnitContentViewerComponent,
     TaskViewerStateComponent,
     FUsersComponent,
@@ -871,6 +879,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     },
   ],
   imports: [
+    TaskDefinitionSkillsComponent,
+    FrameworkEditorComponent,
     FlexLayoutModule,
     BrowserModule,
     BrowserAnimationsModule,

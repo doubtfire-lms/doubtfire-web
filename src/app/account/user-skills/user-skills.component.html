@@ -1,0 +1,40 @@
+<main class="mx-auto space-y-6 p-3 sm:p-6 lg:max-w-[75vw]">
+  @if (view(); as state) {
+    @if (state.ownProfile || !canManageUsers) {
+      <a mat-button routerLink="/edit_profile">Back to my profile</a>
+    } @else {
+      <a mat-button routerLink="/admin/users">Back to Manage Users</a>
+    }
+    <div>
+      <h1>Skills across units</h1>
+      @if (state.progress; as progress) {
+        <p class="mt-1 text-gray-600">
+          <strong>{{ progress.userName }}</strong>
+          @if (progress.rows.length) {
+            · Submitted and endorsed skills in current and past units. Select a unit to see the
+            tasks behind its stamps.
+          }
+        </p>
+      }
+    </div>
+    @if (state.error) {
+      <p role="alert">{{ state.error }}</p>
+    } @else if (state.progress; as progress) {
+      @if (progress.rows.length) {
+        <f-skill-overview [acrossUnits]="true" [columns]="progress.columns" [rows]="progress.rows">
+          <p class="mt-3 text-sm text-gray-600">
+            Each ring shows submissions at one skill level, from the lowest on the inside. The
+            centre combines all levels. Each stamp shows a level in that unit and turns green when
+            at least one task is endorsed. Select a stamp for task counts and the level description.
+          </p>
+        </f-skill-overview>
+      } @else {
+        <p class="rounded-xl bg-white p-5 text-gray-600 shadow-sm">
+          No submitted or endorsed skill evidence yet.
+        </p>
+      }
+    } @else {
+      <p role="status">Loading skills across units...</p>
+    }
+  }
+</main>
