@@ -99,6 +99,7 @@ import {
   TaskCommentComposerComponent,
 } from 'src/app/tasks/task-comment-composer/task-comment-composer.component';
 import {EditProfileComponent} from './account/edit-profile/edit-profile.component';
+import {UserSkillsComponent} from './account/user-skills/user-skills.component';
 import {ActivityTypeListComponent} from './admin/institution-settings/activity-type-list/activity-type-list.component';
 import {CampusListComponent} from './admin/institution-settings/campuses/campus-list/campus-list.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
@@ -246,6 +247,7 @@ import {HttpAuthenticationInterceptor} from './common/services/http-authenticati
 import {HttpErrorInterceptor} from './common/services/http-error.interceptor';
 import {SettingCheckboxComponent} from './common/setting-checkbox/setting-checkbox.component';
 import {SettingToggleComponent} from './common/setting-toggle/setting-toggle.component';
+import {SkillOverviewComponent} from './common/skill-overview/skill-overview.component';
 import {StatusIconComponent} from './common/status-icon/status-icon.component';
 import {SubmissionFileStackComponent} from './common/submission-file-stack/submission-file-stack.component';
 import {SubmissionFileUploadComponent} from './common/submission-file-upload/submission-file-upload.component';
@@ -617,6 +619,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     SignInComponent,
     EditProfileFormComponent,
     EditProfileComponent,
+    UserSkillsComponent,
+    SkillOverviewComponent,
     UserBadgeComponent,
     TaskStatusCardComponent,
     TaskDueCardComponent,

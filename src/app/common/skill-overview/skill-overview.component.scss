@@ -7,7 +7,6 @@ $skill-endorsed-color: color.adjust(
   $lightness: 3%
 );
 $skill-submitted-color: color.adjust(task-status-color('ready-for-feedback'), $lightness: 3%);
-$skill-ring-width: 10px;
 $skill-stamp-border-width: 5px;
 
 .skill-stamp-legend {
@@ -52,11 +51,11 @@ $skill-stamp-border-width: 5px;
 
 .skill-progress-track {
   stroke: #d1d5db;
-  stroke-width: $skill-ring-width;
+  stroke-width: var(--ring-width, 10px);
 }
 
 .skill-progress-arc {
-  stroke-width: $skill-ring-width;
+  stroke-width: var(--ring-width, 10px);
   stroke-linecap: round;
 
   &--submitted {

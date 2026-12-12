@@ -1,66 +1,28 @@
-import {Component, OnInit, TemplateRef, ViewChild, computed, signal} from '@angular/core';
-import {MatDialog} from '@angular/material/dialog';
+import {Component, OnInit, computed, signal} from '@angular/core';
 import {ActivatedRoute} from '@angular/router';
 import {Project, Task} from 'src/app/api/models/doubtfire-model';
-import {ProjectSkillProgress, SkillEvidence, SkillLevel} from 'src/app/api/models/skills';
-import {GradeDefinition} from 'src/app/api/models/unit';
+import {ProjectSkillProgress} from 'src/app/api/models/skills';
 import {CompetencyService} from 'src/app/api/services/competency.service';
+import {
+  SkillColumn,
+  SkillRow,
+  SkillStamp,
+  addSkillStamp,
+  skillMeter,
+} from 'src/app/common/skill-overview/skill-overview';
 
 type SkillTask = ProjectSkillProgress['tasks'][number];
-
-interface SkillColumn {
-  skillId: number;
-  code: string;
-  name: string;
-  target?: SkillLevel;
-}
-
-interface SkillStamp {
-  level: SkillLevel;
-  evidence?: SkillEvidence;
-  earlierMapping: boolean;
-}
-
-interface SelectedStamp extends SkillStamp {
-  task?: SkillTask;
-  isTarget: boolean;
-}
-
-interface EvidenceProgress {
-  total: number;
-  pending: number;
-  endorsed: number;
-}
-
-interface OverallSkillProgress extends EvidenceProgress {
-  submittedPercent: number;
-  endorsedPercent: number;
-}
-
-interface GradeSkillProgress extends OverallSkillProgress {
-  grade: GradeDefinition;
-  radius: number;
-}
-
-interface TargetSkillProgress {
-  overall: OverallSkillProgress;
-  rings: GradeSkillProgress[];
-}
 
 @Component({
   selector: 'f-project-skills',
   standalone: false,
   templateUrl: './project-skills.component.html',
-  styleUrls: ['./project-skills.component.scss'],
 })
 export class ProjectSkillsComponent implements OnInit {
-  @ViewChild('detailsDialog') detailsDialog: TemplateRef<unknown>;
-
   projectId: number;
   project: Project;
   progress = signal<ProjectSkillProgress | null>(null);
   error = signal('');
-  selectedStamp = signal<SelectedStamp | null>(null);
   showTasksAboveTargetGrade = signal(false);
   hasHiddenAboveTargetTasks = computed(() =>
     (this.progress()?.tasks ?? []).some(
@@ -80,19 +42,23 @@ export class ProjectSkillsComponent implements OnInit {
       (task) => this.taskGradeFor(task) <= this.project.targetGrade,
     ),
   );
-  skillColumns = computed<SkillColumn[]>(() => {
-    const progress = this.progress();
-    if (!progress) {
-      return [];
-    }
-
+  readonly columns = computed<SkillColumn[]>(() => {
     const columns: Map<number, SkillColumn> = new Map();
-    for (const target of progress.unitDefinition?.requiredSkills ?? []) {
-      columns.set(target.skillId, {
-        skillId: target.skillId,
-        code: target.skillCode ?? '',
-        name: target.skillName ?? '',
-        target,
+    for (const level of this.progress()?.unitDefinition?.requiredSkills ?? []) {
+      const met = this.hasEndorsedEvidenceAtLevel(level.skillId, level.rank);
+      columns.set(level.skillId, {
+        skillId: level.skillId,
+        code: level.skillCode,
+        name: level.skillName,
+        summary: {
+          level,
+          label: 'Unit target',
+          met,
+          detail: met
+            ? 'Endorsed task evidence at or above this level'
+            : 'No endorsed task evidence at or above this level yet',
+          meter: this.meterFor(level.skillId),
+        },
       });
     }
     for (const task of this.visibleTasks()) {
@@ -108,65 +74,10 @@ export class ProjectSkillsComponent implements OnInit {
     }
     return [...columns.values()];
   });
-  targetProgress = computed(() => {
-    const progress = this.progress();
-    const result: Map<number, TargetSkillProgress> = new Map();
-    const grades = this.project?.unit?.gradeDefinitions
-      .filter((grade) => grade.value >= 0)
-      .sort((left, right) => left.value - right.value);
-    if (!progress || !grades?.length) {
-      return result;
-    }
-
-    for (const column of this.skillColumns()) {
-      if (!column.target) {
-        continue;
-      }
-
-      const opportunities = this.ringTasks().filter(
-        (task) =>
-          task.skills.some((level) => level.skillId === column.skillId) ||
-          task.evidence.some((evidence) => evidence.skillId === column.skillId),
-      );
-      const gradeProgress = grades.map((grade, index) => {
-        const tasks = opportunities.filter((task) => this.taskGradeFor(task) === grade.value);
-        const evidence = this.countEvidence(tasks, column.skillId);
-        return {
-          ...evidence,
-          grade,
-          radius: 90 - (grades.length - index - 1) * 12,
-          submittedPercent: this.percent(evidence.endorsed + evidence.pending, evidence.total),
-          endorsedPercent: this.percent(evidence.endorsed, evidence.total),
-        };
-      });
-      const rings = gradeProgress.filter(
-        (ring) => ring.grade.value <= this.project.targetGrade && ring.total > 0,
-      );
-      const totals = rings.reduce<EvidenceProgress>(
-        (sum, ring) => ({
-          total: sum.total + ring.total,
-          pending: sum.pending + ring.pending,
-          endorsed: sum.endorsed + ring.endorsed,
-        }),
-        {total: 0, pending: 0, endorsed: 0},
-      );
-
-      result.set(column.skillId, {
-        overall: {
-          ...totals,
-          submittedPercent: this.percent(totals.endorsed + totals.pending, totals.total),
-          endorsedPercent: this.percent(totals.endorsed, totals.total),
-        },
-        rings,
-      });
-    }
-    return result;
-  });
 
   constructor(
     private route: ActivatedRoute,
     private competencies: CompetencyService,
-    private dialog: MatDialog,
   ) {
     this.projectId = Number(this.route.parent?.snapshot.paramMap.get('projectId'));
     this.project = this.route.parent?.snapshot.data.project as Project;
@@ -196,6 +107,36 @@ export class ProjectSkillsComponent implements OnInit {
     );
   });
 
+  readonly rows = computed<SkillRow[]>(() =>
+    this.sortedTasks().map((task) => {
+      const stamps: Map<number, SkillStamp[]> = new Map();
+      const evidence = new Map(task.evidence.map((row) => [row.id, row]));
+      for (const level of task.skills) {
+        const row = evidence.get(level.id);
+        addSkillStamp(stamps, {
+          level,
+          state: row?.endorsedAt ? 'endorsed' : row ? 'submitted' : 'mapped',
+        });
+        evidence.delete(level.id);
+      }
+      for (const level of evidence.values()) {
+        addSkillStamp(stamps, {
+          level,
+          state: level.endorsedAt ? 'endorsed' : 'submitted',
+          earlierMapping: true,
+        });
+      }
+      return {
+        id: task.taskDefinitionId,
+        label: task.abbreviation,
+        title: task.name,
+        link: ['/projects', this.projectId, 'dashboard', task.abbreviation],
+        task: this.projectTaskFor(task),
+        stamps,
+      };
+    }),
+  );
+
   projectTaskFor(task: SkillTask): Task | undefined {
     return this.project?.findTaskForDefinition(task.taskDefinitionId);
   }
@@ -220,52 +161,28 @@ export class ProjectSkillsComponent implements OnInit {
     );
   }
 
-  private countEvidence(tasks: SkillTask[], skillId: number): EvidenceProgress {
-    let pending = 0;
-    let endorsed = 0;
-    for (const task of tasks) {
-      const evidence = task.evidence.filter((row) => row.skillId === skillId);
-      if (evidence.some((row) => !!row.endorsedAt)) {
-        endorsed++;
-      } else if (evidence.length) {
-        pending++;
-      }
-    }
-    return {total: tasks.length, pending, endorsed};
-  }
-
-  private percent(count: number, total: number): number {
-    return total ? (count / total) * 100 : 0;
-  }
-
-  stampsFor(task: SkillTask, skillId: number): SkillStamp[] {
-    const mappedLevelIds = new Set(task.skills.map((level) => level.id));
-    const mapped = task.skills
-      .filter((level) => level.skillId === skillId)
-      .map((level) => ({
-        level,
-        evidence: task.evidence.find((row) => row.id === level.id),
-        earlierMapping: false,
-      }));
-    const earlier = task.evidence
-      .filter((evidence) => evidence.skillId === skillId && !mappedLevelIds.has(evidence.id))
-      .map((evidence) => ({level: evidence, evidence, earlierMapping: true}));
-    return [...mapped, ...earlier];
-  }
-
-  evidenceLabel(evidence?: SkillEvidence): string {
-    if (evidence?.endorsedAt) {
-      return 'Evidence endorsed';
-    }
-    if (evidence) {
-      return 'Submitted, awaiting completion';
-    }
-    return 'No evidence submitted';
-  }
-
-  openStamp(stamp: SelectedStamp): void {
-    this.selectedStamp.set(stamp);
-    this.dialog.open(this.detailsDialog, {width: '32rem', maxWidth: '92vw'});
+  private meterFor(skillId: number) {
+    const grades = this.project.unit.gradeDefinitions
+      .filter((grade) => grade.value >= 0)
+      .sort((left, right) => left.value - right.value);
+    const opportunities = this.ringTasks().filter(
+      (task) =>
+        task.skills.some((level) => level.skillId === skillId) ||
+        task.evidence.some((level) => level.skillId === skillId),
+    );
+    return skillMeter(
+      grades.map((grade) => {
+        const tasks = opportunities.filter((task) => this.taskGradeFor(task) === grade.value);
+        return {
+          total: tasks.length,
+          submitted: tasks.filter((task) => task.evidence.some((row) => row.skillId === skillId))
+            .length,
+          endorsed: tasks.filter((task) =>
+            task.evidence.some((row) => row.skillId === skillId && !!row.endorsedAt),
+          ).length,
+        };
+      }),
+    );
   }
 
   hasEndorsedEvidenceAtLevel(skillId: number, rank: number): boolean {

@@ -9,6 +9,7 @@ import {
   SkillFramework,
   SkillLevel,
   SkillSuggestion,
+  UserSkillProgress,
 } from 'src/app/api/models/skills';
 import {Unit} from 'src/app/api/models/unit';
 import {UnitDefinition} from 'src/app/api/models/unit-definition';
@@ -24,6 +25,19 @@ import {UnitDefinitionService} from './unit-definition.service';
 import {UnitService} from './unit.service';
 
 type LevelRecord = {id: number; [key: string]: unknown};
+interface UserProgressResponse {
+  user_name: string;
+  levels: LevelRecord[];
+  units: {
+    project_id: number;
+    unit_id: number;
+    code: string;
+    name: string;
+    teaching_period: string;
+    course_codes: string[];
+    evidence: {skill_level_id: number; submitted: number; endorsed: number}[];
+  }[];
+}
 type UnitLinkRecord = {
   unit_id: number;
   unit_definition_id: number | null;
@@ -268,6 +282,30 @@ export class CompetencyService {
     const progress = this.progressService.cache.get(projectId) ?? new ProjectSkillProgress();
     progress.id = projectId;
     return this.progressService.fetch(projectId, {entity: progress});
+  }
+
+  userProgress(userId: number): Observable<UserSkillProgress> {
+    return this.http.get<UserProgressResponse>(`${API_URL}/users/${userId}/skill_progress`).pipe(
+      map((response) => {
+        const levels = new Map(response.levels.map((level) => [level.id, this.cacheLevel(level)]));
+        return {
+          userName: response.user_name,
+          units: response.units.map((unit) => ({
+            projectId: unit.project_id,
+            unitId: unit.unit_id,
+            code: unit.code,
+            name: unit.name,
+            teachingPeriod: unit.teaching_period,
+            courseCodes: unit.course_codes,
+            evidence: unit.evidence.map((row) => ({
+              level: levels.get(row.skill_level_id)!,
+              submitted: row.submitted,
+              endorsed: row.endorsed,
+            })),
+          })),
+        };
+      }),
+    );
   }
 
   private updateCourseFromRequest(request: Observable<object>): Observable<Course> {

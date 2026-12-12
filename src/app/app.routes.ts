@@ -1,5 +1,6 @@
 import {Routes, UrlMatchResult, UrlSegment} from '@angular/router';
 import {EditProfileComponent} from './account/edit-profile/edit-profile.component';
+import {UserSkillsComponent} from './account/user-skills/user-skills.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
 import {CompetencyAdminComponent} from './admin/states/competencies/competency-admin.component';
 import {FUnitsComponent} from './admin/states/units/units.component';
@@ -98,6 +99,12 @@ export const routes: Routes = [
   {path: 'timeout', component: TimeoutComponent},
   {path: 'success-close', component: SuccessCloseComponent},
   {path: 'edit_profile', component: EditProfileComponent},
+  {
+    path: 'users/:userId/skills',
+    component: UserSkillsComponent,
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Student', 'Tutor', 'Convenor', 'Admin', 'Auditor']},
+  },
   {path: 'notifications', component: NotificationsComponent},
   {path: 'notifications/settings', component: NotificationSettingsComponent},
   {path: 'eula', component: AcceptEulaComponent},
