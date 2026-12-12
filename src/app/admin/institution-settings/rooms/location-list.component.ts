@@ -10,6 +10,7 @@ export interface LocationListItem {
   description: string;
   collapsedLabel?: string;
   planStatus?: string;
+  inactive?: boolean;
 }
 
 @Component({

@@ -172,6 +172,15 @@
                             [(ngModel)]="details.name"
                           />
                         </mat-form-field>
+                        @if (details.active !== undefined) {
+                          <mat-checkbox
+                            name="roomActive"
+                            [disabled]="busy()"
+                            [(ngModel)]="details.active"
+                          >
+                            Active
+                          </mat-checkbox>
+                        }
                         <ng-container
                           *ngTemplateOutlet="
                             locationEditActions;

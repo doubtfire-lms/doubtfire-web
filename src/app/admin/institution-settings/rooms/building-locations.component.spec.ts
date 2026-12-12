@@ -3,7 +3,7 @@ import {TestBed} from '@angular/core/testing';
 import {Router, provideRouter} from '@angular/router';
 import {RouterTestingHarness} from '@angular/router/testing';
 import {Subject, of, throwError} from 'rxjs';
-import {LocationRoom, RoomDetails} from 'src/app/api/models/locations/location-room';
+import {LocationRoom} from 'src/app/api/models/locations/location-room';
 import {
   BuildingFloor,
   CampusLocationsService,
@@ -44,7 +44,7 @@ describe('BuildingLocationsComponent', () => {
     of({...details, id: location.floorId}),
   );
   const deleteFloor = vi.fn(() => of(undefined));
-  const updateRoom = vi.fn((_location: FloorLocation, id: number, details: RoomDetails) =>
+  const updateRoom = vi.fn<LocationRoomService['updateRoom']>((_location, id, details) =>
     of(Object.assign(new LocationRoom(), {id, ...details})),
   );
   const deleteRoom = vi.fn(() => of(undefined));
@@ -358,6 +358,57 @@ describe('BuildingLocationsComponent', () => {
     expect(component.roomDetailsDraft()).toBe(draft);
     expect(component.busy()).toBe(false);
     expect(reportError).toHaveBeenCalledWith('Room code is already in use.');
+  });
+
+  it('moves inactive rooms below active rooms and restores their saved floor outlines when enabled', async () => {
+    const floor = floorDetails(floors[0]);
+    const outline = [
+      {x: 0.1, y: 0.1},
+      {x: 0.2, y: 0.1},
+      {x: 0.2, y: 0.2},
+    ];
+    floor.rooms[0].active = true;
+    floor.rooms[0].floorOutline = outline;
+    floor.rooms.push(Object.assign(new LocationRoom(), {id: 11, roomCode: 'LG02'}));
+    getFloor.mockReturnValueOnce(of(floor));
+    const component = await harness.navigateByUrl(
+      `${buildingUrl}?floor=1&room=10`,
+      BuildingLocationsComponent,
+    );
+
+    updateRoom.mockReturnValueOnce(
+      of(Object.assign(new LocationRoom(), {id: 10, roomCode: 'LG01', active: false})),
+    );
+    component.editRoomDetails(component.selectedRoom()!);
+    const inactiveDraft = component.roomDetailsDraft()!;
+    inactiveDraft.active = false;
+    expect(component.selectedRoom()?.active).toBe(true);
+    expect(updateRoom).not.toHaveBeenCalled();
+    component.saveRoomDetails(inactiveDraft);
+    expect(updateRoom).toHaveBeenLastCalledWith({campusId: 1, buildingId: 1, floorId: 1}, 10, {
+      active: false,
+    });
+    expect(component.roomItems().map(({id}) => id)).toEqual([11, 10]);
+    expect(component.roomItems()[1]).toMatchObject({
+      inactive: true,
+      planStatus: 'Saved room outline',
+    });
+    expect(component.floorRoomOutlines()).toEqual([]);
+    expect(component.roomId()).toBe(10);
+
+    updateRoom.mockReturnValueOnce(
+      of(Object.assign(new LocationRoom(), {id: 10, roomCode: 'LG01', active: true})),
+    );
+    component.editRoomDetails(component.selectedRoom()!);
+    const activeDraft = component.roomDetailsDraft()!;
+    expect(activeDraft.active).toBe(false);
+    activeDraft.active = true;
+    component.saveRoomDetails(activeDraft);
+    expect(updateRoom).toHaveBeenLastCalledWith({campusId: 1, buildingId: 1, floorId: 1}, 10, {
+      active: true,
+    });
+    expect(component.roomItems().map(({id}) => id)).toEqual([10, 11]);
+    expect(component.floorRoomOutlines()).toEqual([{id: 10, label: 'LG01', points: outline}]);
   });
 
   it('removes the selected room and clears it from the URL after deletion is confirmed', async () => {

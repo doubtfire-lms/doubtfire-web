@@ -50,17 +50,24 @@
           <div
             class="flex min-h-15 w-full items-center rounded-[6px]"
             [class]="
-              selection() === item.id ? 'bg-[#e7e7ff] hover:bg-[#dadaff]' : 'hover:bg-gray-50'
+              selection() === item.id
+                ? 'bg-[#e7e7ff] hover:bg-[#dadaff]'
+                : item.inactive
+                  ? 'bg-gray-50 hover:bg-gray-100'
+                  : 'hover:bg-gray-50'
             "
           >
             <button
               class="relative flex min-w-0 flex-1 cursor-pointer items-center self-stretch rounded-[6px] px-[6px] text-left"
               type="button"
               [attr.aria-description]="
-                item.planStatus ? item.description + ' ' + item.planStatus : item.description
+                [item.inactive ? 'Inactive room' : '', item.description, item.planStatus]
+                  .join(' ')
+                  .trim()
               "
               [attr.aria-label]="item.title"
               [attr.aria-pressed]="selection() === item.id"
+              [class.text-gray-500]="item.inactive"
               [disabled]="busy()"
               [matTooltip]="
                 item.collapsedLabel ? item.title + ' (' + item.collapsedLabel + ')' : item.title

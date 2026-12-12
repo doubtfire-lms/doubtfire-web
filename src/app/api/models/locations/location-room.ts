@@ -4,6 +4,7 @@ import type {PlanPoint, RoomPlan} from 'src/app/api/services/campus-locations.se
 export class LocationRoom extends Entity {
   id: number;
   roomCode: string;
+  active?: boolean;
   name?: string | null;
   displayCode?: string;
   buildingCode?: string;
@@ -33,5 +34,5 @@ export class LocationRoom extends Entity {
   }
 }
 
-export type RoomDetails = Pick<LocationRoom, 'roomCode' | 'name'>;
+export type RoomDetails = Pick<LocationRoom, 'roomCode' | 'name' | 'active'>;
 export type RoomPlanStatus = Pick<LocationRoom, 'floorOutline' | 'hasRoomImage'>;

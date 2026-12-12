@@ -11,6 +11,7 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
 import {MatCardModule} from '@angular/material/card';
+import {MatCheckboxModule} from '@angular/material/checkbox';
 import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
@@ -50,6 +51,7 @@ import {RoomEditorComponent, RoomEditorPlan} from './room-editor.component';
     RouterLink,
     MatButtonModule,
     MatCardModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -119,21 +121,26 @@ export class BuildingLocationsComponent {
     })),
   );
   readonly roomItems = computed(() =>
-    this.rooms().map(({id, roomCode, name, floorOutline, hasRoomImage}) => ({
-      id,
-      title: roomCode,
-      description: name ?? '',
-      planStatus: [
-        floorOutline && floorOutline.length >= 3 && 'Saved room outline',
-        hasRoomImage && 'Uploaded room plan',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    })),
+    this.rooms()
+      .map(({id, roomCode, name, active, floorOutline, hasRoomImage}) => ({
+        id,
+        title: roomCode,
+        description: name ?? '',
+        inactive: active === false,
+        planStatus: [
+          floorOutline && floorOutline.length >= 3 && 'Saved room outline',
+          hasRoomImage && 'Uploaded room plan',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      }))
+      .sort((a, b) => Number(a.inactive) - Number(b.inactive)),
   );
   readonly floorRoomOutlines = computed(() =>
-    this.rooms().flatMap(({id, roomCode, floorOutline}) =>
-      floorOutline && floorOutline.length >= 3 ? [{id, label: roomCode, points: floorOutline}] : [],
+    this.rooms().flatMap(({id, roomCode, active, floorOutline}) =>
+      active !== false && floorOutline && floorOutline.length >= 3
+        ? [{id, label: roomCode, points: floorOutline}]
+        : [],
     ),
   );
   readonly selectedRoom = computed(() => this.rooms().find(({id}) => id === this.roomPlan()?.id));
@@ -485,7 +492,11 @@ export class BuildingLocationsComponent {
   }
 
   editRoomDetails(room: LocationRoom): void {
-    this.roomDetailsDraft.set({roomCode: room.roomCode, name: room.name ?? ''});
+    this.roomDetailsDraft.set({
+      roomCode: room.roomCode,
+      name: room.name ?? '',
+      active: room.active,
+    });
   }
 
   saveRoomDetails(draft: RoomDetails): void {
@@ -496,13 +507,18 @@ export class BuildingLocationsComponent {
       return;
     }
     const name = draft.name?.trim() || null;
-    if (room.roomCode === roomCode && (room.name ?? null) === name) {
+    const changes: Partial<RoomDetails> = {
+      ...(roomCode !== room.roomCode && {roomCode}),
+      ...(name !== (room.name ?? null) && {name}),
+      ...(draft.active !== room.active && {active: draft.active}),
+    };
+    if (!Object.keys(changes).length) {
       this.roomDetailsDraft.set(null);
       return;
     }
     this.saving.set(true);
     this.roomService
-      .updateRoom(location, room.id, {roomCode, name})
+      .updateRoom(location, room.id, changes)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.saving.set(false)),

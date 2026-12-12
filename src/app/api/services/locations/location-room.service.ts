@@ -16,6 +16,7 @@ export class LocationRoomService extends EntityService<LocationRoom> {
     this.mapping.addKeys(
       'id',
       'roomCode',
+      'active',
       'name',
       'displayCode',
       'buildingCode',
@@ -48,10 +49,10 @@ export class LocationRoomService extends EntityService<LocationRoom> {
     });
   }
 
-  updateRoom(location: FloorLocation, id: number, {roomCode, name}: RoomDetails) {
+  updateRoom(location: FloorLocation, id: number, {roomCode, name, active}: Partial<RoomDetails>) {
     return this.update(
       {...location, id},
-      {body: {room_code: roomCode, name}, entity: new LocationRoom()},
+      {body: {room_code: roomCode, name, active}, entity: new LocationRoom()},
     );
   }
 }
