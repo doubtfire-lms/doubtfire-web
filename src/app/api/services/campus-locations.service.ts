@@ -109,7 +109,13 @@ export class CampusLocationsService {
       .get<
         BuildingFloor & {
           layers: FloorLayer[];
-          rooms: {id: number; room_code: string; floor_outline?: PlanPoint[]}[];
+          rooms: {
+            id: number;
+            room_code: string;
+            name?: string | null;
+            floor_outline?: PlanPoint[];
+            has_room_image?: boolean;
+          }[];
         }
       >(this.floorUrl(location))
       .pipe(
@@ -122,6 +128,10 @@ export class CampusLocationsService {
 
   updateFloor(location: FloorLocation, details: FloorDetails) {
     return this.http.put<BuildingFloor>(this.floorUrl(location), details);
+  }
+
+  deleteFloor(location: FloorLocation) {
+    return this.http.delete<void>(this.floorUrl(location));
   }
 
   addLayer(location: FloorLocation, image: File) {

@@ -23,7 +23,7 @@ import {MatInputModule} from '@angular/material/input';
 import {MatMenuModule} from '@angular/material/menu';
 import {MatTooltipModule} from '@angular/material/tooltip';
 import {finalize} from 'rxjs';
-import {LocationRoom} from 'src/app/api/models/locations/location-room';
+import {LocationRoom, RoomPlanStatus} from 'src/app/api/models/locations/location-room';
 import {
   DEFAULT_ROOM_PLAN_ORIENTATION,
   RoomPlanOrientation,
@@ -101,7 +101,7 @@ export class RoomEditorComponent implements OnInit {
   readonly floorLayers = input.required<FloorLayerPreview[]>();
   readonly initialPlan = input.required<RoomEditorPlan>();
   readonly busyChange = output<boolean>();
-  readonly floorOutlineChange = output<PlanPoint[]>();
+  readonly planStatusChange = output<RoomPlanStatus>();
 
   readonly imageTypes = PLAN_IMAGE_TYPES;
   readonly busy = signal(false);
@@ -507,7 +507,9 @@ export class RoomEditorComponent implements OnInit {
     if (source === 'floor') {
       const points = layout?.mask_points ?? [];
       this.mask.set(points);
-      this.floorOutlineChange.emit(points);
+      this.planStatusChange.emit({floorOutline: points});
+    } else {
+      this.planStatusChange.emit({hasRoomImage: layout !== null});
     }
     this.draftRevisions.delete(source);
   }

@@ -1,7 +1,7 @@
 import {EntityService} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {LocationRoom} from 'src/app/api/models/locations/location-room';
+import {LocationRoom, RoomDetails} from 'src/app/api/models/locations/location-room';
 import API_URL from 'src/app/config/constants/apiUrl';
 import type {FloorLocation} from '../campus-locations.service';
 
@@ -13,24 +13,32 @@ export class LocationRoomService extends EntityService<LocationRoom> {
 
   constructor(httpClient: HttpClient) {
     super(httpClient, API_URL);
-    this.mapping.addKeys('id', 'roomCode', 'floorOutline', 'layout', 'layouts');
+    this.mapping.addKeys(
+      'id',
+      'roomCode',
+      'name',
+      'floorOutline',
+      'hasRoomImage',
+      'layout',
+      'layouts',
+    );
   }
 
   protected override createInstanceFrom(): LocationRoom {
     return new LocationRoom();
   }
 
-  createRoom(location: FloorLocation, roomCode: string) {
+  createRoom(location: FloorLocation, {roomCode, name}: RoomDetails) {
     return this.create(location, {
       endpointFormat: this.collectionEndpointFormat,
-      body: {room_code: roomCode},
+      body: {room_code: roomCode, name},
     });
   }
 
-  updateRoom(location: FloorLocation, id: number, roomCode: string) {
+  updateRoom(location: FloorLocation, id: number, {roomCode, name}: RoomDetails) {
     return this.update(
       {...location, id},
-      {body: {room_code: roomCode}, entity: new LocationRoom()},
+      {body: {room_code: roomCode, name}, entity: new LocationRoom()},
     );
   }
 }

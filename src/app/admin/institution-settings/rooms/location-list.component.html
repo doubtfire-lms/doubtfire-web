@@ -8,7 +8,6 @@
       <button
         mat-icon-button
         [attr.aria-label]="(collapsed() ? 'Expand ' : 'Collapse ') + title()"
-        [disabled]="editingId() !== null"
         (click)="collapsed.set(!collapsed())"
       >
         <mat-icon>{{ collapsed() ? 'chevron_right' : 'chevron_left' }}</mat-icon>
@@ -47,107 +46,53 @@
         <p class="text-muted p-2 text-center">No {{ title().toLowerCase() }} to display</p>
       }
       @for (item of visible(); track item.id) {
-        <mat-list-item class="clearfix h-15 p-0" [disableRipple]="true">
+        <mat-list-item class="clearfix h-auto! min-h-15 p-0" [disableRipple]="true">
           <div
-            class="group flex h-15 w-full items-center rounded-[6px] hover:bg-gray-50"
-            [class]="selection() === item.id ? 'bg-[#e7e7ff]' : ''"
+            class="flex min-h-15 w-full items-center rounded-[6px]"
+            [class]="
+              selection() === item.id ? 'bg-[#e7e7ff] hover:bg-[#dadaff]' : 'hover:bg-gray-50'
+            "
           >
-            @if (editingId() === item.id) {
-              <form
-                class="flex w-full items-center pl-[6px]"
-                (submit)="saveRename($event, item.id)"
-              >
-                <mat-icon aria-hidden="true" class="shrink-0">{{ icon() }}</mat-icon>
-                <div class="ml-2.5 min-w-0 flex-1">
-                  <input
-                    #renameInput
-                    aria-label="Room Name"
-                    autocomplete="off"
-                    class="w-full border-0 border-b border-gray-400 bg-transparent px-0 py-0.5 text-[15px] outline-none focus:border-blue-600"
-                    data-1p-ignore
-                    maxlength="255"
-                    name="roomName"
-                    required
-                    [disabled]="busy()"
-                    [value]="draftTitle()"
-                    (input)="draftTitle.set(renameInput.value)"
-                    (keydown.escape)="cancelEdit.emit()"
-                  />
-                </div>
-                <button
-                  aria-label="Save room name"
-                  mat-icon-button
-                  matTooltip="Save room name"
-                  type="submit"
-                  [disabled]="busy() || !draftTitle().trim()"
-                >
-                  <mat-icon>save</mat-icon>
-                </button>
-                <button
-                  aria-label="Cancel room edit"
-                  mat-icon-button
-                  matTooltip="Cancel room edit"
-                  type="button"
-                  [disabled]="busy()"
-                  (click)="cancelEdit.emit()"
-                >
-                  <mat-icon>close</mat-icon>
-                </button>
-              </form>
-            } @else {
-              <button
-                class="flex h-full min-w-0 flex-1 cursor-pointer items-center rounded-[6px] px-[6px] text-left"
-                type="button"
-                [attr.aria-description]="item.description"
-                [attr.aria-label]="item.title"
-                [attr.aria-pressed]="selection() === item.id"
-                [disabled]="busy()"
-                [matTooltip]="
-                  item.collapsedLabel ? item.title + ' (' + item.collapsedLabel + ')' : item.title
-                "
-                [matTooltipDisabled]="!collapsed()"
-                [matTooltipShowDelay]="250"
-                (click)="selectItem.emit(item.id)"
-              >
-                <mat-icon class="shrink-0">{{ icon() }}</mat-icon>
-                @if (collapsed()) {
-                  <span class="ml-2 min-w-0 truncate text-xs">{{
-                    item.collapsedLabel ?? item.title
-                  }}</span>
-                } @else {
-                  <span class="ml-2.5 min-w-0 flex-1 flex-col">
-                    <span class="line-clamp-1 text-[15px]">{{ item.title }}</span>
-                    <span class="text-[12px]">{{ item.description }}</span>
-                  </span>
+            <button
+              class="relative flex min-w-0 flex-1 cursor-pointer items-center self-stretch rounded-[6px] px-[6px] text-left"
+              type="button"
+              [attr.aria-description]="
+                item.planStatus ? item.description + ' ' + item.planStatus : item.description
+              "
+              [attr.aria-label]="item.title"
+              [attr.aria-pressed]="selection() === item.id"
+              [disabled]="busy()"
+              [matTooltip]="
+                item.collapsedLabel ? item.title + ' (' + item.collapsedLabel + ')' : item.title
+              "
+              [matTooltipDisabled]="!collapsed()"
+              [matTooltipShowDelay]="250"
+              (click)="selectItem.emit(item.id)"
+            >
+              <mat-icon class="shrink-0">{{ icon() }}</mat-icon>
+              @if (collapsed()) {
+                <span class="ml-2 min-w-0 truncate text-xs">{{
+                  item.collapsedLabel ?? item.title
+                }}</span>
+              } @else {
+                <span class="ml-2.5 min-w-0 flex-1">
+                  <span class="line-clamp-1 text-[15px]">{{ item.title }}</span>
+                  <span
+                    class="block text-[12px] wrap-anywhere whitespace-normal"
+                    [class.pr-4]="item.planStatus"
+                    >{{ item.description }}</span
+                  >
+                </span>
+                @if (item.planStatus; as status) {
+                  <mat-icon
+                    aria-hidden="true"
+                    class="absolute right-1 bottom-1 size-3.5! text-[14px]! leading-none! text-gray-500"
+                    [matTooltip]="status"
+                    >map</mat-icon
+                  >
                 }
-              </button>
-              @if (editable() && !collapsed()) {
-                <div
-                  class="flex shrink-0 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
-                >
-                  <button
-                    mat-icon-button
-                    matTooltip="Edit room name"
-                    type="button"
-                    [attr.aria-label]="'Edit room ' + item.title"
-                    [disabled]="busy()"
-                    (click)="editItem.emit(item.id)"
-                  >
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button
-                    mat-icon-button
-                    matTooltip="Delete room"
-                    type="button"
-                    [attr.aria-label]="'Delete room ' + item.title"
-                    [disabled]="busy()"
-                    (click)="deleteItem.emit(item.id)"
-                  >
-                    <mat-icon>delete</mat-icon>
-                  </button>
-                </div>
               }
-            }
+            </button>
           </div>
         </mat-list-item>
       }

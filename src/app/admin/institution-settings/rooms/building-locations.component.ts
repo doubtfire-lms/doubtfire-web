@@ -1,3 +1,4 @@
+import {NgTemplateOutlet} from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,7 +17,11 @@ import {MatInputModule} from '@angular/material/input';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {EMPTY, Subscription, catchError, finalize, forkJoin, map, of, switchMap, tap} from 'rxjs';
-import {LocationRoom} from 'src/app/api/models/locations/location-room';
+import {
+  LocationRoom,
+  RoomDetails,
+  RoomPlanStatus,
+} from 'src/app/api/models/locations/location-room';
 import {
   BuildingDetails,
   BuildingFloor,
@@ -25,7 +30,6 @@ import {
   FloorDetails,
   FloorLayer,
   FloorLocation,
-  PlanPoint,
 } from 'src/app/api/services/campus-locations.service';
 import {LocationRoomService} from 'src/app/api/services/locations/location-room.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
@@ -41,6 +45,7 @@ import {RoomEditorComponent, RoomEditorPlan} from './room-editor.component';
   selector: 'f-building-locations',
   imports: [
     FormsModule,
+    NgTemplateOutlet,
     RouterLink,
     MatButtonModule,
     MatCardModule,
@@ -78,8 +83,8 @@ export class BuildingLocationsComponent {
   readonly campusName = signal('');
   readonly buildingDraft = signal<BuildingDetails | null>(null);
   readonly floorDraft = signal<FloorDetails | null>(null);
-  readonly roomDraft = signal('');
-  readonly editingRoomId = signal<number | null>(null);
+  readonly roomDraft = signal<RoomDetails>({roomCode: '', name: ''});
+  readonly roomDetailsDraft = signal<RoomDetails | null>(null);
   readonly floorId = signal<number | null>(null);
   readonly layers = signal<FloorLayerPreview[]>([]);
   readonly loading = signal(true);
@@ -104,23 +109,24 @@ export class BuildingLocationsComponent {
   });
   readonly selectedFloor = computed(() => this.floors().find(({id}) => id === this.floorId()));
   readonly floorItems = computed(() =>
-    this.floors().map(({id, code, level, display_name}) => ({
+    this.floors().map(({id, code, display_name}) => ({
       id,
       title: display_name,
-      description: `${code} · Level ${level}`,
+      description: code,
       collapsedLabel: code,
     })),
   );
   readonly roomItems = computed(() =>
-    this.rooms().map(({id, roomCode, floorOutline}) => ({
+    this.rooms().map(({id, roomCode, name, floorOutline, hasRoomImage}) => ({
       id,
       title: roomCode,
-      description:
-        this.panel() === 'floor'
-          ? floorOutline?.length
-            ? 'On floor plan'
-            : 'No floor outline'
-          : 'Room',
+      description: name ?? '',
+      planStatus: [
+        floorOutline && floorOutline.length >= 3 && 'Saved room outline',
+        hasRoomImage && 'Uploaded room plan',
+      ]
+        .filter(Boolean)
+        .join(' · '),
     })),
   );
   readonly floorRoomOutlines = computed(() =>
@@ -199,9 +205,6 @@ export class BuildingLocationsComponent {
       return;
     }
 
-    if (!sameFloor) {
-      this.editingRoomId.set(null);
-    }
     this.pendingLocation.set({floorId, roomId});
     const location = {campusId: this.campusId, buildingId: this.buildingId, floorId};
     this.locationRequest = (sameFloor ? of(null) : this.getFloorWithImages(location))
@@ -298,7 +301,6 @@ export class BuildingLocationsComponent {
   }
 
   createFloor(): void {
-    this.editingRoomId.set(null);
     this.creating.set('new-floor');
     this.floorDraft.set({code: '', display_name: '', level: 0});
   }
@@ -355,10 +357,74 @@ export class BuildingLocationsComponent {
     );
   }
 
+  confirmDeleteFloor(): void {
+    const floor = this.selectedFloor();
+    const location = this.floorLocation();
+    if (!floor || !location || this.busy()) {
+      return;
+    }
+    if (this.rooms().length) {
+      this.alerts.error('Remove the rooms on this floor before deleting it.');
+      return;
+    }
+
+    this.confirmation.show(
+      `Delete floor ${floor.code}?`,
+      'This permanently deletes the floor and any uploaded floor plan layers.',
+      () => this.deleteFloor(location),
+      () => undefined,
+      'Delete floor',
+    );
+  }
+
+  private deleteFloor(location: FloorLocation): void {
+    if (
+      this.destroyRef.destroyed ||
+      this.busy() ||
+      this.pendingLocation() ||
+      this.floorId() !== location.floorId
+    ) {
+      return;
+    }
+
+    const layerIds = this.layers().map(({id}) => id);
+    this.saving.set(true);
+    this.api
+      .deleteFloor(location)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.floors.update((floors) => floors.filter(({id}) => id !== location.floorId));
+          this.drafts.layers.update((drafts) => {
+            const remaining = new Map(drafts);
+            for (const id of layerIds) {
+              remaining.delete(id);
+            }
+            return remaining;
+          });
+          if (this.floorId() === location.floorId) {
+            this.clearLayerImages();
+            this.rooms.set([]);
+            this.roomPlan.set(null);
+            this.floorId.set(null);
+            if (!this.pendingLocation()) {
+              this.openLocation(this.floors()[0]?.id ?? null, null, true);
+            }
+          }
+          this.alerts.success('Floor deleted.');
+        },
+        error: (response) =>
+          this.alerts.error(response.error?.error || 'Unable to delete the floor.'),
+      });
+  }
+
   createRoom(): void {
-    this.editingRoomId.set(null);
     this.floorDraft.set(null);
-    this.roomDraft.set('');
+    this.roomDetailsDraft.set(null);
+    this.roomDraft.set({roomCode: '', name: ''});
     this.creating.set('new-room');
   }
 
@@ -369,14 +435,16 @@ export class BuildingLocationsComponent {
     }
   }
 
-  private openLocation(floorId: number, roomId: number | null, replaceUrl = false): void {
+  private openLocation(floorId: number | null, roomId: number | null, replaceUrl = false): void {
     this.closeLocationForm();
     const params = this.route.snapshot.queryParamMap;
     if (
-      params.get('floor') === String(floorId) &&
+      params.get('floor') === (floorId === null ? null : String(floorId)) &&
       params.get('room') === (roomId === null ? null : String(roomId))
     ) {
-      this.loadLocation(floorId, roomId);
+      if (floorId !== null) {
+        this.loadLocation(floorId, roomId);
+      }
       return;
     }
     void this.router.navigate([], {
@@ -389,17 +457,19 @@ export class BuildingLocationsComponent {
 
   private closeLocationForm(): void {
     this.floorDraft.set(null);
+    this.roomDetailsDraft.set(null);
     this.creating.set(null);
   }
 
   saveNewRoom(): void {
     const location = this.floorLocation();
-    if (!location) {
+    const {roomCode, name} = this.roomDraft();
+    if (!location || !roomCode.trim() || this.busy()) {
       return;
     }
     this.saving.set(true);
     this.roomService
-      .createRoom(location, this.roomDraft())
+      .createRoom(location, {roomCode: roomCode.trim(), name: name?.trim() || null})
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.saving.set(false)),
@@ -416,19 +486,25 @@ export class BuildingLocationsComponent {
       });
   }
 
-  renameRoom({id, title}: {id: number; title: string}): void {
+  editRoomDetails(room: LocationRoom): void {
+    this.roomDetailsDraft.set({roomCode: room.roomCode, name: room.name ?? ''});
+  }
+
+  saveRoomDetails(draft: RoomDetails): void {
+    const room = this.selectedRoom();
     const location = this.floorLocation();
-    const room = this.rooms().find((record) => record.id === id);
-    if (!location || !room || this.editingRoomId() !== id || this.busy() || !title) {
+    const roomCode = draft.roomCode.trim();
+    if (!room || this.roomDetailsDraft() !== draft || !location || !roomCode || this.busy()) {
       return;
     }
-    if (room.roomCode === title) {
-      this.editingRoomId.set(null);
+    const name = draft.name?.trim() || null;
+    if (room.roomCode === roomCode && (room.name ?? null) === name) {
+      this.roomDetailsDraft.set(null);
       return;
     }
     this.saving.set(true);
     this.roomService
-      .updateRoom(location, id, title)
+      .updateRoom(location, room.id, {roomCode, name})
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.saving.set(false)),
@@ -437,7 +513,7 @@ export class BuildingLocationsComponent {
         next: (updated) => {
           if (this.floorId() === location.floorId) {
             this.updateRoom(updated);
-            this.editingRoomId.set(null);
+            this.roomDetailsDraft.set(null);
           }
         },
         error: (response) => this.alerts.error(response.error?.error || 'Unable to save the room.'),
@@ -482,9 +558,6 @@ export class BuildingLocationsComponent {
           this.drafts.rooms.delete(id);
           if (this.floorId() === location.floorId) {
             this.rooms.update((rooms) => rooms.filter((room) => room.id !== id));
-            if (this.editingRoomId() === id) {
-              this.editingRoomId.set(null);
-            }
             if (this.roomPlan()?.id === id) {
               this.roomPlan.set(null);
               if (!this.loadingRoom()) {
@@ -503,17 +576,19 @@ export class BuildingLocationsComponent {
 
   private updateRoom(room: LocationRoom): void {
     this.rooms.update((rooms) => {
-      room.floorOutline ??= rooms.find(({id}) => id === room.id)?.floorOutline;
+      const previous = rooms.find(({id}) => id === room.id);
+      room.floorOutline ??= previous?.floorOutline;
+      room.hasRoomImage ??= previous?.hasRoomImage;
       return [...rooms.filter(({id}) => id !== room.id), room].sort((a, b) =>
         a.roomCode.localeCompare(b.roomCode),
       );
     });
   }
 
-  updateRoomOutline(roomId: number, floorOutline: PlanPoint[]): void {
+  updateRoomPlanStatus(roomId: number, status: RoomPlanStatus): void {
     this.rooms.update((rooms) =>
       rooms.map((room) =>
-        room.id === roomId ? Object.assign(new LocationRoom(), room, {floorOutline}) : room,
+        room.id === roomId ? Object.assign(new LocationRoom(), room, status) : room,
       ),
     );
   }

@@ -3,7 +3,7 @@ import {TestBed} from '@angular/core/testing';
 import {Router, provideRouter} from '@angular/router';
 import {RouterTestingHarness} from '@angular/router/testing';
 import {Subject, of, throwError} from 'rxjs';
-import {LocationRoom} from 'src/app/api/models/locations/location-room';
+import {LocationRoom, RoomDetails} from 'src/app/api/models/locations/location-room';
 import {
   BuildingFloor,
   CampusLocationsService,
@@ -43,8 +43,9 @@ describe('BuildingLocationsComponent', () => {
   const updateFloor = vi.fn((location: FloorLocation, details: FloorDetails) =>
     of({...details, id: location.floorId}),
   );
-  const updateRoom = vi.fn((_location: FloorLocation, id: number, roomCode: string) =>
-    of(Object.assign(new LocationRoom(), {id, roomCode})),
+  const deleteFloor = vi.fn(() => of(undefined));
+  const updateRoom = vi.fn((_location: FloorLocation, id: number, details: RoomDetails) =>
+    of(Object.assign(new LocationRoom(), {id, ...details})),
   );
   const deleteRoom = vi.fn(() => of(undefined));
   const showConfirmation = vi.fn<ConfirmationModalService['show']>();
@@ -58,6 +59,7 @@ describe('BuildingLocationsComponent', () => {
     getRoomImage.mockReset();
     getRoom.mockClear();
     updateFloor.mockClear();
+    deleteFloor.mockClear();
     updateRoom.mockClear();
     deleteRoom.mockClear();
     showConfirmation.mockClear();
@@ -82,6 +84,7 @@ describe('BuildingLocationsComponent', () => {
             getLayerImage,
             getRoomImage,
             updateFloor,
+            deleteFloor,
           },
         },
         {provide: LocationRoomService, useValue: {get: getRoom, updateRoom, delete: deleteRoom}},
@@ -112,12 +115,22 @@ describe('BuildingLocationsComponent', () => {
   });
 
   it('updates selection through the URL and reuses the current floor when switching views', async () => {
+    const floor = floorDetails(floors[0]);
+    floor.rooms[0].name = 'Collaborative';
+    floor.rooms[0].hasRoomImage = true;
+    getFloor.mockReturnValueOnce(of(floor));
     const component = await harness.navigateByUrl(buildingUrl, BuildingLocationsComponent);
+    const roomItems = component.roomItems();
+    expect(roomItems[0]).toMatchObject({
+      description: 'Collaborative',
+      planStatus: 'Uploaded room plan',
+    });
     component.selectRoom(10);
     await harness.fixture.whenStable();
 
     expect(router.parseUrl(router.url).queryParams).toEqual({floor: '1', room: '10'});
     expect(component.roomId()).toBe(10);
+    expect(component.roomItems()).toEqual(roomItems);
 
     component.selectFloor(1);
     await harness.fixture.whenStable();
@@ -287,34 +300,62 @@ describe('BuildingLocationsComponent', () => {
     expect(component.floorItems()[0].title).toBe('Lower Ground Floor');
   });
 
-  it('updates the room row and closes inline editing after a successful rename', async () => {
+  it('removes an empty floor after confirmation and opens the next floor', async () => {
+    getFloor.mockReturnValueOnce(of({...floorDetails(floors[0]), rooms: []}));
+    const component = await harness.navigateByUrl(
+      `${buildingUrl}?floor=1`,
+      BuildingLocationsComponent,
+    );
+
+    component.confirmDeleteFloor();
+    expect(showConfirmation.mock.lastCall?.[0]).toBe('Delete floor LG?');
+    expect(deleteFloor).not.toHaveBeenCalled();
+    showConfirmation.mock.lastCall?.[2]?.();
+    await harness.fixture.whenStable();
+
+    expect(deleteFloor).toHaveBeenCalledExactlyOnceWith({campusId: 1, buildingId: 1, floorId: 1});
+    expect(component.floorItems().map(({id}) => id)).toEqual([2]);
+    expect(component.selectedFloor()?.id).toBe(2);
+    expect(router.parseUrl(router.url).queryParams).toEqual({floor: '2'});
+  });
+
+  it('updates the selected room code and optional name from its header', async () => {
     const component = await harness.navigateByUrl(
       `${buildingUrl}?floor=1&room=10`,
       BuildingLocationsComponent,
     );
-    component.editingRoomId.set(10);
-    component.renameRoom({id: 10, title: 'LG02'});
+    component.editRoomDetails(component.selectedRoom()!);
+    const draft = component.roomDetailsDraft()!;
+    draft.roomCode = 'LG02';
+    draft.name = '  Collaborative  ';
+    component.saveRoomDetails(draft);
 
     expect(updateRoom).toHaveBeenCalledExactlyOnceWith(
       {campusId: 1, buildingId: 1, floorId: 1},
       10,
-      'LG02',
+      {roomCode: 'LG02', name: 'Collaborative'},
     );
+    expect(component.selectedRoom()?.name).toBe('Collaborative');
     expect(component.roomItems()[0].title).toBe('LG02');
     expect(component.roomId()).toBe(10);
-    expect(component.editingRoomId()).toBeNull();
+    expect(component.roomDetailsDraft()).toBeNull();
   });
 
-  it('keeps the room row editable if its rename fails', async () => {
+  it('keeps the room header editable if its update fails', async () => {
     updateRoom.mockReturnValueOnce(
       throwError(() => ({error: {error: 'Room code is already in use.'}})),
     );
-    const component = await harness.navigateByUrl(buildingUrl, BuildingLocationsComponent);
-    component.editingRoomId.set(10);
-    component.renameRoom({id: 10, title: 'LG02'});
+    const component = await harness.navigateByUrl(
+      `${buildingUrl}?floor=1&room=10`,
+      BuildingLocationsComponent,
+    );
+    component.editRoomDetails(component.selectedRoom()!);
+    const draft = component.roomDetailsDraft()!;
+    draft.roomCode = 'LG02';
+    component.saveRoomDetails(draft);
 
     expect(component.roomItems()[0].title).toBe('LG01');
-    expect(component.editingRoomId()).toBe(10);
+    expect(component.roomDetailsDraft()).toBe(draft);
     expect(component.busy()).toBe(false);
     expect(reportError).toHaveBeenCalledWith('Room code is already in use.');
   });

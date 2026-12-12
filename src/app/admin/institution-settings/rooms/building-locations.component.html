@@ -62,15 +62,9 @@
           title="Rooms"
           [attr.inert]="loadingFloor() ? '' : null"
           [busy]="busy()"
-          [editable]="true"
-          [editingId]="editingRoomId()"
           [items]="roomItems()"
           [selection]="roomSelection()"
-          (cancelEdit)="editingRoomId.set(null)"
           (createItem)="createRoom()"
-          (deleteItem)="confirmDeleteRoom($event)"
-          (editItem)="editingRoomId.set($event)"
-          (renameItem)="renameRoom($event)"
           (selectItem)="selectRoom($event)"
         />
       }
@@ -97,19 +91,31 @@
                 <mat-card-content>
                   <h3>Create room</h3>
                   <form #roomForm="ngForm" (ngSubmit)="saveNewRoom()">
-                    <mat-form-field appearance="outline">
-                      <mat-label>Room Name</mat-label>
-                      <input
-                        autocomplete="off"
-                        data-1p-ignore
-                        matInput
-                        maxlength="255"
-                        name="roomName"
-                        required
-                        [ngModel]="roomDraft()"
-                        (ngModelChange)="roomDraft.set($event)"
-                      />
-                    </mat-form-field>
+                    <div class="grid gap-x-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                      <mat-form-field appearance="outline">
+                        <mat-label>Room code</mat-label>
+                        <input
+                          autocomplete="off"
+                          data-1p-ignore
+                          matInput
+                          maxlength="255"
+                          name="roomCode"
+                          required
+                          [(ngModel)]="roomDraft().roomCode"
+                        />
+                      </mat-form-field>
+                      <mat-form-field appearance="outline">
+                        <mat-label>Room name</mat-label>
+                        <input
+                          autocomplete="off"
+                          data-1p-ignore
+                          matInput
+                          maxlength="255"
+                          name="roomName"
+                          [(ngModel)]="roomDraft().name"
+                        />
+                      </mat-form-field>
+                    </div>
                     <div class="flex flex-wrap justify-end gap-2">
                       <button mat-button type="button" [disabled]="busy()" (click)="cancelFloor()">
                         Cancel
@@ -117,7 +123,7 @@
                       <button
                         color="primary"
                         mat-raised-button
-                        [disabled]="busy() || roomForm.invalid"
+                        [disabled]="busy() || roomForm.invalid || !roomDraft().roomCode.trim()"
                       >
                         Create room
                       </button>
@@ -130,68 +136,24 @@
               @if (roomPlan(); as plan) {
                 @if (floorLocation(); as location) {
                   @for (room of selectedRoom() ? [selectedRoom()!] : []; track room.id) {
-                    <f-room-editor
-                      [floorLayers]="layers()"
-                      [initialPlan]="plan"
-                      [location]="location"
-                      [room]="room"
-                      (busyChange)="childBusy.set($event)"
-                      (floorOutlineChange)="updateRoomOutline(room.id, $event)"
-                    />
-                  }
-                }
-              }
-            }
-            @default {
-              @if (floorLoaded() || panel() === 'new-floor') {
-                <mat-card class="mb-3">
-                  <mat-card-content>
-                    @if (panel() === 'floor' && selectedFloor(); as floor) {
-                      <div class="flex flex-wrap items-center gap-x-3">
-                        <div class="flex min-w-0 items-center gap-1">
-                          <h3 class="m-0">{{ floor.display_name }}</h3>
-                          <button
-                            aria-label="Edit floor"
-                            class="shrink-0"
-                            mat-icon-button
-                            title="Edit floor"
-                            type="button"
-                            [attr.aria-expanded]="!!floorDraft()"
-                            [disabled]="busy() || !!floorDraft()"
-                            (click)="editFloor()"
-                          >
-                            <mat-icon>edit</mat-icon>
-                          </button>
-                        </div>
-                        @if (!floorDraft()) {
-                          <p class="m-0 text-sm text-gray-600">
-                            {{ floor.code }} · Level {{ floor.level }}
-                          </p>
-                        }
-                      </div>
-                    }
-                    @if (floorDraft(); as details) {
+                    @if (roomDetailsDraft(); as details) {
                       <form
-                        #floorForm="ngForm"
-                        class="flex flex-wrap items-center gap-3"
-                        [class.mt-2]="panel() === 'floor'"
-                        (ngSubmit)="saveFloor(details)"
+                        #detailsForm="ngForm"
+                        class="mb-3 flex flex-wrap items-center gap-2"
+                        (keydown.escape)="!busy() && roomDetailsDraft.set(null)"
+                        (ngSubmit)="saveRoomDetails(details)"
                       >
-                        @if (panel() === 'new-floor') {
-                          <h3 class="m-0 shrink-0">Create floor</h3>
-                        }
-                        <mat-form-field
-                          appearance="outline"
-                          class="w-24 shrink-0"
-                          subscriptSizing="dynamic"
-                        >
-                          <mat-label>Code</mat-label>
+                        <mat-form-field appearance="outline" class="w-32" subscriptSizing="dynamic">
+                          <mat-label>Room code</mat-label>
                           <input
+                            autocomplete="off"
+                            data-1p-ignore
                             matInput
-                            maxlength="50"
-                            name="code"
+                            maxlength="255"
+                            name="roomCode"
                             required
-                            [(ngModel)]="details.code"
+                            [disabled]="busy()"
+                            [(ngModel)]="details.roomCode"
                           />
                         </mat-form-field>
                         <mat-form-field
@@ -199,54 +161,70 @@
                           class="min-w-40 flex-1"
                           subscriptSizing="dynamic"
                         >
-                          <mat-label>Floor name</mat-label>
+                          <mat-label>Room name</mat-label>
                           <input
                             autocomplete="off"
                             data-1p-ignore
                             matInput
                             maxlength="255"
-                            name="floorName"
-                            required
-                            [(ngModel)]="details.display_name"
-                          />
-                        </mat-form-field>
-                        <mat-form-field
-                          appearance="outline"
-                          class="w-20 shrink-0"
-                          subscriptSizing="dynamic"
-                        >
-                          <mat-label>Level</mat-label>
-                          <input
-                            matInput
-                            name="level"
-                            required
-                            step="1"
-                            type="number"
-                            [(ngModel)]="details.level"
-                          />
-                        </mat-form-field>
-                        <div class="ml-auto flex shrink-0 items-center gap-2">
-                          <button
-                            mat-button
-                            type="button"
+                            name="roomName"
                             [disabled]="busy()"
-                            (click)="cancelFloor()"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            color="primary"
-                            mat-raised-button
-                            type="submit"
-                            [disabled]="busy() || floorForm.invalid"
-                          >
-                            {{ panel() === 'new-floor' ? 'Create floor' : 'Save floor' }}
-                          </button>
-                        </div>
+                            [(ngModel)]="details.name"
+                          />
+                        </mat-form-field>
+                        <ng-container
+                          *ngTemplateOutlet="
+                            locationEditActions;
+                            context: {
+                              kind: 'room',
+                              invalid: detailsForm.invalid || !details.roomCode.trim(),
+                            }
+                          "
+                        />
                       </form>
+                    } @else {
+                      <ng-container
+                        *ngTemplateOutlet="
+                          locationHeading;
+                          context: {code: room.roomCode, name: room.name, room: room}
+                        "
+                      />
                     }
+                    <f-room-editor
+                      [floorLayers]="layers()"
+                      [initialPlan]="plan"
+                      [location]="location"
+                      [room]="room"
+                      (busyChange)="childBusy.set($event)"
+                      (planStatusChange)="updateRoomPlanStatus(room.id, $event)"
+                    />
+                  }
+                }
+              }
+            }
+            @case ('new-floor') {
+              @if (floorDraft(); as details) {
+                <mat-card class="mb-3">
+                  <mat-card-content>
+                    <ng-container
+                      *ngTemplateOutlet="floorForm; context: {details: details, creating: true}"
+                    />
                   </mat-card-content>
                 </mat-card>
+              }
+            }
+            @default {
+              @if (selectedFloor(); as floor) {
+                @if (floorDraft(); as details) {
+                  <ng-container *ngTemplateOutlet="floorForm; context: {details: details}" />
+                } @else {
+                  <ng-container
+                    *ngTemplateOutlet="
+                      locationHeading;
+                      context: {code: floor.code, name: floor.display_name}
+                    "
+                  />
+                }
               } @else if (!floorItems().length) {
                 <div
                   class="flex min-h-105 flex-col items-center justify-center gap-4 p-10 text-center"
@@ -284,3 +262,125 @@
     </div>
   }
 </div>
+
+<ng-template #locationHeading let-code="code" let-name="name" let-room="room">
+  @let kind = room ? 'room' : 'floor';
+  <div class="mb-3 flex items-center gap-1">
+    <h3 class="m-0 min-w-0 wrap-anywhere">
+      {{ code }}
+      @if (name) {
+        <span class="text-sm font-normal text-gray-600">{{ ' · ' + name }}</span>
+      }
+    </h3>
+    <button
+      class="shrink-0"
+      mat-icon-button
+      type="button"
+      [attr.aria-label]="'Edit ' + kind + ' details'"
+      [disabled]="busy()"
+      [title]="'Edit ' + kind + ' details'"
+      (click)="room ? editRoomDetails(room) : editFloor()"
+    >
+      <mat-icon>edit</mat-icon>
+    </button>
+    <button
+      class="shrink-0"
+      mat-icon-button
+      type="button"
+      [attr.aria-label]="'Delete ' + kind + ' ' + code"
+      [disabled]="busy()"
+      [title]="'Delete ' + kind"
+      (click)="room ? confirmDeleteRoom(room.id) : confirmDeleteFloor()"
+    >
+      <mat-icon>delete</mat-icon>
+    </button>
+  </div>
+</ng-template>
+
+<ng-template #locationEditActions let-invalid="invalid" let-kind="kind">
+  <button
+    color="primary"
+    mat-icon-button
+    type="submit"
+    [attr.aria-label]="'Save ' + kind + ' details'"
+    [disabled]="busy() || invalid"
+    [title]="'Save ' + kind + ' details'"
+  >
+    <mat-icon>save</mat-icon>
+  </button>
+  <button
+    mat-icon-button
+    type="button"
+    [attr.aria-label]="'Cancel ' + kind + ' details edit'"
+    [disabled]="busy()"
+    [title]="'Cancel ' + kind + ' details edit'"
+    (click)="kind === 'room' ? roomDetailsDraft.set(null) : cancelFloor()"
+  >
+    <mat-icon>close</mat-icon>
+  </button>
+</ng-template>
+
+<ng-template #floorForm let-creating="creating" let-details="details">
+  <form
+    #detailsForm="ngForm"
+    class="flex flex-wrap items-center gap-2"
+    [class.mb-3]="!creating"
+    (keydown.escape)="!busy() && cancelFloor()"
+    (ngSubmit)="saveFloor(details)"
+  >
+    @if (creating) {
+      <h3 class="m-0 shrink-0">Create floor</h3>
+    }
+    <mat-form-field appearance="outline" class="w-32" subscriptSizing="dynamic">
+      <mat-label>Floor code</mat-label>
+      <input
+        autocomplete="off"
+        data-1p-ignore
+        matInput
+        maxlength="50"
+        name="floorCode"
+        required
+        [disabled]="busy()"
+        [(ngModel)]="details.code"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="min-w-40 flex-1" subscriptSizing="dynamic">
+      <mat-label>Floor name</mat-label>
+      <input
+        autocomplete="off"
+        data-1p-ignore
+        matInput
+        maxlength="255"
+        name="floorName"
+        required
+        [disabled]="busy()"
+        [(ngModel)]="details.display_name"
+      />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="w-20" subscriptSizing="dynamic">
+      <mat-label>Level</mat-label>
+      <input
+        matInput
+        name="level"
+        required
+        step="1"
+        type="number"
+        [disabled]="busy()"
+        [(ngModel)]="details.level"
+      />
+    </mat-form-field>
+    @let invalid = detailsForm.invalid || !details.code.trim() || !details.display_name.trim();
+    @if (creating) {
+      <div class="ml-auto flex shrink-0 items-center gap-2">
+        <button mat-button type="button" [disabled]="busy()" (click)="cancelFloor()">Cancel</button>
+        <button color="primary" mat-raised-button type="submit" [disabled]="busy() || invalid">
+          Create floor
+        </button>
+      </div>
+    } @else {
+      <ng-container
+        *ngTemplateOutlet="locationEditActions; context: {kind: 'floor', invalid: invalid}"
+      />
+    }
+  </form>
+</ng-template>
