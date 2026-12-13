@@ -266,7 +266,6 @@ export class CourseUnitsTableComponent implements OnChanges {
     );
   }
 
-  // Electives may be skipped, so a target only reached by them is flagged separately.
   private coverageFor(target: SkillLevel, rows: UnitRow[]): Coverage {
     const rank = (row: UnitRow) => row.levels[target.skillId]?.rank ?? 0;
     const highest = Math.max(0, ...rows.map(rank));
@@ -277,13 +276,30 @@ export class CourseUnitsTableComponent implements OnChanges {
     if (core >= target.rank) {
       return {highest, state: 'met', hint: `A core unit reaches level ${target.rank}.`};
     }
-    if (highest >= target.rank) {
+    if (highest < target.rank) {
+      return {highest, state: 'short', hint: `No unit reaches the level ${target.rank} target.`};
+    }
+
+    const requiredGroup = this.course.unitGroups.find((group) => {
+      const members = rows.filter((row) => row.groupId === group.id);
+      // A valid selection must include a unit reaching the target if too few units fall below it.
+      return (
+        members.length >= group.minUnits &&
+        members.filter((row) => rank(row) < target.rank).length < group.minUnits
+      );
+    });
+    if (requiredGroup) {
       return {
         highest,
-        state: 'electives',
-        hint: `Only elective units reach level ${target.rank}; students may skip them.`,
+        state: 'met',
+        hint: `Every valid selection from ${requiredGroup.name} includes a unit that reaches level ${target.rank}.`,
       };
     }
-    return {highest, state: 'short', hint: `No unit reaches the level ${target.rank} target.`};
+
+    return {
+      highest,
+      state: 'electives',
+      hint: `Reaching level ${target.rank} depends on which electives students choose.`,
+    };
   }
 }
