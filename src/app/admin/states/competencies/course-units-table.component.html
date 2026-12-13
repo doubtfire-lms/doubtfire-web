@@ -42,8 +42,8 @@
   </button>
 </div>
 
-<div class="overflow-x-auto rounded-lg border border-gray-200">
-  <table class="w-full" mat-table [dataSource]="rows">
+<div class="mb-2 overflow-x-auto">
+  <table class="w-full [--mat-table-row-item-outline-width:0px]" mat-table [dataSource]="rows">
     <ng-container matColumnDef="unit" sticky>
       <th *matHeaderCellDef class="min-w-56" mat-header-cell>Unit definition</th>
       <td *matCellDef="let row" class="min-w-56 py-1.5" mat-cell>
@@ -54,7 +54,7 @@
             [routerLink]="['/admin/curriculum/unit-definitions', row.definition.id]"
             >{{ row.definition.code }}</a
           >
-          <span class="font-sans text-xs font-normal text-gray-500">{{
+          <span class="ms-2 font-sans text-xs font-normal text-gray-500">{{
             row.definition.version
           }}</span>
         </div>
@@ -171,12 +171,7 @@
     </ng-container>
 
     <ng-container matColumnDef="group">
-      <td
-        *matCellDef="let row"
-        class="bg-gray-50 py-1"
-        mat-cell
-        [attr.colspan]="displayedColumns.length"
-      >
+      <td *matCellDef="let row" class="py-1" mat-cell [attr.colspan]="displayedColumns.length">
         @if (row.group && editingGroupId === row.group.id) {
           <div class="flex flex-wrap items-center gap-2 py-1">
             <input
