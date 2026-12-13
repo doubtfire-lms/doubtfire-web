@@ -23,7 +23,7 @@
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Rank</mat-label>
-        <input matInput min="1" required type="number" [(ngModel)]="rank" />
+        <input matInput min="1" required type="number" [readonly]="!isNew" [(ngModel)]="rank" />
       </mat-form-field>
     </div>
   }
