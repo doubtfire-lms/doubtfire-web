@@ -1,14 +1,23 @@
 <div class="flex size-full flex-col">
-  <mat-tab-group
-    class="mx-auto mb-6"
-    dynamicHeight
-    [selectedIndex]="currentIndex"
-    (selectedTabChange)="onTabChange($event)"
-  >
-    @for (tab of visibleTabs; track tab.routeSegment) {
-      <mat-tab [label]="tab.label"></mat-tab>
+  <div class="mx-auto mb-6 flex w-full max-w-[90vw] flex-wrap items-center justify-between gap-3">
+    <mat-tab-group
+      dynamicHeight
+      [selectedIndex]="currentIndex"
+      (selectedTabChange)="onTabChange($event)"
+    >
+      @for (tab of visibleTabs; track tab.routeSegment) {
+        <mat-tab [label]="tab.label"></mat-tab>
+      }
+    </mat-tab-group>
+    @if (!loading && !saving && !linkingUnits) {
+      <f-curriculum-csv
+        instructions="Import frameworks first. This file covers all courses, majors, unit definitions, elective groups and skill targets. Codes and versions identify records. Group positions identify elective groups within each course. Shared unit edits apply to every linked offering. Save any pending edits before importing."
+        label="Courses and units"
+        path="courses"
+        (imported)="reloadAfterImport()"
+      ></f-curriculum-csv>
     }
-  </mat-tab-group>
+  </div>
 
   <div class="mx-auto min-h-0 w-full max-w-[90vw] flex-1 space-y-4">
     @if (error) {

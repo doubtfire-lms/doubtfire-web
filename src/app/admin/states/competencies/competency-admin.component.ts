@@ -18,6 +18,7 @@ import {CompetencyService} from 'src/app/api/services/competency.service';
 import {UnitService} from 'src/app/api/services/unit.service';
 import {TabManagementBase} from 'src/app/common/tabs/tab-management';
 import {CourseUnitsTableComponent} from './course-units-table.component';
+import {CurriculumCsvComponent} from './curriculum-csv.component';
 import {SkillLevelPickerComponent} from './skill-level-picker.component';
 
 type CompetencyAdminTabKey = 'courses' | 'unit-definitions';
@@ -41,6 +42,7 @@ interface CompetencyAdminTab {
     MatTabsModule,
     NgxSkeletonLoaderModule,
     CourseUnitsTableComponent,
+    CurriculumCsvComponent,
     SkillLevelPickerComponent,
   ],
   templateUrl: './competency-admin.component.html',
@@ -167,6 +169,18 @@ export class CompetencyAdminComponent
 
   versionOf(unit: Unit): string | undefined {
     return unit.unitDefinition?.version;
+  }
+
+  reloadAfterImport(): void {
+    this.error = '';
+    this.message = '';
+    this.loading = true;
+    this.course = this.blankCourse();
+    this.courseOpen = false;
+    this.unitDefinition = this.blankUnitDefinition();
+    this.unitDefinitionOpen = false;
+    this.selectedUnitIds = [];
+    this.reload();
   }
 
   reload(): void {

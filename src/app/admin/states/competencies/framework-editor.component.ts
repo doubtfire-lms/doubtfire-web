@@ -11,11 +11,19 @@ import {
   CompetencyItemDialogComponent,
   CompetencyItemDialogData,
 } from './competency-item-dialog.component';
+import {CurriculumCsvComponent} from './curriculum-csv.component';
 
 @Component({
   selector: 'f-framework-editor',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatButtonModule, MatIconModule, MatTooltipModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatButtonModule,
+    MatIconModule,
+    MatTooltipModule,
+    CurriculumCsvComponent,
+  ],
   templateUrl: './framework-editor.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
@@ -74,10 +82,16 @@ export class FrameworkEditorComponent implements OnInit {
   }
 
   reload(): void {
+    this.error = '';
     this.competencies.frameworks().subscribe({
       next: (frameworks) => (this.frameworks = frameworks),
       error: () => (this.error = 'Could not load frameworks.'),
     });
+  }
+
+  onImport(): void {
+    this.catalogChanged.emit();
+    this.reload();
   }
 
   selectFramework(framework: SkillFramework): void {
