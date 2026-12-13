@@ -9,18 +9,21 @@ import {CompetencyService} from 'src/app/api/services/competency.service';
 import {UnitService} from 'src/app/api/services/unit.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {CompetencyAdminComponent} from './competency-admin.component';
+import {CourseUnitsTableComponent} from './course-units-table.component';
 
 describe('CompetencyAdminComponent', () => {
-  const course = Object.assign(new Course(), {id: 9, code: 'BIT'});
+  const course = Object.assign(new Course(), {id: 9, code: 'FOG'});
+  const otherCourse = Object.assign(new Course(), {id: 10, code: 'KITE'});
   const oldLevel = Object.assign(new SkillLevel(), {id: 20, skillId: 5, rank: 2});
   const newLevel = Object.assign(new SkillLevel(), {id: 21, skillId: 5, rank: 3});
   const definition = Object.assign(new UnitDefinition(), {
-    id: 1045,
-    code: 'FIT1045',
+    id: 47,
+    code: 'CLOUD101',
     requiredSkills: [oldLevel],
   });
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let request: Subject<UnitDefinition>;
+  let placementRequest: Subject<Course>;
   let component: CompetencyAdminComponent;
   const navigate = vi.fn();
   const success = vi.fn();
@@ -31,6 +34,7 @@ describe('CompetencyAdminComponent', () => {
     vi.clearAllMocks();
     params = new BehaviorSubject(convertToParamMap({tab: 'courses', id: course.id}));
     request = new Subject();
+    placementRequest = new Subject();
     TestBed.configureTestingModule({
       providers: [
         CompetencyAdminComponent,
@@ -40,9 +44,10 @@ describe('CompetencyAdminComponent', () => {
           provide: CompetencyService,
           useValue: {
             frameworks: () => of([]),
-            courses: () => of([course]),
+            courses: () => of([course, otherCourse]),
             unitDefinitions: () => of([definition]),
             setUnitSkillLevel: () => request,
+            placeCourseUnit: () => placementRequest,
             saveUnitDefinition,
           },
         },
@@ -76,6 +81,40 @@ describe('CompetencyAdminComponent', () => {
     expect(component.unitLevels).toEqual({});
   });
 
+  it.each(['success', 'failure'])(
+    'blocks course switching until a placement save ends in %s',
+    (outcome) => {
+      const table = new CourseUnitsTableComponent(TestBed.inject(CompetencyService));
+      table.course = component.course;
+      table.unitQuery = definition;
+      component.courseUnitsTable = table;
+      table.addUnit();
+
+      component.openCourse(otherCourse.id);
+      component.newCourse();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(component.course.id).toBe(course.id);
+
+      if (outcome === 'success') {
+        placementRequest.next(course);
+        placementRequest.complete();
+      } else {
+        placementRequest.error(new Error('Could not save placement'));
+      }
+
+      component.openCourse(otherCourse.id);
+      expect(navigate).toHaveBeenCalledWith(['/admin', 'curriculum', 'courses', otherCourse.id]);
+    },
+  );
+
+  it('keeps a placement response from changing a different open course', () => {
+    params.next(convertToParamMap({tab: 'courses', id: otherCourse.id}));
+    const selectedCourse = component.course;
+    component.courseUnitsChanged(course);
+
+    expect(component.course).toBe(selectedCourse);
+  });
+
   it('updates an editor opened during a matrix save and preserves its other draft edits', () => {
     component.saveUnitSkillLevel(definition, newLevel.skillId, newLevel.id);
     params.next(convertToParamMap({tab: 'unit-definitions', id: definition.id}));
@@ -91,7 +130,7 @@ describe('CompetencyAdminComponent', () => {
 
     expect(component.unitLevels).toEqual({[newLevel.skillId]: newLevel.id, 7: 30});
     expect(component.unitSkillUpdateId).toBeNull();
-    expect(success).toHaveBeenCalledWith('Skill level saved for FIT1045.');
+    expect(success).toHaveBeenCalledWith('Skill level saved for CLOUD101.');
   });
 
   it('keeps the saved mapping and reports an API error when clearing a skill fails', () => {
@@ -100,7 +139,7 @@ describe('CompetencyAdminComponent', () => {
 
     expect(component.unitDefinitions[0].requiredSkills).toEqual([oldLevel]);
     expect(component.unitSkillUpdateId).toBeNull();
-    expect(error).toHaveBeenCalledWith('Could not update the skill level for FIT1045.');
+    expect(error).toHaveBeenCalledWith('Could not update the skill level for CLOUD101.');
     expect(success).not.toHaveBeenCalled();
   });
 });

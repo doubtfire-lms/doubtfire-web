@@ -1,6 +1,6 @@
 import {NgxSkeletonLoaderModule} from 'ngx-skeleton-loader';
 import {CommonModule} from '@angular/common';
-import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/core';
+import {ChangeDetectionStrategy, Component, OnDestroy, OnInit, ViewChild} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
 import {MatFormFieldModule} from '@angular/material/form-field';
@@ -53,6 +53,8 @@ export class CompetencyAdminComponent
   extends TabManagementBase<CompetencyAdminTab>
   implements OnInit, OnDestroy
 {
+  @ViewChild(CourseUnitsTableComponent) courseUnitsTable?: CourseUnitsTableComponent;
+
   public readonly tabs: CompetencyAdminTab[] = [
     {label: 'Courses and majors', routeSegment: 'courses'},
     {label: 'Unit definitions', routeSegment: 'unit-definitions'},
@@ -121,6 +123,9 @@ export class CompetencyAdminComponent
   }
 
   openCourse(id: number): void {
+    if (this.curriculumSaving) {
+      return;
+    }
     this.router.navigate(this.selectionRoute('courses', id));
   }
 
@@ -227,6 +232,9 @@ export class CompetencyAdminComponent
   }
 
   newCourse(): void {
+    if (this.curriculumSaving) {
+      return;
+    }
     this.course = this.blankCourse();
     this.courseLevels = {};
     this.courseOpen = true;
@@ -263,6 +271,9 @@ export class CompetencyAdminComponent
 
   // Keep unsaved form edits; only the unit placement came back from the server.
   courseUnitsChanged(saved: Course): void {
+    if (saved.id !== this.course.id) {
+      return;
+    }
     this.course.units = [...saved.units];
     this.course.unitGroupsCache.clear();
     saved.unitGroups.forEach((group) => this.course.unitGroupsCache.add(group));
@@ -412,6 +423,15 @@ export class CompetencyAdminComponent
 
   private selectionRoute(tab: CompetencyAdminTabKey, id?: number): unknown[] {
     return ['/admin', this.routeSegment, tab, ...(id ? [id] : [])];
+  }
+
+  private get curriculumSaving(): boolean {
+    return (
+      this.saving ||
+      this.linkingUnits ||
+      this.unitSkillUpdateId !== null ||
+      !!this.courseUnitsTable?.busy
+    );
   }
 
   private clearEditors(): void {
