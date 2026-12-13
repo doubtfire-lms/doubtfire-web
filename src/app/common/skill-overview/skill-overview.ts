@@ -1,5 +1,5 @@
 import type {Task} from 'src/app/api/models/doubtfire-model';
-import type {SkillLevel} from 'src/app/api/models/skills';
+import type {SkillLevel, SkillOpportunity} from 'src/app/api/models/skills';
 
 export interface SkillCounts {
   total: number;
@@ -22,7 +22,7 @@ export interface SkillColumn {
 
 export interface SkillStamp {
   level: SkillLevel;
-  state: 'mapped' | 'submitted' | 'endorsed';
+  state: 'mapped' | 'submitted' | 'verified' | 'endorsed';
   earlierMapping?: boolean;
   detail?: string;
 }
@@ -42,6 +42,27 @@ export function addSkillStamp(stamps: SkillRow['stamps'], stamp: SkillStamp): vo
   const levels = stamps.get(skillId) ?? [];
   levels.push(stamp);
   stamps.set(skillId, levels);
+}
+
+export function taskSkillStamps(task: SkillOpportunity): SkillRow['stamps'] {
+  const stamps: Map<number, SkillStamp[]> = new Map();
+  const evidence = new Map(task.evidence.map((row) => [row.id, row]));
+  for (const level of task.skills) {
+    const row = evidence.get(level.id);
+    addSkillStamp(stamps, {
+      level,
+      state: row?.endorsedAt ? 'endorsed' : row ? 'submitted' : 'mapped',
+    });
+    evidence.delete(level.id);
+  }
+  for (const level of evidence.values()) {
+    addSkillStamp(stamps, {
+      level,
+      state: level.endorsedAt ? 'endorsed' : 'submitted',
+      earlierMapping: true,
+    });
+  }
+  return stamps;
 }
 
 // Both views count submitted work inclusively. Green overlays the endorsed part of blue.

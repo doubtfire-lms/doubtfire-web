@@ -1,0 +1,9 @@
+@use 'sass:color';
+@use 'styles/mixins/task-status-colors-generator' as *;
+
+$skill-endorsed-color: color.adjust(
+  task-status-color('complete'),
+  $saturation: 25%,
+  $lightness: 3%
+);
+$skill-submitted-color: color.adjust(task-status-color('ready-for-feedback'), $lightness: 3%);

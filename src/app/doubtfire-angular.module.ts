@@ -248,6 +248,7 @@ import {HttpErrorInterceptor} from './common/services/http-error.interceptor';
 import {SettingCheckboxComponent} from './common/setting-checkbox/setting-checkbox.component';
 import {SettingToggleComponent} from './common/setting-toggle/setting-toggle.component';
 import {SkillOverviewComponent} from './common/skill-overview/skill-overview.component';
+import {SkillStampComponent} from './common/skill-overview/skill-stamp.component';
 import {StatusIconComponent} from './common/status-icon/status-icon.component';
 import {SubmissionFileStackComponent} from './common/submission-file-stack/submission-file-stack.component';
 import {SubmissionFileUploadComponent} from './common/submission-file-upload/submission-file-upload.component';
@@ -294,6 +295,7 @@ import {TaskOverseerReportComponent} from './projects/states/dashboard/directive
 import {TaskPrerequisitesCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-prerequisites-card/task-prerequisites-card.component';
 import {TaskScormCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-scorm-card/task-scorm-card.component';
 import {TaskSimilarityViewComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-similarity-view/task-similarity-view.component';
+import {TaskSkillsCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-skills-card/task-skills-card.component';
 import {TaskStatusCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-status-card/task-status-card.component';
 import {TaskSubmissionCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-submission-card/task-submission-card.component';
 import {TutorNotesViewComponent} from './projects/states/dashboard/directives/task-dashboard/directives/tutor-notes-view/tutor-notes-view.component';
@@ -882,6 +884,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
   imports: [
     SettingToggleComponent,
     SkillClaimReviewComponent,
+    SkillStampComponent,
+    TaskSkillsCardComponent,
     StudentSkillClaimsComponent,
     TaskDefinitionSkillsComponent,
     FrameworkEditorComponent,

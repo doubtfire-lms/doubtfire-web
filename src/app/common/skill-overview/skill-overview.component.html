@@ -170,49 +170,14 @@
                 >
                   <div class="flex flex-wrap justify-center gap-2">
                     @for (stamp of row.stamps.get(column.skillId) ?? []; track stamp.level.id) {
-                      <button
-                        class="skill-evidence-stamp relative flex size-24 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-                        type="button"
-                        [attr.aria-label]="
-                          row.label +
-                          (row.subtitle ? ' · ' + row.subtitle : '') +
-                          ' · ' +
-                          column.code +
-                          ' ' +
-                          stamp.level.name +
-                          '. ' +
-                          evidenceLabel(stamp)
+                      <f-skill-stamp
+                        [context]="
+                          acrossUnits()
+                            ? [row.label, row.title, row.subtitle].join(' · ')
+                            : row.label + ' task skill'
                         "
-                        [class.bg-blue-50]="stamp.state === 'submitted'"
-                        [class.bg-green-50]="stamp.state === 'endorsed'"
-                        [class.bg-white]="stamp.state === 'mapped'"
-                        [class.border-dashed]="stamp.state === 'mapped'"
-                        [class.border-gray-400]="stamp.state === 'mapped'"
-                        [class.skill-evidence-stamp--endorsed]="stamp.state === 'endorsed'"
-                        [class.skill-evidence-stamp--submitted]="stamp.state === 'submitted'"
-                        [matTooltip]="
-                          row.label +
-                          ' · ' +
-                          column.code +
-                          ' ' +
-                          stamp.level.name +
-                          ' · ' +
-                          evidenceLabel(stamp)
-                        "
-                        (click)="openStamp(row, stamp)"
-                      >
-                        <span
-                          aria-hidden="true"
-                          class="absolute text-5xl font-black"
-                          [class.text-blue-300]="stamp.state === 'submitted'"
-                          [class.text-gray-200]="stamp.state === 'mapped'"
-                          [class.text-green-300]="stamp.state === 'endorsed'"
-                          >{{ stamp.level.rank }}</span
-                        >
-                        <span class="relative text-sm font-extrabold text-gray-800">{{
-                          column.code
-                        }}</span>
-                      </button>
+                        [stamp]="stamp"
+                      ></f-skill-stamp>
                     } @empty {
                       <span
                         class="text-gray-300"
@@ -245,32 +210,3 @@
     <p class="mt-4 text-gray-600">No tasks or unit skill targets are available yet.</p>
   }
 </section>
-
-<ng-template #detailsDialog>
-  @if (selected(); as details) {
-    <h2 mat-dialog-title>{{ details.level.skillCode }} · {{ details.level.skillName }}</h2>
-    <mat-dialog-content>
-      <p class="text-sm text-gray-600">{{ details.context }} · {{ details.level.name }}</p>
-      @if (!details.level.official) {
-        <p class="text-sm text-amber-900">Institution-defined level</p>
-      }
-      <p
-        class="font-medium"
-        [class.text-blue-700]="details.state === 'submitted'"
-        [class.text-green-800]="details.state === 'endorsed'"
-      >
-        {{ details.detail }}
-      </p>
-      @if (details.earlierMapping) {
-        <p>This skill was mapped when the task was submitted.</p>
-      }
-      <h3>About this skill</h3>
-      <p>{{ details.level.skillDescription }}</p>
-      <h3>{{ details.level.name }}</h3>
-      <p>{{ details.level.description || 'Description pending.' }}</p>
-    </mat-dialog-content>
-    <mat-dialog-actions align="end">
-      <button mat-button mat-dialog-close type="button">Close</button>
-    </mat-dialog-actions>
-  }
-</ng-template>

@@ -9,6 +9,7 @@ import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {GradeTaskModalService} from 'src/app/tasks/modals/grade-task-modal/grade-task-modal.service';
 import {UploadSubmissionModalService} from 'src/app/tasks/modals/upload-submission-modal/upload-submission-modal.service';
 import {MappingFunctions} from '../services/mapping-fn';
+import {ProjectSkillProgressService} from '../services/skills/project-skill-progress.service';
 import {TutorNoteService} from '../services/tutor-note.service';
 import {
   Group,
@@ -30,6 +31,7 @@ import {
   UnitRoleService,
   UserService,
 } from './doubtfire-model';
+import type {SkillOpportunity} from './skills';
 import {TaskPrerequisite} from './task-prerequisite';
 
 export const FeedbackModerationAction = {
@@ -65,6 +67,7 @@ export interface SubmittedSkillClaim extends StudentSkillClaim {
 export class Task extends Entity {
   id: number;
   skillClaims: SubmittedSkillClaim[] = [];
+  skillProgress?: SkillOpportunity;
   canReviewSkillClaims = false;
 
   claimNeedsReview(claim: SubmittedSkillClaim): boolean {
@@ -805,6 +808,11 @@ export class Task extends Entity {
           }
           this.hasPdf = response['has_pdf'];
           this.skillClaims = response['skill_claims'] ?? [];
+          this.skillProgress = response['skill_progress']
+            ? AppInjector.get(ProjectSkillProgressService).mapOpportunity(
+                response['skill_progress'],
+              )
+            : undefined;
           this.canReviewSkillClaims = response['can_review_skill_claims'] ?? false;
           this.processingPdf = response['processing_pdf'];
           this.submissionDate = MappingFunctions.mapDate(response, 'submission_date', this);

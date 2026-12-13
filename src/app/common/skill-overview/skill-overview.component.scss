@@ -1,13 +1,5 @@
 @use 'sass:color';
-@use 'styles/mixins/task-status-colors-generator' as *;
-
-$skill-endorsed-color: color.adjust(
-  task-status-color('complete'),
-  $saturation: 25%,
-  $lightness: 3%
-);
-$skill-submitted-color: color.adjust(task-status-color('ready-for-feedback'), $lightness: 3%);
-$skill-stamp-border-width: 5px;
+@use './skill-colors' as *;
 
 .skill-stamp-legend {
   &--submitted {
@@ -16,20 +8,6 @@ $skill-stamp-border-width: 5px;
 
   &--endorsed {
     border-color: $skill-endorsed-color;
-  }
-}
-
-.skill-evidence-stamp {
-  border: 2px solid transparent;
-
-  &--submitted {
-    border-color: $skill-submitted-color;
-    border-width: $skill-stamp-border-width;
-  }
-
-  &--endorsed {
-    border-color: $skill-endorsed-color;
-    border-width: $skill-stamp-border-width;
   }
 }
 

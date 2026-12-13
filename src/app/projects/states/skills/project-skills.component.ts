@@ -6,9 +6,8 @@ import {CompetencyService} from 'src/app/api/services/competency.service';
 import {
   SkillColumn,
   SkillRow,
-  SkillStamp,
-  addSkillStamp,
   skillMeter,
+  taskSkillStamps,
 } from 'src/app/common/skill-overview/skill-overview';
 
 type SkillTask = ProjectSkillProgress['tasks'][number];
@@ -109,30 +108,13 @@ export class ProjectSkillsComponent implements OnInit {
 
   readonly rows = computed<SkillRow[]>(() =>
     this.sortedTasks().map((task) => {
-      const stamps: Map<number, SkillStamp[]> = new Map();
-      const evidence = new Map(task.evidence.map((row) => [row.id, row]));
-      for (const level of task.skills) {
-        const row = evidence.get(level.id);
-        addSkillStamp(stamps, {
-          level,
-          state: row?.endorsedAt ? 'endorsed' : row ? 'submitted' : 'mapped',
-        });
-        evidence.delete(level.id);
-      }
-      for (const level of evidence.values()) {
-        addSkillStamp(stamps, {
-          level,
-          state: level.endorsedAt ? 'endorsed' : 'submitted',
-          earlierMapping: true,
-        });
-      }
       return {
         id: task.taskDefinitionId,
         label: task.abbreviation,
         title: task.name,
         link: ['/projects', this.projectId, 'dashboard', task.abbreviation],
         task: this.projectTaskFor(task),
-        stamps,
+        stamps: taskSkillStamps(task),
       };
     }),
   );
