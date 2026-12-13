@@ -58,6 +58,9 @@ export class TaskDefinitionUploadComponent {
     this.taskDefinition.uploadRequirements = this.taskDefinition.uploadRequirements.filter(
       (anUpReq) => anUpReq !== upreq,
     );
+    if (!this.taskDefinition.uploadRequirements.length) {
+      this.taskDefinition.allowStudentSkillSelection = false;
+    }
     this.normalizeUploadRequirementKeys();
   }
 

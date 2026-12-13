@@ -39,7 +39,7 @@ export class SkillClaimReviewComponent {
         maxWidth: '95vw',
         autoFocus: false,
         data: {
-          claims: task.skillClaims.filter((claim) => !claim.verified_at),
+          claims: task.skillClaims.filter((claim) => task.claimNeedsReview(claim)),
           mappings,
           taskName: task.definition.abbreviation + ' · ' + task.definition.name,
         },
@@ -52,7 +52,13 @@ export class SkillClaimReviewComponent {
         this.competencies.verifySkillClaims(task.project.id, task.definition.id, ids),
       );
       task.skillClaims = task.skillClaims.map((claim) =>
-        ids.includes(claim.id) ? {...claim, verified_at: verifiedAt} : claim,
+        ids.includes(claim.id)
+          ? {
+              ...claim,
+              verified_at: claim.verified_at ?? verifiedAt,
+              endorsed_at: task.status === 'complete' ? verifiedAt : claim.endorsed_at,
+            }
+          : claim,
       );
       this.alerts.success('Skills signed off. The task status is unchanged.');
     } catch (error) {

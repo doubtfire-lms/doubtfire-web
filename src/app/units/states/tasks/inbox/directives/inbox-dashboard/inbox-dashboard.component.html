@@ -81,10 +81,10 @@
           @for (claim of task.skillClaims; track claim.id) {
             <div class="mt-2 text-sm">
               <strong>{{ claim.code }} {{ claim.rank }} · {{ claim.name }}</strong>
-              @if (claim.verified_at) {
-                <span class="ml-2 font-medium text-green-800">Signed off</span>
-              } @else {
+              @if (task.claimNeedsReview(claim)) {
                 <span class="ml-2 font-medium text-indigo-800">Review required</span>
+              } @else {
+                <span class="ml-2 font-medium text-green-800">Signed off</span>
               }
               <p class="m-0 mt-1 wrap-anywhere whitespace-pre-wrap">{{ claim.justification }}</p>
             </div>

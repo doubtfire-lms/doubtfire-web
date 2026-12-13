@@ -53,6 +53,7 @@ describe('TaskDefinitionSkillsComponent', () => {
     const task = {
       id: 1,
       unit: {id: 42},
+      uploadRequirements: [{key: 'file0', name: 'Kite sketch', type: 'document'}],
       allowStudentSkillSelection: false,
       save: vi.fn(() => of({})),
     };
@@ -69,6 +70,16 @@ describe('TaskDefinitionSkillsComponent', () => {
     expect(task.allowStudentSkillSelection).toBe(true);
     expect(task.save).not.toHaveBeenCalled();
     expect(saveTaskMappings).not.toHaveBeenCalled();
+  });
+
+  it('requires an upload before students can select skills but keeps staff mappings editable', () => {
+    select(1);
+    const toggle: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'f-setting-toggle [role="switch"]',
+    );
+    expect(toggle.disabled).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Add at least one file upload requirement');
+    expect(fixture.nativeElement.querySelector('f-skill-level-picker')).toBeTruthy();
   });
 
   it('clears the picker while switching tasks and cancels stale loads', () => {

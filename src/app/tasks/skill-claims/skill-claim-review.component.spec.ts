@@ -98,9 +98,24 @@ describe('SkillClaimReviewComponent', () => {
     expect(task.needsSkillReview).toBe(false);
   });
 
+  it('allows a tutor to award a previously signed claim after batch completion', async () => {
+    task.status = 'complete';
+    const signed = '2026-01-10T11:00:00Z';
+    const reviewed = '2026-01-12T11:00:00Z';
+    task.skillClaims[0].verified_at = signed;
+    task.skillClaims[0].endorsed_at = null;
+    expect(task.needsSkillReview).toBe(true);
+    verifySkillClaims.mockReturnValue(of(reviewed));
+    await fixture.componentInstance.review();
+    expect(verifySkillClaims).toHaveBeenCalledWith(12, 14, [21]);
+    expect(task.skillClaims[0].verified_at).toBe(signed);
+    expect(task.skillClaims[0].endorsed_at).toBe(reviewed);
+    expect(task.needsSkillReview).toBe(false);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('does not prompt for skills on a portfolio submission without files', async () => {
-    vi.spyOn(task, 'canSelectSkills', 'get').mockReturnValue(true);
-    vi.spyOn(task, 'requiresFileUpload').mockReturnValue(false);
+    task.definition.uploadRequirements = [];
     await task.triggerTransition('assess_in_portfolio');
     expect(open).not.toHaveBeenCalled();
     expect(update).toHaveBeenCalledOnce();
@@ -115,18 +130,18 @@ describe('SkillClaimReviewComponent', () => {
     expect(show).toHaveBeenCalledWith('ready_for_feedback');
   });
 
-  it('resubmits a graded task without files or a previous grade in the student request', async () => {
-    vi.spyOn(task, 'canSelectSkills', 'get').mockReturnValue(true);
-    vi.spyOn(task, 'requiresFileUpload').mockReturnValue(false);
-    task.status = 'complete';
-    task.grade = 2;
-    task.skillClaims[0].verified_at = '2026-01-01T12:00:00Z';
-    const claims = [{skill_level_id: 32, justification: 'I tested the bridle.'}];
-    open.mockReturnValue({afterClosed: () => of(claims)});
+  it('ignores an outdated skill selection flag when a task has no upload requirements', async () => {
+    task.definition.uploadRequirements = [];
+    task.definition.allowStudentSkillSelection = true;
+    task.status = 'working_on_it';
+    expect(task.canSelectSkills).toBe(false);
     await task.triggerTransition('ready_for_feedback');
+    expect(open).not.toHaveBeenCalled();
     expect(update).toHaveBeenCalledWith(
       {projectId: 12, taskDefId: 14},
-      expect.objectContaining({body: {trigger: 'ready_for_feedback', skill_claims: claims}}),
+      expect.objectContaining({
+        body: {trigger: 'ready_for_feedback', grade: task.grade, quality_pts: task.qualityPts},
+      }),
     );
   });
 

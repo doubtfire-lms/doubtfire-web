@@ -4,16 +4,7 @@ import {MatButtonModule} from '@angular/material/button';
 import {MatCheckboxModule} from '@angular/material/checkbox';
 import {MAT_DIALOG_DATA, MatDialogModule} from '@angular/material/dialog';
 import type {SkillLevel} from 'src/app/api/models/skills';
-import type {SubmittedSkillClaim, Task} from 'src/app/api/models/task';
-import {StudentSkillClaimsComponent} from './student-skill-claims.component';
-
-@Component({
-  imports: [MatDialogModule, MatButtonModule, StudentSkillClaimsComponent],
-  templateUrl: './submit-skill-claims-dialog.component.html',
-})
-export class SubmitSkillClaimsDialogComponent {
-  readonly task = inject<Task>(MAT_DIALOG_DATA);
-}
+import type {SubmittedSkillClaim} from 'src/app/api/models/task';
 
 @Component({
   imports: [FormsModule, MatDialogModule, MatButtonModule, MatCheckboxModule],

@@ -35,14 +35,20 @@
   <f-setting-toggle
     class="mt-3"
     label="Allow students to add their own skills"
-    [disabled]="!!taskDefinition.groupSet || taskDefinition.staffManagedTask"
+    [disabled]="
+      !!taskDefinition.groupSet ||
+      taskDefinition.staffManagedTask ||
+      !taskDefinition.uploadRequirements?.length
+    "
     [(checked)]="taskDefinition.allowStudentSkillSelection"
   >
     @if (taskDefinition.groupSet || taskDefinition.staffManagedTask) {
       Students can claim skills only on individual tasks they submit themselves.
+    } @else if (!taskDefinition.uploadRequirements?.length) {
+      Add at least one file upload requirement to let students select skills.
     } @else {
-      Students must justify each claim. Tutors verify claims before moving the task to Discuss or
-      Complete. Save the task to apply this setting.
+      Students must justify each claim. Tutors review claims before marking individually. Batch
+      completion awards only the task's assigned skills. Save the task to apply this setting.
     }
   </f-setting-toggle>
 } @else if (loadFailed) {

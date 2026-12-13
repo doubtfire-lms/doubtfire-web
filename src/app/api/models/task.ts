@@ -2,14 +2,12 @@ import {Entity, EntityCache, RequestOptions} from 'ngx-entity-service';
 import {formatDate} from '@angular/common';
 import {HttpClient} from '@angular/common/http';
 import {LOCALE_ID} from '@angular/core';
-import {MatDialog} from '@angular/material/dialog';
 import {Observable, finalize, firstValueFrom, map} from 'rxjs';
 import {AppInjector} from 'src/app/app-injector';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {GradeTaskModalService} from 'src/app/tasks/modals/grade-task-modal/grade-task-modal.service';
 import {UploadSubmissionModalService} from 'src/app/tasks/modals/upload-submission-modal/upload-submission-modal.service';
-import {SubmitSkillClaimsDialogComponent} from 'src/app/tasks/skill-claims/skill-claims-dialog.component';
 import {MappingFunctions} from '../services/mapping-fn';
 import {TutorNoteService} from '../services/tutor-note.service';
 import {
@@ -61,6 +59,7 @@ export interface SubmittedSkillClaim extends StudentSkillClaim {
   level_name: string;
   description: string;
   verified_at: string | null;
+  endorsed_at: string | null;
 }
 
 export class Task extends Entity {
@@ -68,8 +67,12 @@ export class Task extends Entity {
   skillClaims: SubmittedSkillClaim[] = [];
   canReviewSkillClaims = false;
 
+  claimNeedsReview(claim: SubmittedSkillClaim): boolean {
+    return !claim.verified_at || (this.status === 'complete' && claim.endorsed_at === null);
+  }
+
   get needsSkillReview(): boolean {
-    return this.skillClaims.some((claim) => !claim.verified_at);
+    return this.skillClaims.some((claim) => this.claimNeedsReview(claim));
   }
 
   requiresSkillReviewFor(status: TaskStatusEnum): boolean {
@@ -79,6 +82,7 @@ export class Task extends Entity {
   get canSelectSkills(): boolean {
     return (
       this.definition.allowStudentSkillSelection &&
+      this.requiresFileUpload() &&
       !this.isGroupTask() &&
       !this.definition.staffManagedTask &&
       this.project.student?.id === AppInjector.get(UserService).currentUser?.id
@@ -1104,25 +1108,6 @@ export class Task extends Entity {
       return;
     }
 
-    const studentSubmission =
-      ['ready_for_feedback', 'assess_in_portfolio'].includes(status) &&
-      !this.requiresFileUpload() &&
-      this.canSelectSkills;
-    let skillClaims: StudentSkillClaim[] | undefined;
-    if (studentSubmission && status === 'ready_for_feedback') {
-      const dialog = AppInjector.get(MatDialog).open(SubmitSkillClaimsDialogComponent, {
-        width: '740px',
-        maxWidth: '95vw',
-        autoFocus: false,
-        data: this,
-      });
-      skillClaims = await firstValueFrom(dialog.afterClosed());
-      if (!skillClaims) {
-        onFailure?.();
-        return;
-      }
-    }
-
     const updateFunc = (grade = this.grade, qualityPts = this.qualityPts) => {
       const taskService: TaskService = AppInjector.get(TaskService);
       const options: RequestOptions<Task> = {
@@ -1130,15 +1115,13 @@ export class Task extends Entity {
         cache: this.project.taskCache,
         body: {
           trigger: status,
-          ...(studentSubmission ? {} : {grade, quality_pts: qualityPts}),
+          grade,
+          quality_pts: qualityPts,
         },
       };
 
       if (markAsDiscussed === true) {
         options.body['discussed'] = true;
-      }
-      if (skillClaims?.length) {
-        options.body['skill_claims'] = skillClaims;
       }
 
       if (triggerRecursiveFix === true) {
