@@ -83,7 +83,7 @@
             class="h-7 min-w-8 cursor-pointer rounded-md border-0 px-1.5 text-sm hover:bg-gray-200"
             type="button"
             [attr.aria-label]="row.definition.code + ' ' + target.skillCode + ' level'"
-            [disabled]="busy"
+            [disabled]="busy || savingSkillLevel"
             [matMenuTriggerFor]="levelMenu"
             [ngClass]="
               row.levels[target.skillId]

@@ -7,15 +7,16 @@ import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
 import {MatSelectModule} from '@angular/material/select';
-import {MatTabsModule} from '@angular/material/tabs';
+import {MatTabChangeEvent, MatTabsModule} from '@angular/material/tabs';
 import {ActivatedRoute, Router} from '@angular/router';
-import {Subscription, forkJoin} from 'rxjs';
+import {Subscription, finalize, forkJoin} from 'rxjs';
 import {Course} from 'src/app/api/models/course';
 import {Skill, SkillFramework} from 'src/app/api/models/skills';
 import {Unit} from 'src/app/api/models/unit';
 import {UnitDefinition} from 'src/app/api/models/unit-definition';
 import {CompetencyService} from 'src/app/api/services/competency.service';
 import {UnitService} from 'src/app/api/services/unit.service';
+import {AlertService} from 'src/app/common/services/alert.service';
 import {TabManagementBase} from 'src/app/common/tabs/tab-management';
 import {CourseUnitsTableComponent} from './course-units-table.component';
 import {CurriculumCsvComponent} from './curriculum-csv.component';
@@ -69,6 +70,7 @@ export class CompetencyAdminComponent
   courseLevels: Record<number, number | null> = {};
   unitLevels: Record<number, number | null> = {};
   selectedUnitIds: number[] = [];
+  unitSkillUpdateId: number | null = null;
   linkingUnits = false;
   courseOpen = false;
   unitDefinitionOpen = false;
@@ -86,13 +88,18 @@ export class CompetencyAdminComponent
     router: Router,
     private competencies: CompetencyService,
     private unitsService: UnitService,
+    private alerts: AlertService,
   ) {
     super(route, router);
   }
 
   ngOnInit(): void {
     this.paramSubscription = this.route.paramMap.subscribe((params) => {
+      const previousTab = this.currentTab;
       this.updateCurrentTabFromState(params.get('tab'));
+      if (this.currentTab !== previousTab) {
+        this.clearEditors();
+      }
       const id = Number(params.get('id'));
       this.routeId = Number.isInteger(id) && id > 0 ? id : null;
       if (!this.loading) {
@@ -106,9 +113,11 @@ export class CompetencyAdminComponent
     this.paramSubscription?.unsubscribe();
   }
 
-  // Returning to a tab keeps whatever was selected on it.
-  protected override tabRoute(tab: CompetencyAdminTab): unknown[] {
-    return this.selectionRoute(tab.routeSegment, this.selectedIdFor(tab.routeSegment));
+  override onTabChange(event: Pick<MatTabChangeEvent, 'index'>): void {
+    const tab = this.visibleTabs[event.index];
+    if (tab && tab !== this.currentTab) {
+      this.router.navigate(this.selectionRoute(tab.routeSegment), {replaceUrl: true});
+    }
   }
 
   openCourse(id: number): void {
@@ -175,11 +184,7 @@ export class CompetencyAdminComponent
     this.error = '';
     this.message = '';
     this.loading = true;
-    this.course = this.blankCourse();
-    this.courseOpen = false;
-    this.unitDefinition = this.blankUnitDefinition();
-    this.unitDefinitionOpen = false;
-    this.selectedUnitIds = [];
+    this.clearEditors();
     this.reload();
   }
 
@@ -231,17 +236,19 @@ export class CompetencyAdminComponent
   saveCourse(): void {
     this.saving = true;
     this.error = '';
+    const draft = this.course;
     const visibleSkillIds = new Set(this.courseSkills.map((skill) => skill.id));
     const levelIds = Object.entries(this.courseLevels)
       .filter(([skillId]) => visibleSkillIds.has(Number(skillId)))
       .map(([, id]) => id)
       .filter((id): id is number => id !== null);
-    this.competencies.saveCourse(this.course, levelIds).subscribe({
+    this.competencies.saveCourse(draft, levelIds).subscribe({
       next: (saved) => {
-        const created = !this.course.id;
-        this.course = saved;
-        if (created) {
-          this.router.navigate(this.selectionRoute('courses', saved.id), {replaceUrl: true});
+        if (draft === this.course) {
+          this.course = saved;
+          if (!draft.id) {
+            this.router.navigate(this.selectionRoute('courses', saved.id), {replaceUrl: true});
+          }
         }
         this.message = 'Course saved.';
         this.saving = false;
@@ -262,11 +269,43 @@ export class CompetencyAdminComponent
     this.course = this.course.copy();
   }
 
-  unitDefinitionChanged(saved: UnitDefinition): void {
+  saveUnitSkillLevel(definition: UnitDefinition, skillId: number, levelId: number | null): void {
+    if (this.saving || this.unitSkillUpdateId !== null) {
+      return;
+    }
+    this.unitSkillUpdateId = definition.id;
+    // Keep showing the saved level until the server confirms the change.
+    this.competencies
+      .setUnitSkillLevel(definition.id, skillId, levelId)
+      .pipe(finalize(() => (this.unitSkillUpdateId = null)))
+      .subscribe({
+        next: (saved) => {
+          this.unitDefinitionChanged(saved, skillId);
+          const action = levelId === null ? 'cleared' : 'saved';
+          this.alerts.success(`Skill level ${action} for ${saved.code}.`);
+        },
+        error: () => this.alerts.error(`Could not update the skill level for ${definition.code}.`),
+      });
+  }
+
+  private unitDefinitionChanged(saved: UnitDefinition, skillId: number): void {
+    this.unitDefinitions = this.unitDefinitions.map((definition) =>
+      definition.id === saved.id ? saved : definition,
+    );
     if (this.unitDefinition.id === saved.id) {
+      const previousLevel = this.unitDefinition.requiredSkills.find(
+        (level) => level.skillId === skillId,
+      );
+      if (this.unitLevels[skillId] === previousLevel?.id) {
+        const savedLevel = saved.requiredSkills.find((level) => level.skillId === skillId);
+        if (savedLevel) {
+          this.unitLevels[skillId] = savedLevel.id;
+        } else {
+          delete this.unitLevels[skillId];
+        }
+      }
       this.unitDefinition.requiredSkills = [...saved.requiredSkills];
     }
-    this.unitDefinitions = [...this.unitDefinitions];
   }
 
   selectUnitDefinition(id: number): void {
@@ -290,17 +329,22 @@ export class CompetencyAdminComponent
   }
 
   saveUnitDefinition(): void {
+    if (this.saving || this.unitSkillUpdateId === this.unitDefinition.id) {
+      return;
+    }
     this.saving = true;
     this.error = '';
+    const draft = this.unitDefinition;
     const levelIds = Object.values(this.unitLevels).filter((id): id is number => id !== null);
-    this.competencies.saveUnitDefinition(this.unitDefinition, levelIds).subscribe({
+    this.competencies.saveUnitDefinition(draft, levelIds).subscribe({
       next: (saved) => {
-        const created = !this.unitDefinition.id;
-        this.unitDefinition = saved;
-        if (created) {
-          this.router.navigate(this.selectionRoute('unit-definitions', saved.id), {
-            replaceUrl: true,
-          });
+        if (draft === this.unitDefinition) {
+          this.unitDefinition = saved.copy();
+          if (!draft.id) {
+            this.router.navigate(this.selectionRoute('unit-definitions', saved.id), {
+              replaceUrl: true,
+            });
+          }
         }
         this.message = 'Unit definition saved.';
         this.saving = false;
@@ -370,14 +414,14 @@ export class CompetencyAdminComponent
     return ['/admin', this.routeSegment, tab, ...(id ? [id] : [])];
   }
 
-  private selectedIdFor(tab: CompetencyAdminTabKey): number | undefined {
-    if (tab === 'courses' && this.courseOpen) {
-      return this.course.id;
-    }
-    if (tab === 'unit-definitions' && this.unitDefinitionOpen) {
-      return this.unitDefinition.id;
-    }
-    return undefined;
+  private clearEditors(): void {
+    this.courseOpen = false;
+    this.course = this.blankCourse();
+    this.courseLevels = {};
+    this.unitDefinitionOpen = false;
+    this.unitDefinition = this.blankUnitDefinition();
+    this.unitLevels = {};
+    this.selectedUnitIds = [];
   }
 
   // Unsaved new records stay open when the URL has no id; saved ones close.

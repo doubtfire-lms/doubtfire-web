@@ -71,8 +71,13 @@ export class CourseUnitsTableComponent implements OnChanges {
   @Input({required: true}) course!: Course;
   @Input() frameworks: SkillFramework[] = [];
   @Input() unitDefinitions: UnitDefinition[] = [];
+  @Input() savingSkillLevel = false;
   @Output() courseChange: EventEmitter<Course> = new EventEmitter();
-  @Output() unitDefinitionChange: EventEmitter<UnitDefinition> = new EventEmitter();
+  @Output() unitSkillLevelChange: EventEmitter<{
+    definition: UnitDefinition;
+    skillId: number;
+    levelId: number | null;
+  }> = new EventEmitter();
 
   rows: Row[] = [];
   skillColumns: SkillLevel[] = [];
@@ -209,18 +214,7 @@ export class CourseUnitsTableComponent implements OnChanges {
   }
 
   setLevel(row: UnitRow, skillId: number, levelId: number | null): void {
-    this.busy = true;
-    this.error = '';
-    this.competencies.setUnitSkillLevel(row.definition.id!, skillId, levelId).subscribe({
-      next: (saved) => {
-        this.busy = false;
-        this.unitDefinitionChange.emit(saved);
-      },
-      error: () => {
-        this.busy = false;
-        this.error = `Could not update ${row.definition.code}.`;
-      },
-    });
+    this.unitSkillLevelChange.emit({definition: row.definition, skillId, levelId});
   }
 
   private runCourse(request: Observable<Course>, done?: () => void): void {

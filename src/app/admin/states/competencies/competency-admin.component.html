@@ -162,9 +162,12 @@
                       <f-course-units-table
                         [course]="course"
                         [frameworks]="frameworks"
+                        [savingSkillLevel]="saving || unitSkillUpdateId !== null"
                         [unitDefinitions]="unitDefinitions"
                         (courseChange)="courseUnitsChanged($event)"
-                        (unitDefinitionChange)="unitDefinitionChanged($event)"
+                        (unitSkillLevelChange)="
+                          saveUnitSkillLevel($event.definition, $event.skillId, $event.levelId)
+                        "
                       ></f-course-units-table>
                     } @else {
                       <p class="m-0 text-sm text-gray-500">Save this course to add units to it.</p>
@@ -264,7 +267,7 @@
                       color="primary"
                       mat-flat-button
                       type="button"
-                      [disabled]="saving"
+                      [disabled]="saving || unitSkillUpdateId === unitDefinition.id"
                       (click)="saveUnitDefinition()"
                     >
                       Save unit definition
