@@ -45,18 +45,23 @@ describe('ReviewSkillClaimsDialogComponent', () => {
     expect(text.match(/Additional skill/g)).toHaveLength(3);
   });
 
-  it('requires every claim to be checked before signing off', () => {
+  it('requires every claim to be checked before signing off', async () => {
     const fixture = review([]);
-    const button: HTMLButtonElement =
-      fixture.nativeElement.querySelector('button[mat-flat-button]');
+    await fixture.whenStable();
+    const dialog = fixture.nativeElement as HTMLElement;
+    const button = dialog.querySelector<HTMLButtonElement>('button[mat-flat-button]');
+    const checkboxes = dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     expect(button.textContent).toContain('Sign off skills');
-    fixture.componentInstance.checked[1] = true;
-    fixture.componentInstance.checked[2] = true;
+    expect(checkboxes).toHaveLength(3);
+    checkboxes[0].click();
+    checkboxes[1].click();
     fixture.detectChanges();
     expect(button.disabled).toBe(true);
-    fixture.componentInstance.checked[3] = true;
-    fixture.changeDetectorRef.markForCheck();
+    checkboxes[2].click();
     fixture.detectChanges();
     expect(button.disabled).toBe(false);
+    checkboxes[0].click();
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
   });
 });

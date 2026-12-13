@@ -1,17 +1,13 @@
-import {beforeEach, describe, expect, it, vi} from 'vitest';
-import {ProviderToken} from '@angular/core';
+import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {MatDialog} from '@angular/material/dialog';
 import {EMPTY, of, throwError} from 'rxjs';
 import {Task} from 'src/app/api/models/task';
 import {CompetencyService} from 'src/app/api/services/competency.service';
 import {TaskService} from 'src/app/api/services/task.service';
+import {setAppInjector} from 'src/app/app-injector';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {SkillClaimReviewComponent} from './skill-claim-review.component';
-
-vi.mock('src/app/app-injector', () => ({
-  AppInjector: {get: (token: ProviderToken<unknown>) => TestBed.inject(token)},
-}));
 
 describe('SkillClaimReviewComponent', () => {
   let fixture: ComponentFixture<SkillClaimReviewComponent>;
@@ -20,6 +16,10 @@ describe('SkillClaimReviewComponent', () => {
   const update = vi.fn(() => EMPTY);
   const open = vi.fn();
   const verifySkillClaims = vi.fn<CompetencyService['verifySkillClaims']>();
+
+  beforeAll(() => {
+    setAppInjector({get: TestBed.inject.bind(TestBed)});
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
