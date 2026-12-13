@@ -11,7 +11,7 @@
     </mat-tab-group>
     @if (!loading && !saving && !linkingUnits) {
       <f-curriculum-csv
-        instructions="Import frameworks first. This file covers all courses, majors, unit definitions, elective groups and skill targets. Codes and versions identify records. Group positions identify elective groups within each course. Shared unit edits apply to every linked offering. Save any pending edits before importing."
+        instructions="Import frameworks first. This file covers all courses, majors, unit definitions, elective groups and skill targets. Codes and versions identify records. Group positions identify elective groups within each course. For course_claim_cap and unit_claim_cap rows, rank is the first excluded level. Leave the framework and skill fields blank for a general limit. Shared unit edits apply to every linked offering. Save any pending edits before importing."
         label="Courses and units"
         path="courses"
         (imported)="reloadAfterImport()"
@@ -149,6 +149,10 @@
                     [selection]="courseLevels"
                     [skills]="courseSkills"
                   ></f-skill-level-picker>
+                  <f-student-claim-caps
+                    [curriculum]="course"
+                    [frameworks]="frameworks"
+                  ></f-student-claim-caps>
                   <div class="space-y-3 border-t border-gray-200 pt-5">
                     <div>
                       <h3 class="m-0">Units and skill coverage</h3>
@@ -298,6 +302,10 @@
                     [selection]="unitLevels"
                     [skills]="allSkills"
                   ></f-skill-level-picker>
+                  <f-student-claim-caps
+                    [curriculum]="unitDefinition"
+                    [frameworks]="frameworks"
+                  ></f-student-claim-caps>
                   <div class="space-y-3 border-t border-gray-200 pt-5">
                     <div>
                       <h3 class="m-0">Offerings using this version</h3>

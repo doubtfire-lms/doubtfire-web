@@ -21,6 +21,7 @@ import {TabManagementBase} from 'src/app/common/tabs/tab-management';
 import {CourseUnitsTableComponent} from './course-units-table.component';
 import {CurriculumCsvComponent} from './curriculum-csv.component';
 import {SkillLevelPickerComponent} from './skill-level-picker.component';
+import {StudentClaimCapsComponent} from './student-claim-caps.component';
 
 type CompetencyAdminTabKey = 'courses' | 'unit-definitions';
 
@@ -45,6 +46,7 @@ interface CompetencyAdminTab {
     CourseUnitsTableComponent,
     CurriculumCsvComponent,
     SkillLevelPickerComponent,
+    StudentClaimCapsComponent,
   ],
   templateUrl: './competency-admin.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,

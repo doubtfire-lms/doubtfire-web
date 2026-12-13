@@ -1,13 +1,11 @@
-import {CommonModule} from '@angular/common';
 import {ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy} from '@angular/core';
-import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
-import {MatCheckboxModule} from '@angular/material/checkbox';
 import {Subscription, finalize, forkJoin} from 'rxjs';
 import {SkillLevelPickerComponent} from 'src/app/admin/states/competencies/skill-level-picker.component';
 import {Skill, SkillFramework, SkillLevel, SkillSuggestion} from 'src/app/api/models/skills';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {CompetencyService} from 'src/app/api/services/competency.service';
+import {SettingToggleComponent} from 'src/app/common/setting-toggle/setting-toggle.component';
 
 class TaskSkills {
   selectedLevels: Record<number, number | null>;
@@ -54,13 +52,7 @@ class TaskSkills {
 @Component({
   selector: 'f-task-definition-skills',
   standalone: true,
-  imports: [
-    CommonModule,
-    FormsModule,
-    MatButtonModule,
-    MatCheckboxModule,
-    SkillLevelPickerComponent,
-  ],
+  imports: [MatButtonModule, SettingToggleComponent, SkillLevelPickerComponent],
   templateUrl: './task-definition-skills.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })

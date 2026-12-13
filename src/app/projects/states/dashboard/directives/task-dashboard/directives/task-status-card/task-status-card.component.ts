@@ -115,10 +115,6 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
     // Undo the pick; [value] moves the select once the server actually changes task.status
     change.source.value = this.task.status;
 
-    if (trigger === 'complete' && !this.task.canMarkComplete) {
-      return;
-    }
-
     if (trigger === 'ready_for_feedback') {
       this.selectReadyForFeedback();
     } else {

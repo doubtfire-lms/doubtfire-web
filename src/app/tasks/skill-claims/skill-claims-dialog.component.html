@@ -1,0 +1,63 @@
+<h2 mat-dialog-title>Review student-selected skills</h2>
+<mat-dialog-content>
+  <p class="mb-1 font-medium text-gray-900">{{ data.taskName }}</p>
+  <div class="mb-4 text-sm">
+    <p class="mb-1 text-gray-600">Current task mappings</p>
+    <div class="flex flex-wrap gap-2">
+      @for (level of data.mappings; track level.id) {
+        <span class="rounded-md bg-gray-100 px-2.5 py-1 text-gray-800">
+          <strong>{{ level.skillCode }} {{ level.rank }}</strong> · {{ level.skillName }}
+        </span>
+      } @empty {
+        <span>No skills are mapped to this task.</span>
+      }
+    </div>
+  </div>
+  <p class="mb-4 text-sm text-gray-700">
+    Check that the work demonstrates every claimed level. If a claim falls short, explain what the
+    student needs to show or which level better fits their work, then choose Fix and Resubmit.
+  </p>
+  <div class="flex flex-col gap-3">
+    @for (claim of data.claims; track claim.id) {
+      @let mappedRank = mappedRanks.get(claim.skill_id);
+      <div
+        class="rounded-xl border border-solid border-gray-200 p-4"
+        [class.bg-indigo-50]="checked[claim.id]"
+      >
+        <div class="mb-1 font-semibold text-gray-900">{{ claim.code }} · {{ claim.name }}</div>
+        <div class="mb-2 flex flex-wrap items-center gap-2 text-sm text-gray-700">
+          @if (mappedRank !== undefined) {
+            <span>Task level {{ mappedRank }}</span>
+            <span aria-hidden="true">→</span>
+          } @else {
+            <span class="rounded bg-amber-100 px-2 py-0.5 font-medium text-amber-900"
+              >Additional skill</span
+            >
+          }
+          <strong>Claimed level {{ claim.rank }}</strong>
+          @if (mappedRank !== undefined && claim.rank - mappedRank > 1) {
+            <span class="rounded bg-amber-100 px-2 py-0.5 font-medium text-amber-900">
+              {{ claim.rank - mappedRank }} levels above task
+            </span>
+          }
+        </div>
+        @if (claim.description) {
+          <details class="mb-2 text-sm">
+            <summary class="cursor-pointer text-indigo-800">
+              {{ claim.level_name }}
+            </summary>
+            <p class="mt-1 whitespace-pre-line">{{ claim.description }}</p>
+          </details>
+        }
+        <p class="mb-2 text-sm wrap-anywhere whitespace-pre-wrap">{{ claim.justification }}</p>
+        <mat-checkbox [(ngModel)]="checked[claim.id]"
+          >The work demonstrates {{ claim.code }} at level {{ claim.rank }}.</mat-checkbox
+        >
+      </div>
+    }
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Back to marking</button>
+  <button mat-flat-button [disabled]="!ready" [mat-dialog-close]="ids">Sign off skills</button>
+</mat-dialog-actions>

@@ -60,8 +60,10 @@ describe('TaskDefinitionSkillsComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const checkbox: HTMLInputElement = fixture.nativeElement.querySelector('mat-checkbox input');
-    checkbox.click();
+    const toggle: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'f-setting-toggle [role="switch"]',
+    );
+    toggle.click();
     await fixture.whenStable();
 
     expect(task.allowStudentSkillSelection).toBe(true);

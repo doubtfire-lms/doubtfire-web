@@ -17,6 +17,8 @@ export class Course extends Entity {
   readonly unitGroupsCache: EntityCache<CourseUnitGroup> = new EntityCache();
   units: CourseUnitPlacement[] = [];
   requiredSkills: SkillLevel[] = [];
+  studentClaimCap: number | null = null;
+  studentSkillCaps: {skill_id: number; cap: number}[] = [];
 
   get unitGroups(): CourseUnitGroup[] {
     return this.unitGroupsCache.currentValuesClone().sort((a, b) => a.position - b.position);
@@ -41,6 +43,8 @@ export class Course extends Entity {
       frameworkIds: [...this.frameworkIds],
       units: [...this.units],
       requiredSkills: [...this.requiredSkills],
+      studentClaimCap: this.studentClaimCap,
+      studentSkillCaps: this.studentSkillCaps.map((entry) => ({...entry})),
     });
     this.frameworks.forEach((framework) => draft.frameworksCache.add(framework));
     this.unitGroups.forEach((group) => draft.unitGroupsCache.add(group));

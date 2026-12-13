@@ -28,6 +28,8 @@ export class CourseService extends CachedEntityService<Course> {
       'description',
       'version',
       'kind',
+      'studentClaimCap',
+      'studentSkillCaps',
       {
         keys: 'frameworkIds',
         toEntityOp: (data: {framework_ids?: number[]}, _key: string, course: Course) => {

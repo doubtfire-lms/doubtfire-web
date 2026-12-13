@@ -10,6 +10,8 @@ export class UnitDefinition extends Entity {
   description = '';
   version = '';
   requiredSkills: SkillLevel[] = [];
+  studentClaimCap: number | null = null;
+  studentSkillCaps: {skill_id: number; cap: number}[] = [];
   requiredSkillCount = 0;
   readonly unitsCache: EntityCache<Unit> = new EntityCache();
   readonly coursesCache: EntityCache<Course> = new EntityCache();
@@ -30,6 +32,8 @@ export class UnitDefinition extends Entity {
       description: this.description,
       version: this.version,
       requiredSkills: [...this.requiredSkills],
+      studentClaimCap: this.studentClaimCap,
+      studentSkillCaps: this.studentSkillCaps.map((entry) => ({...entry})),
     });
   }
 }

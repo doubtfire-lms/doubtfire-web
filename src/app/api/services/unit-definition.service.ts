@@ -14,19 +14,29 @@ export class UnitDefinitionService extends CachedEntityService<UnitDefinition> {
     private levels: SkillLevelService,
   ) {
     super(http, API_URL);
-    this.mapping.addKeys('id', 'code', 'name', 'description', 'version', 'requiredSkillCount', {
-      keys: 'requiredSkills',
-      toEntityOp: (
-        data: {required_skills?: object[]},
-        _key: string,
-        definition: UnitDefinition,
-      ) => {
-        definition.requiredSkills = (data.required_skills ?? []).map((json) =>
-          this.levels.cache.getOrCreate(json['id'], this.levels, json),
-        );
-        definition.requiredSkillCount = definition.requiredSkills.length;
+    this.mapping.addKeys(
+      'id',
+      'code',
+      'name',
+      'description',
+      'version',
+      'requiredSkillCount',
+      'studentClaimCap',
+      'studentSkillCaps',
+      {
+        keys: 'requiredSkills',
+        toEntityOp: (
+          data: {required_skills?: object[]},
+          _key: string,
+          definition: UnitDefinition,
+        ) => {
+          definition.requiredSkills = (data.required_skills ?? []).map((json) =>
+            this.levels.cache.getOrCreate(json['id'], this.levels, json),
+          );
+          definition.requiredSkillCount = definition.requiredSkills.length;
+        },
       },
-    });
+    );
   }
 
   public createInstanceFrom(): UnitDefinition {

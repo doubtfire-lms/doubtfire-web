@@ -333,6 +333,8 @@ import {SubmissionRequestDeniedModalComponent} from './tasks/modals/submission-r
 import {SubmissionTypeModalComponent} from './tasks/modals/submission-type-modal/submission-type-modal.component';
 import {UploadSubmissionModalComponent} from './tasks/modals/upload-submission-modal/upload-submission-modal.component';
 import {ProjectTasksListComponent} from './tasks/project-tasks-list/project-tasks-list.component';
+import {SkillClaimReviewComponent} from './tasks/skill-claims/skill-claim-review.component';
+import {StudentSkillClaimsComponent} from './tasks/skill-claims/student-skill-claims.component';
 import {DiscussionPromptComposerComponent} from './tasks/task-comment-composer/discussion-prompt-composer/discussion-prompt-composer.component';
 import {TaskFeedbackTemplatesComponent} from './tasks/task-comment-composer/task-feedback-templates/task-feedback-templates.component';
 import {CommentBubbleActionComponent} from './tasks/task-comments-viewer/comment-bubble-action/comment-bubble-action.component';
@@ -637,7 +639,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     TiiActionLogComponent,
     FChipComponent,
     SettingCheckboxComponent,
-    SettingToggleComponent,
     UnitCodeComponent,
     NewTeachingPeriodDialogComponent,
     FileViewerComponent,
@@ -879,6 +880,9 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     },
   ],
   imports: [
+    SettingToggleComponent,
+    SkillClaimReviewComponent,
+    StudentSkillClaimsComponent,
     TaskDefinitionSkillsComponent,
     FrameworkEditorComponent,
     FlexLayoutModule,

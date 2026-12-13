@@ -11,6 +11,7 @@ import {
   SkillSuggestion,
   UserSkillProgress,
 } from 'src/app/api/models/skills';
+import type {SubmittedSkillClaim} from 'src/app/api/models/task';
 import {Unit} from 'src/app/api/models/unit';
 import {UnitDefinition} from 'src/app/api/models/unit-definition';
 import API_URL from 'src/app/config/constants/apiUrl';
@@ -138,6 +139,8 @@ export class CompetencyService {
         version,
         kind,
         framework_ids: frameworkIds,
+        student_claim_cap: course.studentClaimCap,
+        student_skill_caps: course.studentSkillCaps,
         skill_level_ids: levelIds,
       },
     };
@@ -210,7 +213,17 @@ export class CompetencyService {
 
   saveUnitDefinition(definition: UnitDefinition, levelIds: number[]): Observable<UnitDefinition> {
     const {id, code, name, description, version} = definition;
-    const body = {unit_definition: {code, name, description, version, skill_level_ids: levelIds}};
+    const body = {
+      unit_definition: {
+        code,
+        name,
+        description,
+        version,
+        skill_level_ids: levelIds,
+        student_claim_cap: definition.studentClaimCap,
+        student_skill_caps: definition.studentSkillCaps,
+      },
+    };
     return id
       ? this.definitionsService.update(
           {id},
@@ -259,6 +272,44 @@ export class CompetencyService {
         `${API_URL}/units/${unitId}/task_definitions/${taskDefinitionId}/skill_mappings`,
       )
       .pipe(map((rows) => this.cacheLevels(rows)));
+  }
+
+  studentClaimOptions(projectId: number, taskDefinitionId: number) {
+    return this.http
+      .get<{
+        mappings: LevelRecord[];
+        feedback_available: boolean;
+        previous_claims: Pick<
+          SubmittedSkillClaim,
+          'skill_level_id' | 'justification' | 'verified_at'
+        >[];
+        allowed_level_ids: number[];
+        unit_skill_ids: number[];
+        course_skill_ids: number[];
+      }>(`${API_URL}/projects/${projectId}/task_def_id/${taskDefinitionId}/skill_claim_options`)
+      .pipe(
+        map((response) => ({
+          mappings: this.cacheLevels(response.mappings),
+          feedbackAvailable: response.feedback_available,
+          previousClaims: response.previous_claims,
+          allowedLevelIds: new Set(response.allowed_level_ids),
+          unitSkillIds: response.unit_skill_ids,
+          courseSkillIds: response.course_skill_ids,
+        })),
+      );
+  }
+
+  verifySkillClaims(
+    projectId: number,
+    taskDefinitionId: number,
+    claimIds: number[],
+  ): Observable<string> {
+    return this.http
+      .put<{verified_at: string}>(
+        `${API_URL}/projects/${projectId}/task_def_id/${taskDefinitionId}/skill_claim_review`,
+        {claim_ids: claimIds},
+      )
+      .pipe(map((response) => response.verified_at));
   }
 
   suggestions(unitId: number): Observable<SkillSuggestion[]> {

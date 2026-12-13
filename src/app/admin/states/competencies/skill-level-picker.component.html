@@ -28,7 +28,7 @@
     <mat-form-field appearance="outline">
       <mat-label>Level</mat-label>
       <mat-select [disabled]="disabled || !skill" [(ngModel)]="levelId">
-        @for (level of skill?.levels ?? []; track level.id) {
+        @for (level of availableLevels; track level.id) {
           <mat-option [value]="level.id">
             {{ level.name }}{{ level.official ? '' : ' · Institution-defined' }}
           </mat-option>
@@ -46,7 +46,7 @@
     </button>
   </div>
 
-  @if (chips.length) {
+  @if (showChips && chips.length) {
     <mat-chip-set aria-label="Required skill levels">
       @for (chip of chips; track chip.skill.id) {
         <mat-chip (removed)="remove(chip.skill)">
@@ -64,7 +64,7 @@
         </mat-chip>
       }
     </mat-chip-set>
-  } @else {
+  } @else if (showChips) {
     <p class="m-0 text-sm text-gray-500">No skill levels required yet.</p>
   }
 </div>

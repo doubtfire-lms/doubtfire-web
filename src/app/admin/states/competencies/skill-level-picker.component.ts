@@ -35,6 +35,8 @@ export class SkillLevelPickerComponent {
   @Input() requiredSkillIds: number[] = [];
   @Input() suggestedSkillIds: number[] = [];
   @Input() disabled = false;
+  @Input() allowedLevelIds?: ReadonlySet<number>;
+  @Input() showChips = true;
   @Output() selectionUpdated: EventEmitter<void> = new EventEmitter();
 
   query: string | Skill = '';
@@ -50,7 +52,7 @@ export class SkillLevelPickerComponent {
           skill.code.toLowerCase().includes(query) ||
           skill.name.toLowerCase().includes(query),
       )
-      .sort((a, b) => this.priority(b) - this.priority(a))
+      .sort((a, b) => this.priority(b, query) - this.priority(a, query))
       .slice(0, 50);
   }
 
@@ -61,7 +63,10 @@ export class SkillLevelPickerComponent {
     return this.suggestedSkillIds.includes(skill.id) ? 'Course specific' : undefined;
   }
 
-  private priority(skill: Skill): number {
+  private priority(skill: Skill, query: string): number {
+    if (skill.code.toLowerCase() === query) {
+      return 3;
+    }
     if (this.requiredSkillIds.includes(skill.id)) {
       return 2;
     }
@@ -90,13 +95,15 @@ export class SkillLevelPickerComponent {
       return;
     }
     this.skill = skill;
-    this.levelId =
-      this.selection[skill.id] ??
-      skill.levels.reduce<SkillLevel | undefined>(
-        (lowest, level) => (!lowest || level.rank < lowest.rank ? level : lowest),
-        undefined,
-      )?.id ??
-      null;
+    this.levelId = this.selection[skill.id] ?? this.availableLevels[0]?.id ?? null;
+  }
+
+  get availableLevels(): SkillLevel[] {
+    if (!this.skill) {
+      return [];
+    }
+    const allowed = this.allowedLevelIds;
+    return allowed ? this.skill.levels.filter((level) => allowed.has(level.id)) : this.skill.levels;
   }
 
   onQueryChange(value: string | Skill): void {
@@ -111,7 +118,7 @@ export class SkillLevelPickerComponent {
       this.disabled ||
       !this.skill ||
       this.levelId === null ||
-      !this.skill.levels.some((level) => level.id === this.levelId)
+      !this.availableLevels.some((level) => level.id === this.levelId)
     ) {
       return;
     }

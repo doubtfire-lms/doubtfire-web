@@ -1,0 +1,106 @@
+<section class="flex flex-col gap-3">
+  <h3 class="m-0 font-semibold">Skills in this submission</h3>
+  @if (loading()) {
+    <p role="status">Loading skills…</p>
+  } @else if (failed) {
+    <p role="alert">
+      Could not load skills. <button mat-button type="button" (click)="load()">Retry</button>
+    </p>
+  } @else if (!feedbackAvailable) {
+    <p class="m-0 text-sm text-gray-700">
+      The feedback deadline has passed. You can still submit your work. Your existing skill claims
+      and sign-offs will stay the same.
+    </p>
+  } @else {
+    @if (mappings.length) {
+      <div>
+        <p class="mb-1 text-sm text-gray-600">Included by your teaching team</p>
+        <div class="flex flex-wrap gap-2">
+          @for (level of mappings; track level.id) {
+            <span class="rounded-md bg-gray-100 px-2.5 py-1 text-sm">
+              <strong>{{ level.skillCode }} {{ level.rank }}</strong> · {{ level.skillName }}
+            </span>
+          }
+        </div>
+      </div>
+    }
+    @if (skills.length) {
+      <p class="m-0 text-sm text-gray-700">
+        @if (mappings.length) {
+          You can claim an additional skill or a higher level. A higher claim replaces the assigned
+          level for this submission.
+        }
+        Explain how your work demonstrates each level you choose.
+      </p>
+      <f-skill-level-picker
+        [allowedLevelIds]="allowedLevelIds"
+        [requiredSkillIds]="unitSkillIds"
+        [selection]="selection"
+        [showChips]="false"
+        [skills]="skills"
+        [suggestedSkillIds]="courseSkillIds"
+        (selectionUpdated)="updateSelection()"
+      ></f-skill-level-picker>
+    } @else {
+      <p class="m-0 text-sm text-gray-700">
+        No additional skills or higher levels are available for this task.
+      </p>
+    }
+    @if (previousClaims.size) {
+      <p class="m-0 text-sm text-gray-700">
+        Signed-off claims keep their approval if the level and explanation stay the same. Your tutor
+        will review new or edited claims.
+      </p>
+    }
+    @for (level of unavailableLevels; track level.id) {
+      <details class="rounded-md bg-gray-100 px-3 py-2 text-sm">
+        <summary>
+          {{ level.skillCode }} level {{ level.rank }} is no longer available and will be left out
+          of this submission.
+        </summary>
+        <p class="mt-1 whitespace-pre-line">{{ previousClaims.get(level.id) }}</p>
+      </details>
+    }
+    @for (level of selected; track level.id) {
+      <div class="rounded-xl border border-solid border-indigo-100 bg-indigo-50/50 px-4 pt-2 pb-3">
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <div>
+            <strong>{{ level.skillCode }} {{ level.rank }} · {{ level.skillName }}</strong>
+            @if (isSignedOff(level)) {
+              <span class="ml-2 text-sm font-medium text-green-800">Signed off</span>
+            }
+          </div>
+          <button
+            mat-icon-button
+            type="button"
+            [attr.aria-label]="'Remove ' + level.skillName"
+            (click)="remove(level)"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        @if (level.description) {
+          <details class="mb-3 text-sm">
+            <summary class="cursor-pointer text-indigo-800">{{ level.name }}</summary>
+            <p class="mt-1 whitespace-pre-line">{{ level.description }}</p>
+          </details>
+        }
+        <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+          <mat-label
+            >How does your work demonstrate {{ level.skillCode }} level {{ level.rank }}?</mat-label
+          >
+          <textarea
+            matInput
+            maxlength="4000"
+            pattern="[\s\S]*\S[\s\S]*"
+            placeholder="Point to a specific part of your work and explain what you did."
+            required
+            rows="3"
+            [(ngModel)]="explanations[level.id]"
+          ></textarea>
+          <mat-error>Explain how your work demonstrates this level or remove the claim.</mat-error>
+        </mat-form-field>
+      </div>
+    }
+  }
+</section>
