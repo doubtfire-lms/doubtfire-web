@@ -1,6 +1,6 @@
 <p class="text-gray-600">
-  Choose one level per skill. Adding, updating, or removing a skill saves this task immediately.
-  Every student who completes this task demonstrates these levels.
+  Choose one level per skill. Skill mappings save immediately. Every student who completes this task
+  demonstrates these levels.
 </p>
 @if (saving) {
   <p class="text-gray-600" role="status">Saving task skills...</p>
@@ -33,12 +33,10 @@
     </p>
   }
   <div class="mt-5">
-    <mat-checkbox
-      [(ngModel)]="taskDefinition.allowStudentSkillSelection"
-      (change)="saveStudentSelectionFlag()"
-    >
+    <mat-checkbox [(ngModel)]="taskDefinition.allowStudentSkillSelection">
       Allow students to add their own skills (selection flow coming later)
     </mat-checkbox>
+    <p class="m-0 text-sm text-gray-600">Use Save to apply this option.</p>
   </div>
 } @else if (loadFailed) {
   <p class="text-red-700" role="alert">Could not load task skills.</p>

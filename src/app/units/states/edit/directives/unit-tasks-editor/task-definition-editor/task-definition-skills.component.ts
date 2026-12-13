@@ -137,15 +137,4 @@ export class TaskDefinitionSkillsComponent implements OnChanges, OnDestroy {
         },
       });
   }
-
-  saveStudentSelectionFlag(): void {
-    const editor = this.editor;
-    if (!editor || editor.taskId !== this.taskDefinition?.id) {
-      return;
-    }
-    this.taskDefinition.save().subscribe({
-      next: () => (editor.message = 'Task option saved.'),
-      error: () => (editor.error = 'Could not save task option.'),
-    });
-  }
 }

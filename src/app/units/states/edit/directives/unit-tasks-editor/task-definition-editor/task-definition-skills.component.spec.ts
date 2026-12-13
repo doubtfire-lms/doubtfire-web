@@ -49,6 +49,26 @@ describe('TaskDefinitionSkillsComponent', () => {
     fixture.detectChanges();
   }
 
+  it('updates the draft when student skill selection is toggled without saving', async () => {
+    const task = {
+      id: 1,
+      unit: {id: 42},
+      allowStudentSkillSelection: false,
+      save: vi.fn(() => of({})),
+    };
+    fixture.componentRef.setInput('taskDefinition', task);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const checkbox: HTMLInputElement = fixture.nativeElement.querySelector('mat-checkbox input');
+    checkbox.click();
+    await fixture.whenStable();
+
+    expect(task.allowStudentSkillSelection).toBe(true);
+    expect(task.save).not.toHaveBeenCalled();
+    expect(saveTaskMappings).not.toHaveBeenCalled();
+  });
+
   it('clears the picker while switching tasks and cancels stale loads', () => {
     select(1);
     expect(fixture.nativeElement.querySelector('f-skill-level-picker')).toBeTruthy();
