@@ -262,8 +262,11 @@ export class CompetencyAdminComponent
         this.saving = false;
         this.reload();
       },
-      error: () => {
-        this.error = 'Could not save course. Check its version, frameworks and skill levels.';
+      error: (error: unknown) => {
+        this.error =
+          typeof error === 'string' && error
+            ? error
+            : 'Could not save course. Check its version, frameworks and skill levels.';
         this.saving = false;
       },
     });
