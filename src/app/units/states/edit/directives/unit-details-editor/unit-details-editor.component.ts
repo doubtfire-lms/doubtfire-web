@@ -1,4 +1,5 @@
 import {ChangeDetectionStrategy, Component, Input, OnInit} from '@angular/core';
+import {MatSelectChange} from '@angular/material/select';
 import {MatSlideToggleChange} from '@angular/material/slide-toggle';
 import {OverseerImage, UnitService} from 'src/app/api/models/doubtfire-model';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
@@ -242,9 +243,46 @@ export class UnitDetailsEditorComponent implements OnInit {
     });
   }
 
-  setUnitDefinition(definitionId: number | null): void {
+  setUnitDefinition(change: MatSelectChange<number | null>): void {
+    const definitionId = change.value;
     const previousId = this.unitDefinitionId;
-    this.unitDefinitionId = definitionId;
+    change.source.value = previousId;
+
+    if (this.unitDefinitionLoading || this.unitDefinitionSaving || definitionId === previousId) {
+      return;
+    }
+
+    if (previousId === null || definitionId === null) {
+      this.saveUnitDefinition(definitionId);
+      return;
+    }
+
+    const target = this.unitDefinitionOptions.find((option) => option.id === definitionId);
+    if (!target) {
+      return;
+    }
+    const current = this.unitDefinitionOptions.find((option) => option.id === previousId);
+    const currentVersion = current?.version || this.unit.unitDefinition?.version;
+    const from = currentVersion ? `version ${currentVersion}` : 'its current version';
+    const unitId = this.unit.id;
+    this.confirmationModal.show(
+      'Change unit definition version?',
+      `Move this ${this.unit.code} offering from ${from} to version ${target.version}?`,
+      () => {
+        if (
+          this.unit.id === unitId &&
+          this.unitDefinitionId === previousId &&
+          !this.unitDefinitionSaving
+        ) {
+          this.saveUnitDefinition(definitionId);
+        }
+      },
+      undefined,
+      'Change version',
+    );
+  }
+
+  private saveUnitDefinition(definitionId: number | null): void {
     this.unitDefinitionSaving = true;
     const request = definitionId
       ? this.competencies.assignUnit(this.unit.id, definitionId)
@@ -260,7 +298,6 @@ export class UnitDetailsEditorComponent implements OnInit {
         }
       },
       error: (response) => {
-        this.unitDefinitionId = previousId;
         this.unitDefinitionSaving = false;
         this.alertsService.error(`Failed to update unit definition. ${response}`, 6000);
       },

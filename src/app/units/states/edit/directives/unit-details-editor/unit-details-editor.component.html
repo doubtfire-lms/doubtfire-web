@@ -53,8 +53,8 @@
       <mat-label>Unit definition version</mat-label>
       <mat-select
         [disabled]="unitDefinitionLoading || unitDefinitionSaving"
-        [ngModel]="unitDefinitionId"
-        (ngModelChange)="setUnitDefinition($event)"
+        [value]="unitDefinitionId"
+        (selectionChange)="setUnitDefinition($event)"
       >
         <mat-option [value]="null">None</mat-option>
         @for (option of unitDefinitionOptions; track option.id) {
@@ -65,7 +65,7 @@
       </mat-select>
       <mat-hint>
         @if (unitDefinitionOptions.length) {
-          Changes apply immediately. Only versions with the code {{ unit.code }} are listed.
+          Moving to another version requires confirmation.
         } @else {
           No unit definition versions exist for {{ unit.code }} yet.
         }
