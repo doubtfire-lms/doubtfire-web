@@ -100,11 +100,15 @@
             </p>
             @for (level of levelsFor(target.skillId); track level.id) {
               <button mat-menu-item type="button" (click)="setLevel(row, target.skillId, level.id)">
-                {{ level.rank }} · {{ level.name
-                }}{{ level.official ? '' : ' · Institution-defined' }}
-                @if (row.levels[target.skillId]?.id === level.id) {
-                  <mat-icon class="text-indigo-700">check</mat-icon>
-                }
+                <span class="flex items-center justify-between gap-2">
+                  <span>
+                    {{ level.rank }} · {{ level.name
+                    }}{{ level.official ? '' : ' · Institution-defined' }}
+                  </span>
+                  @if (row.levels[target.skillId]?.id === level.id) {
+                    <mat-icon class="m-0! shrink-0 text-indigo-700">check</mat-icon>
+                  }
+                </span>
               </button>
             }
             @if (row.levels[target.skillId]) {
