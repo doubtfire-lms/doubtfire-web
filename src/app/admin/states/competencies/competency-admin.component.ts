@@ -253,7 +253,7 @@ export class CompetencyAdminComponent
     this.competencies.saveCourse(draft, levelIds).subscribe({
       next: (saved) => {
         if (draft === this.course) {
-          this.course = saved;
+          this.course = saved.copy();
           if (!draft.id) {
             this.router.navigate(this.selectionRoute('courses', saved.id), {replaceUrl: true});
           }

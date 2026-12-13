@@ -3,6 +3,8 @@ import {TestBed} from '@angular/core/testing';
 import {ActivatedRoute, Router, convertToParamMap} from '@angular/router';
 import {BehaviorSubject, Subject, of} from 'rxjs';
 import {Course} from 'src/app/api/models/course';
+import {CourseUnitGroup} from 'src/app/api/models/course-unit-group';
+import {CourseUnitPlacement} from 'src/app/api/models/course-unit-placement';
 import {SkillLevel} from 'src/app/api/models/skills';
 import {UnitDefinition} from 'src/app/api/models/unit-definition';
 import {CompetencyService} from 'src/app/api/services/competency.service';
@@ -28,6 +30,7 @@ describe('CompetencyAdminComponent', () => {
   const navigate = vi.fn();
   const success = vi.fn();
   const error = vi.fn();
+  const saveCourse = vi.fn<CompetencyService['saveCourse']>();
   const saveUnitDefinition = vi.fn<CompetencyService['saveUnitDefinition']>();
 
   beforeEach(() => {
@@ -48,6 +51,7 @@ describe('CompetencyAdminComponent', () => {
             unitDefinitions: () => of([definition]),
             setUnitSkillLevel: () => request,
             placeCourseUnit: () => placementRequest,
+            saveCourse,
             saveUnitDefinition,
           },
         },
@@ -113,6 +117,28 @@ describe('CompetencyAdminComponent', () => {
     component.courseUnitsChanged(course);
 
     expect(component.course).toBe(selectedCourse);
+  });
+
+  it('keeps elective groups and draft edits when a placement changes after saving the course', () => {
+    const saved = Object.assign(course.copy(), {name: 'Cloud Studies'});
+    const group = Object.assign(new CourseUnitGroup(), {id: 12, name: 'Weather electives'});
+    saved.unitGroupsCache.add(group);
+    saveCourse.mockReturnValueOnce(of(saved));
+    component.saveCourse();
+    component.course.name = 'Cloud and Wind Studies';
+
+    const placement = Object.assign(new CourseUnitPlacement(), {
+      unitDefinitionId: definition.id,
+      courseUnitGroupId: group.id,
+    });
+    saved.units = [placement];
+    component.courseUnitsChanged(saved);
+
+    expect(component.course.unitGroups).toEqual([group]);
+    expect(component.course.units).toEqual([placement]);
+    expect(component.course.name).toBe('Cloud and Wind Studies');
+    expect(saved.unitGroups).toEqual([group]);
+    expect(saved.name).toBe('Cloud Studies');
   });
 
   it('updates an editor opened during a matrix save and preserves its other draft edits', () => {
