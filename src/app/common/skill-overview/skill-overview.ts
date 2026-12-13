@@ -23,6 +23,7 @@ export interface SkillColumn {
 export interface SkillStamp {
   level: SkillLevel;
   state: 'mapped' | 'submitted' | 'verified' | 'endorsed';
+  studentSelected?: boolean;
   earlierMapping?: boolean;
   detail?: string;
 }
@@ -52,6 +53,7 @@ export function taskSkillStamps(task: SkillOpportunity): SkillRow['stamps'] {
     addSkillStamp(stamps, {
       level,
       state: row?.endorsedAt ? 'endorsed' : row ? 'submitted' : 'mapped',
+      studentSelected: row?.studentSelected,
     });
     evidence.delete(level.id);
   }
@@ -59,7 +61,8 @@ export function taskSkillStamps(task: SkillOpportunity): SkillRow['stamps'] {
     addSkillStamp(stamps, {
       level,
       state: level.endorsedAt ? 'endorsed' : 'submitted',
-      earlierMapping: true,
+      studentSelected: level.studentSelected,
+      earlierMapping: !level.studentSelected,
     });
   }
   return stamps;

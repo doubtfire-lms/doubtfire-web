@@ -16,6 +16,7 @@ interface SkillOpportunityData {
   skills: {id: number}[];
   evidence: ({id: number} & {
     evidence_id: number;
+    student_selected: boolean;
     submitted_at: string;
     endorsed_at?: string;
   })[];
@@ -70,6 +71,7 @@ export class ProjectSkillProgressService extends CachedEntityService<ProjectSkil
       const level = this.levels.cache.getOrCreate(json.id, this.levels, json);
       const evidence = Object.assign(new SkillEvidence(), level);
       evidence.evidenceId = json.evidence_id;
+      evidence.studentSelected = json.student_selected;
       evidence.submittedAt = json.submitted_at;
       evidence.endorsedAt = json.endorsed_at;
       return evidence;

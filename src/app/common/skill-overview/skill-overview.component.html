@@ -174,7 +174,8 @@
                         [context]="
                           acrossUnits()
                             ? [row.label, row.title, row.subtitle].join(' · ')
-                            : row.label + ' task skill'
+                            : row.label +
+                              (stamp.studentSelected ? ' · Student-selected skill' : ' task skill')
                         "
                         [stamp]="stamp"
                       ></f-skill-stamp>
