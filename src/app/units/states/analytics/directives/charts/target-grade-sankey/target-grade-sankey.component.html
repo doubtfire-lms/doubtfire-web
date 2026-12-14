@@ -1,11 +1,40 @@
 <mat-card appearance="outlined" class="p-4">
-  <mat-card-header>
-    <mat-card-title>Target grade changes</mat-card-title>
-    <mat-card-subtitle>
-      Compares each student's target grade in the last snapshot of each week. Only students present
-      in both snapshots are counted. Filtered by campus only.
-    </mat-card-subtitle>
-  </mat-card-header>
+  <div class="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between">
+    <mat-card-header class="text-pretty">
+      <mat-card-title>Target grade changes</mat-card-title>
+      <mat-card-subtitle>
+        Compares each student's target grade in the last snapshot of each week. Only students
+        present in both snapshots are counted. Filtered by campus only.
+      </mat-card-subtitle>
+    </mat-card-header>
+    @if (hasChartData) {
+      <div
+        class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 self-center lg:shrink-0"
+      >
+        <span class="text-sm font-medium text-slate-700" id="target-grade-layout-label">
+          Layout
+        </span>
+        <mat-button-toggle-group
+          aria-labelledby="target-grade-layout-label"
+          [value]="layout"
+          (change)="setLayout($event.value)"
+        >
+          <mat-button-toggle
+            matTooltip="Show grades from lowest to highest every week."
+            value="grade"
+          >
+            Fixed
+          </mat-button-toggle>
+          <mat-button-toggle
+            matTooltip="Reorder grades each week to reduce line crossings."
+            value="auto"
+          >
+            Automatic
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
+    }
+  </div>
 
   @if (hasChartData) {
     <div class="px-3 pt-2">
@@ -21,6 +50,7 @@
           [fSankeyGradeOrder]="gradeOrder"
           [gradient]="true"
           [labelFormatting]="formatNodeLabel"
+          [orderByGrade]="layout === 'grade'"
           [results]="data"
           [showLabels]="true"
           [tooltipDisabled]="false"

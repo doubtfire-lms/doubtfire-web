@@ -9,6 +9,7 @@ import {AfterContentChecked, Directive, Input} from '@angular/core';
 })
 export class SankeyGradeOrderDirective implements AfterContentChecked {
   @Input() fSankeyGradeOrder: string[] = [];
+  @Input() orderByGrade = true;
 
   private lastRects?: SankeyComponent['nodeRects'];
 
@@ -26,6 +27,16 @@ export class SankeyGradeOrderDirective implements AfterContentChecked {
     const rank = new Map(
       nodeRects.map(({node, label}) => [node, this.fSankeyGradeOrder.indexOf(label)]),
     );
+    // Keep unchanged grades lighter in both layouts.
+    for (const link of linkPaths) {
+      if (rank.get(link.source) === rank.get(link.target)) {
+        link.gradientFill = link.startColor;
+      }
+    }
+    if (!this.orderByGrade) {
+      return;
+    }
+
     const layout = sankey()
       .nodeAlign(sankeyLeft)
       .nodeSort((a, b) => rank.get(a) - rank.get(b))
@@ -48,10 +59,6 @@ export class SankeyGradeOrderDirective implements AfterContentChecked {
     const path = sankeyLinkHorizontal();
     linkPaths.forEach((link, index) => {
       link.path = path(links[index]);
-      // A solid stroke lets the chart style unchanged grades separately from transitions.
-      if (rank.get(link.source) === rank.get(link.target)) {
-        link.gradientFill = link.startColor;
-      }
     });
   }
 }
