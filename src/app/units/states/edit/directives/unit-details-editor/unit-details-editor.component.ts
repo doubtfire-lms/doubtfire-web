@@ -1,9 +1,12 @@
 import {ChangeDetectionStrategy, Component, Input, OnInit} from '@angular/core';
+import {MatSelectChange} from '@angular/material/select';
 import {MatSlideToggleChange} from '@angular/material/slide-toggle';
 import {OverseerImage, UnitService} from 'src/app/api/models/doubtfire-model';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {TeachingPeriod} from 'src/app/api/models/teaching-period';
 import {GradeDefinition, Unit} from 'src/app/api/models/unit';
+import {UnitDefinition} from 'src/app/api/models/unit-definition';
+import {CompetencyService} from 'src/app/api/services/competency.service';
 import {TaskDefinitionService} from 'src/app/api/services/task-definition.service';
 import {TeachingPeriodService} from 'src/app/api/services/teaching-period.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
@@ -31,11 +34,16 @@ export class UnitDetailsEditorComponent implements OnInit {
     private unitService: UnitService,
     private alertsService: AlertService,
     private confirmationModal: ConfirmationModalService,
+    private competencies: CompetencyService,
   ) {}
 
   public teachingPeriods: TeachingPeriod[];
   public taskDefinitions: TaskDefinition[];
   public dockerImages: OverseerImage[];
+  public unitDefinitionId: number | null = null;
+  public unitDefinitionOptions: UnitDefinition[] = [];
+  public unitDefinitionLoading = true;
+  public unitDefinitionSaving = false;
   public editingGradeId: string | null = null;
   public readonly gradeDefinitionColumns = ['index', 'label', 'abbreviation', 'order', 'actions'];
   private editingGradeDefinitions: GradeDefinition[] | null = null;
@@ -206,6 +214,7 @@ export class UnitDetailsEditorComponent implements OnInit {
       return;
     }
 
+    this.unitDefinitionId = this.unit.unitDefinitionId ?? null;
     this.teachingPeriodService.query().subscribe((periods) => {
       this.teachingPeriods = [...periods].sort(
         (a, b) => b.startDate.getTime() - a.startDate.getTime(),
@@ -219,6 +228,93 @@ export class UnitDetailsEditorComponent implements OnInit {
     this.taskSubmissionService.getDockerImagesAsPromise().then((images) => {
       this.dockerImages = images;
     });
+
+    this.competencies.unitDefinitionOptions(this.unit.id).subscribe({
+      next: (options) => {
+        const unit = this.unitService.cache.get(this.unit.id);
+        if (unit) {
+          this.applyUnitDefinitionDetails(unit);
+        }
+        this.unitDefinitionOptions = options;
+        this.unitDefinitionLoading = false;
+      },
+      error: () => {
+        this.alertsService.error(
+          'Could not load unit definition details. Reload to edit the unit.',
+          6000,
+        );
+      },
+    });
+  }
+
+  setUnitDefinition(change: MatSelectChange<number | null>): void {
+    const definitionId = change.value;
+    const previousId = this.unitDefinitionId;
+    change.source.value = previousId;
+
+    if (this.unitDefinitionLoading || this.unitDefinitionSaving || definitionId === previousId) {
+      return;
+    }
+
+    if (previousId === null || definitionId === null) {
+      this.saveUnitDefinition(definitionId);
+      return;
+    }
+
+    const target = this.unitDefinitionOptions.find((option) => option.id === definitionId);
+    if (!target) {
+      return;
+    }
+    const current = this.unitDefinitionOptions.find((option) => option.id === previousId);
+    const currentVersion = current?.version || this.unit.unitDefinition?.version;
+    const from = currentVersion ? `version ${currentVersion}` : 'its current version';
+    const unitId = this.unit.id;
+    this.confirmationModal.show(
+      'Change unit definition version?',
+      `Move this ${this.unit.code} offering from ${from} to version ${target.version}?`,
+      () => {
+        if (
+          this.unit.id === unitId &&
+          this.unitDefinitionId === previousId &&
+          !this.unitDefinitionSaving
+        ) {
+          this.saveUnitDefinition(definitionId);
+        }
+      },
+      undefined,
+      'Change version',
+    );
+  }
+
+  private saveUnitDefinition(definitionId: number | null): void {
+    this.unitDefinitionSaving = true;
+    const request = definitionId
+      ? this.competencies.assignUnit(this.unit.id, definitionId)
+      : this.competencies.unassignUnit(this.unit.id);
+    request.subscribe({
+      next: (unit) => {
+        this.applyUnitDefinitionDetails(unit);
+        this.unitDefinitionSaving = false;
+        if (unit.unitDefinitionId === definitionId) {
+          this.alertsService.success('Unit definition updated.', 2000);
+        } else {
+          this.alertsService.error('The selected unit definition was not saved.', 6000);
+        }
+      },
+      error: (response) => {
+        this.unitDefinitionSaving = false;
+        this.alertsService.error(`Failed to update unit definition. ${response}`, 6000);
+      },
+    });
+  }
+
+  private applyUnitDefinitionDetails(updated: Unit): void {
+    this.unitDefinitionId = updated.unitDefinitionId;
+    this.unit.unitDefinitionId = updated.unitDefinitionId;
+    this.unit.unitDefinition = updated.unitDefinition;
+    this.unit.code = updated.code;
+    this.unit.name = updated.name;
+    this.unit.description = updated.description;
   }
 
   addD2lData() {

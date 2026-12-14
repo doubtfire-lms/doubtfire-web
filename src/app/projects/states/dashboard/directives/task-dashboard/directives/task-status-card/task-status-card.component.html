@@ -37,6 +37,9 @@
   }
 
   <mat-card-content>
+    @if (isTutor && task?.skillClaims?.length) {
+      <f-skill-claim-review class="mb-2 block" [task]="task"></f-skill-claim-review>
+    }
     @if (task?.definition.staffManagedTask && !canManageStaffTask) {
       <p>
         Only teaching staff can submit this task or change its status. You don't need to submit
@@ -74,10 +77,10 @@
       <button
         mat-stroked-button
         [disabled]="
-          isReadyForFeedback() ||
+          ((isReadyForFeedback() || (isSubmittedForPortfolio() && !isTutor)) &&
+            !task?.canSelectSkills) ||
           (task?.submissionsNotOpen && !isTutor) ||
           (task?.blockedByPrerequisiteTasks() && !isTutor) ||
-          (isSubmittedForPortfolio() && !isTutor) ||
           (task?.definition.staffManagedTask && !canManageStaffTask)
         "
         (click)="uploadSubmission()"

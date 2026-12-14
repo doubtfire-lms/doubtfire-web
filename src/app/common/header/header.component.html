@@ -86,6 +86,10 @@
         Manage Modules
       </button>
       @if (currentUser.role === 'Admin') {
+        <button mat-menu-item routerLink="/admin/curriculum">
+          <mat-icon matListItemIcon>account_tree</mat-icon>
+          Curriculum
+        </button>
         <button mat-menu-item routerLink="/admin/users">
           <mat-icon matListItemIcon>people</mat-icon>
           Manage Users

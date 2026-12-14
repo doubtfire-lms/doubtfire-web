@@ -2,13 +2,14 @@ import {Entity, EntityCache, RequestOptions} from 'ngx-entity-service';
 import {formatDate} from '@angular/common';
 import {HttpClient} from '@angular/common/http';
 import {LOCALE_ID} from '@angular/core';
-import {Observable, firstValueFrom, map} from 'rxjs';
+import {Observable, finalize, firstValueFrom, map} from 'rxjs';
 import {AppInjector} from 'src/app/app-injector';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {GradeTaskModalService} from 'src/app/tasks/modals/grade-task-modal/grade-task-modal.service';
 import {UploadSubmissionModalService} from 'src/app/tasks/modals/upload-submission-modal/upload-submission-modal.service';
 import {MappingFunctions} from '../services/mapping-fn';
+import {ProjectSkillProgressService} from '../services/skills/project-skill-progress.service';
 import {TutorNoteService} from '../services/tutor-note.service';
 import {
   Group,
@@ -30,6 +31,7 @@ import {
   UnitRoleService,
   UserService,
 } from './doubtfire-model';
+import type {SkillOpportunity} from './skills';
 import {TaskPrerequisite} from './task-prerequisite';
 
 export const FeedbackModerationAction = {
@@ -45,9 +47,51 @@ export const FeedbackModerationAction = {
 export type FeedbackModerationActionType =
   (typeof FeedbackModerationAction)[keyof typeof FeedbackModerationAction];
 
+export interface StudentSkillClaim {
+  skill_level_id: number;
+  justification: string;
+}
+
+export interface SubmittedSkillClaim extends StudentSkillClaim {
+  id: number;
+  skill_id: number;
+  code: string;
+  name: string;
+  rank: number;
+  level_name: string;
+  description: string;
+  verified_at: string | null;
+  endorsed_at: string | null;
+}
+
 export class Task extends Entity {
   id: number;
   moduleTaskId?: number;
+  skillClaims: SubmittedSkillClaim[] = [];
+  skillProgress?: SkillOpportunity;
+  canReviewSkillClaims = false;
+
+  claimNeedsReview(claim: SubmittedSkillClaim): boolean {
+    return !claim.verified_at || (this.status === 'complete' && claim.endorsed_at === null);
+  }
+
+  get needsSkillReview(): boolean {
+    return this.skillClaims.some((claim) => this.claimNeedsReview(claim));
+  }
+
+  requiresSkillReviewFor(status: TaskStatusEnum): boolean {
+    return (status === 'discuss' || status === 'complete') && this.needsSkillReview;
+  }
+
+  get canSelectSkills(): boolean {
+    return (
+      this.definition.allowStudentSkillSelection &&
+      this.requiresFileUpload() &&
+      !this.isGroupTask() &&
+      !this.definition.staffManagedTask &&
+      this.project.student?.id === AppInjector.get(UserService).currentUser?.id
+    );
+  }
 
   status: TaskStatusEnum = 'not_started';
   dueDate: Date;
@@ -766,12 +810,19 @@ export class Task extends Entity {
         }/submission_details`,
       )
       .pipe(
+        finalize(() => (this.loadingSubmissionDetails = false)),
         map((response: object) => {
-          this.loadingSubmissionDetails = false;
           if (!response) {
             return this;
           }
           this.hasPdf = response['has_pdf'];
+          this.skillClaims = response['skill_claims'] ?? [];
+          this.skillProgress = response['skill_progress']
+            ? AppInjector.get(ProjectSkillProgressService).mapOpportunity(
+                response['skill_progress'],
+              )
+            : undefined;
+          this.canReviewSkillClaims = response['can_review_skill_claims'] ?? false;
           this.processingPdf = response['processing_pdf'];
           this.submissionDate = MappingFunctions.mapDate(response, 'submission_date', this);
           if (response['task_status'] && TaskStatus.STATUS_KEYS.includes(response['task_status'])) {
@@ -1066,8 +1117,14 @@ export class Task extends Entity {
     const oldQualityPts = this.qualityPts;
     const alerts: AlertService = AppInjector.get(AlertService);
 
+    if (this.requiresSkillReviewFor(status)) {
+      alerts.error('You must review the student-selected skills first.', 6000);
+      onFailure?.();
+      return;
+    }
+
     if (status === 'complete' && !this.canMarkComplete && markAsDiscussed !== true) {
-      alerts.error('This task must be discussed in class before it can marked complete.', 6000);
+      alerts.error('This task must be discussed in class before it can be marked complete.', 6000);
       onFailure?.();
       return;
     }
@@ -1079,7 +1136,7 @@ export class Task extends Entity {
         cache: this.project.taskCache,
         body: {
           trigger: status,
-          grade: grade,
+          grade,
           quality_pts: qualityPts,
         },
       };
@@ -1121,6 +1178,9 @@ export class Task extends Entity {
             this.status = oldStatus;
             this.grade = oldGrade;
             this.qualityPts = oldQualityPts;
+            if (status === 'discuss' || status === 'complete') {
+              this.getSubmissionDetails().subscribe();
+            }
             alerts.error(error, 6000);
             onFailure?.();
           },
@@ -1152,7 +1212,10 @@ export class Task extends Entity {
   }
 
   public async triggerTransition(status: TaskStatusEnum): Promise<void> {
-    if (this.status === status) {
+    if (
+      this.status === status &&
+      !(['ready_for_feedback', 'assess_in_portfolio'].includes(status) && this.canSelectSkills)
+    ) {
       return;
     }
     const alerts: AlertService = AppInjector.get(AlertService);
