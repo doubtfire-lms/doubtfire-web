@@ -6,6 +6,7 @@ function chart(): TargetGradeSankeyComponent {
   const component = new TargetGradeSankeyComponent();
   component.unit = {
     weekNumber: () => 1,
+    gradeValues: [0, 1],
     gradeLabel: (grade: number) => ['P', 'C'][grade],
   } as unknown as Unit;
   component.snapshots = [
@@ -33,6 +34,27 @@ function chart(): TargetGradeSankeyComponent {
 }
 
 describe('TargetGradeSankeyComponent', () => {
+  it('colours the full grade scale by value across weeks and campus filters', () => {
+    const component = chart();
+    component.unit = {
+      weekNumber: () => 1,
+      gradeValues: [10, 1, 0, 4, 7],
+      gradeLabel: (grade: number) => ({0: 'P', 1: 'C', 4: 'Merit', 7: 'D', 10: 'HD'})[grade],
+    } as unknown as Unit;
+    component.ngOnChanges();
+
+    const colors = ['P', 'C', 'Merit', 'D', 'HD'].map((label) =>
+      component.nodeColor(`Week 1|${label}`),
+    );
+    expect(new Set(colors).size).toBe(5);
+    expect(colors[0]).toBe('rgb(0, 121, 216)');
+    expect(colors[4]).toBe('rgb(220, 38, 38)');
+
+    component.campusFilter = 'West';
+    component.ngOnChanges();
+    expect(component.nodeColor('Week 2|C')).toBe(colors[1]);
+  });
+
   it('shows both directions of a swap even when the grade totals are identical', () => {
     const component = chart();
     component.ngOnChanges();

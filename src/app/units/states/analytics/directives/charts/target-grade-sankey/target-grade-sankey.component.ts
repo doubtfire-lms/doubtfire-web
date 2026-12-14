@@ -1,8 +1,11 @@
 import {SankeyData} from '@glitchtip/ng-charts';
+import {interpolateHsl, piecewise} from 'd3';
 import {Component, Input, OnChanges} from '@angular/core';
 import {TaskCompletionSnapshot} from 'src/app/api/models/doubtfire-model';
 import {Unit} from 'src/app/api/models/unit';
 import {shouldIncludeSnapshot} from '../chart-data-helpers';
+
+const gradeColor = piecewise(interpolateHsl, ['#0079D8', '#0D9488', '#D97706', '#DC2626']);
 
 @Component({
   selector: 'f-target-grade-sankey',
@@ -18,15 +21,20 @@ export class TargetGradeSankeyComponent implements OnChanges {
   weeks: string[] = [];
   hasChartData = false;
   private readonly sourceTotals: Map<string, number> = new Map();
-
-  readonly colorScheme = {
-    domain: ['#0079D8'],
-  };
+  private readonly gradeColors: Map<string, string> = new Map();
 
   ngOnChanges(): void {
     if (!this.unit) {
       return;
     }
+
+    // Use the full grade scale so filtering a campus never changes a grade's colour.
+    const grades = [...this.unit.gradeValues].sort((a, b) => a - b);
+    this.gradeColors.clear();
+    grades.forEach((grade, index) => {
+      const position = index / Math.max(grades.length - 1, 1);
+      this.gradeColors.set(this.unit.gradeLabel(grade), gradeColor(position));
+    });
 
     const snapshots = this.snapshots
       .filter((snapshot) => !snapshot.placeholder && shouldIncludeSnapshot(this.unit, snapshot))
@@ -90,6 +98,9 @@ export class TargetGradeSankeyComponent implements OnChanges {
     const separatorIndex = nodeName.indexOf('|');
     return separatorIndex === -1 ? nodeName : nodeName.slice(separatorIndex + 1);
   };
+
+  nodeColor = (nodeName: string): string =>
+    this.gradeColors.get(this.formatNodeLabel(nodeName)) ?? '#64748B';
 
   formatTooltip = (model: {name?: string; source?: string; target?: string}): string => {
     if (model.source && model.target) {
