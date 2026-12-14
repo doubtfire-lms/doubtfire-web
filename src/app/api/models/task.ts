@@ -116,8 +116,8 @@ export class Task extends Entity {
   definition: TaskDefinition;
   tutorialId: number;
 
-  //TODO: map task submission details
   hasPdf: boolean = false;
+  hasSubmissionFiles = false;
   processingPdf: boolean = false;
   private submissionPdfRefreshToken: number | null = null;
   claimedByUnitRoleId: number | null;
@@ -807,6 +807,7 @@ export class Task extends Entity {
             return this;
           }
           this.hasPdf = response['has_pdf'];
+          this.hasSubmissionFiles = response['has_submission_files'] ?? false;
           this.skillClaims = response['skill_claims'] ?? [];
           this.skillProgress = response['skill_progress']
             ? AppInjector.get(ProjectSkillProgressService).mapOpportunity(
@@ -830,6 +831,8 @@ export class Task extends Entity {
   public assumeSubmissionPdfReady(): void {
     this.processingPdf = false;
     this.hasPdf = true;
+    // The submission_processed event follows archiving the files and generating the PDF.
+    this.hasSubmissionFiles = true;
     this.submissionPdfRefreshToken = Date.now();
   }
 

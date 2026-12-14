@@ -74,7 +74,7 @@ const INVALID_FILE_MESSAGE_MS = 5000;
  * Lets a student choose one file per upload requirement, each in its own row and drop zone,
  * then sends all files together in one request (the same request the old file uploader makes).
  *
- * When `previousFilesUrl` is set (the task has been submitted before), the rows start with the
+ * When `previousFilesUrl` is set (the submission archive exists), the rows start with the
  * files from the last submission. With `requireChangedFile` (Fix & Resubmit), the upload stays
  * blocked until at least one file differs from it.
  */
@@ -88,7 +88,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   @Input() files: FileUploadSpec;
   @Input() url: string;
   @Input() payload?: unknown;
-  /** Address of the last submission's files; set when the task has been submitted before. */
+  /** Address of the last submission's files, if the archive is available. */
   @Input() previousFilesUrl?: string;
   /** Block the upload until at least one file differs from the last submission (Fix & Resubmit). */
   @Input() requireChangedFile = false;
@@ -146,6 +146,12 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
     if (changes['files'] && !changes['files'].firstChange) {
       this.createRows(changes['files'].currentValue);
       this.emitReadyState();
+    }
+
+    // Submission details may arrive after the modal opens.
+    const previousFiles = changes['previousFilesUrl'];
+    if (previousFiles && !previousFiles.firstChange && this.previousFilesUrl) {
+      void this.loadPreviousFiles(this.previousFilesUrl);
     }
   }
 
