@@ -20,10 +20,12 @@ import {
   Observable,
   catchError,
   combineLatest,
+  distinctUntilChanged,
   map,
   of,
   startWith,
   switchMap,
+  timer,
 } from 'rxjs';
 
 export const TUTORIAL_TIMETABLE_WEEK_OPTIONS = {weekStartsOn: 1} as const;
@@ -39,6 +41,7 @@ export type TutorialTimetableEvent = CalendarEvent<{
   campusBadge: TimetableCampusBadge;
   tutorialCount: number;
   tooltip: string;
+  highlighted?: boolean;
   onSelect?: () => void;
 }>;
 
@@ -59,6 +62,8 @@ export interface UnitTimetableTutorial {
   campus: string | null;
   campusName?: string | null;
   location: string;
+  meetingDay?: string;
+  meetingTime?: string;
   tutorName: string | null;
   startAt: string | null;
   endAt: string | null;
@@ -118,6 +123,7 @@ export class TutorialTimetableComponent {
   readonly week = input<TimetableWeek>();
   readonly loadWeek = input<(weekStart: string) => Observable<UnitTimetableTutorial[]>>();
   readonly weekChange = output<number>();
+  readonly studentActions = input<TemplateRef<unknown>>();
 
   private readonly dialog = inject(MatDialog);
   private readonly tutorialDetails = viewChild.required<TemplateRef<unknown>>('tutorialDetails');
@@ -197,9 +203,8 @@ export class TutorialTimetableComponent {
       const {unitCode, campus, campusName, startAt, endAt} = group[0];
       const start = new Date(startAt);
       const end = new Date(endAt);
-      const color = group.some((tutorial) => tutorial.highlighted)
-        ? HIGHLIGHTED_COLOUR
-        : MUTED_COLOUR;
+      const highlighted = group.some((tutorial) => tutorial.highlighted);
+      const color = highlighted ? HIGHLIGHTED_COLOUR : MUTED_COLOUR;
 
       events.push({
         start,
@@ -211,6 +216,7 @@ export class TutorialTimetableComponent {
           campus,
           campusBadge: {background: color.primary, color: '#fff'},
           tutorialCount: group.length,
+          highlighted,
           tooltip: timetableSlotTooltip(unitCode, campusName, group),
           onSelect: () => this.openSlot(group, start, end),
         },
@@ -230,14 +236,13 @@ export class TutorialTimetableComponent {
     };
   }
 
-  private openSlot(group: UnitTimetableTutorial[], start: Date, end: Date): void {
+  openSlot(group: UnitTimetableTutorial[], start?: Date, end?: Date): void {
     const tutorials = [...group].sort(
       (a, b) =>
         Number(b.highlighted) - Number(a.highlighted) ||
         a.abbreviation.localeCompare(b.abbreviation),
     );
-    const now = Date.now();
-    this.dialog.open(this.tutorialDetails(), {
+    const dialogRef = this.dialog.open(this.tutorialDetails(), {
       data: {
         tutorials,
         selected: signal<UnitTimetableTutorial | null>(
@@ -245,8 +250,18 @@ export class TutorialTimetableComponent {
         ),
         start,
         end,
-        endFormat: isSameDay(start, end) ? 'h:mm a' : 'EEEE d MMM, h:mm a',
-        inSession: start.getTime() <= now && now < end.getTime(),
+        endFormat: start && end && isSameDay(start, end) ? 'h:mm a' : 'EEEE d MMM, h:mm a',
+        inSession$:
+          start && end
+            ? timer(0, 1000).pipe(
+                map(() => {
+                  const now = Date.now();
+                  return start.getTime() <= now && now < end.getTime();
+                }),
+                distinctUntilChanged(),
+              )
+            : of(false),
+        close: (): void => dialogRef.close(),
       },
     });
   }

@@ -32,15 +32,48 @@
         <p class="mt-3 text-sm text-amber-800">
           No calendar time for
           @for (tutorial of timetable.unplaced; track tutorial.id; let last = $last) {
-            <span [class.font-semibold]="tutorial.highlighted">
-              {{ tutorial.abbreviation }}{{ last ? '' : ',' }}
-            </span>
+            @if (studentActions()) {
+              <button mat-button type="button" (click)="openSlot([tutorial])">
+                {{ tutorial.abbreviation }}{{ tutorial.highlighted ? ' · Enrolled' : '' }}
+              </button>
+            } @else {
+              <span [class.font-semibold]="tutorial.highlighted">
+                {{ tutorial.abbreviation }}{{ last ? '' : ',' }}
+              </span>
+            }
           }
         </p>
       }
     }
 
-    <mat-card appearance="outlined" class="timetable-calendar relative mt-4 overflow-hidden">
+    @if (studentActions()) {
+      <div aria-label="Tutorial slots" class="mt-4 grid gap-2 md:hidden">
+        @for (event of timetableWeek.events; track event) {
+          <button
+            mat-stroked-button
+            type="button"
+            [style.background-color]="event.color.secondary"
+            (click)="event.meta.onSelect()"
+          >
+            {{ event.start | date: 'EEE h:mm a' }}–{{ event.end | date: 'h:mm a' }} ·
+            {{ event.meta.tutorialCount }}
+            {{ event.meta.tutorialCount === 1 ? 'class' : 'classes' }}
+            @if (event.meta.campus) {
+              · {{ event.meta.campus }}
+            }
+            @if (event.meta.highlighted) {
+              · Enrolled
+            }
+          </button>
+        }
+      </div>
+    }
+
+    <mat-card
+      appearance="outlined"
+      class="timetable-calendar relative mt-4 overflow-hidden"
+      [class]="studentActions() ? 'max-md:hidden!' : ''"
+    >
       @if (timetableWeek.loading) {
         <mat-progress-bar class="absolute! inset-x-0 top-0 z-10" mode="indeterminate" />
       }
@@ -119,10 +152,12 @@
     {{ details.tutorials.length === 1 ? tutorial.abbreviation : 'Tutorials in this slot' }}
   </h2>
   <mat-dialog-content>
-    <p class="mb-3">
-      {{ details.start | date: 'EEEE d MMM, h:mm a' }} –
-      {{ details.end | date: details.endFormat }}
-    </p>
+    @if (details.start) {
+      <p class="mb-3">
+        {{ details.start | date: 'EEEE d MMM, h:mm a' }} –
+        {{ details.end | date: details.endFormat }}
+      </p>
+    }
 
     @if (details.tutorials.length > 1) {
       <div aria-label="Tutorials in this slot" class="mb-4 grid gap-2" role="group">
@@ -137,6 +172,9 @@
             (click)="details.selected.set(option)"
           >
             <span class="block font-medium">{{ option.abbreviation }}</span>
+            @if (studentActions() && option.highlighted) {
+              <span class="block text-sm">Enrolled</span>
+            }
             @if (option.tutorName) {
               <span class="block text-sm">{{ option.tutorName }}</span>
             }
@@ -152,7 +190,14 @@
       @if (details.tutorials.length > 1) {
         <h3 class="mb-2">{{ tutorial.abbreviation }}</h3>
       }
+      @if (studentActions() && tutorial.highlighted) {
+        <p class="mb-2 font-medium text-blue-700">Enrolled</p>
+      }
       <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2">
+        @if (!details.start && (tutorial.meetingDay || tutorial.meetingTime)) {
+          <dt class="font-medium">Schedule</dt>
+          <dd class="m-0">{{ tutorial.meetingDay }} {{ tutorial.meetingTime }}</dd>
+        }
         @if (tutorial.campusName || tutorial.campus) {
           <dt class="font-medium">Campus</dt>
           <dd class="m-0">{{ tutorial.campusName || tutorial.campus }}</dd>
@@ -172,8 +217,7 @@
         @if (tutorial.numStudents !== null) {
           <dt class="font-medium">Enrolled</dt>
           <dd class="m-0">
-            {{ tutorial.numStudents
-            }}{{ tutorial.capacity !== null ? ' / ' + tutorial.capacity : '' }}
+            {{ tutorial.numStudents }}{{ tutorial.capacity >= 0 ? ' / ' + tutorial.capacity : '' }}
           </dd>
         }
       </dl>
@@ -181,8 +225,18 @@
   </mat-dialog-content>
   <mat-dialog-actions align="end">
     <button mat-button mat-dialog-close type="button">Close</button>
-    @if (tutorial && details.inSession) {
-      <button disabled mat-flat-button type="button">Enter room</button>
+    @if (tutorial) {
+      @let inSession = details.inSession$ | async;
+      @if (studentActions(); as actions) {
+        <ng-container
+          *ngTemplateOutlet="
+            actions;
+            context: {$implicit: tutorial, inSession, close: details.close}
+          "
+        />
+      } @else if (inSession) {
+        <button disabled mat-flat-button type="button">Enter room</button>
+      }
     }
   </mat-dialog-actions>
 </ng-template>

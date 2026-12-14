@@ -80,8 +80,7 @@
           <mat-icon aria-label="Groups list icon" fontIcon="groups"></mat-icon> Groups List
         </button>
         <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'tutorials']">
-          <mat-icon aria-label="Tutorial List icon" fontIcon="meeting_room"></mat-icon> Tutorial
-          List
+          <mat-icon aria-hidden="true" fontIcon="meeting_room"></mat-icon> Tutorials
         </button>
       }
       @if (unitRole && currentView === 'UNIT') {

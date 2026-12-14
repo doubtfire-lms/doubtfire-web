@@ -428,7 +428,7 @@ export const routes: Routes = [
             data: {task: 'Portfolio Creation'},
           },
           {path: 'groups', component: ProjectGroupsStateComponent, data: {task: 'Groups List'}},
-          {path: 'tutorials', component: TutorialsComponent, data: {task: 'Tutorial List'}},
+          {path: 'tutorials', component: TutorialsComponent, data: {task: 'Tutorials'}},
         ],
       },
     ],
