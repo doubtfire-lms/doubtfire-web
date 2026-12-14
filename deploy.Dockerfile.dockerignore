@@ -1,0 +1,17 @@
+# Only send production build inputs to BuildKit.
+*
+!.browserslistrc
+!.gitignore
+!.postcssrc.json
+!angular.json
+!JPlag-Report-Viewer
+!nginx.conf
+!ngsw-config.json
+!package.json
+!package-lock.json
+!scripts
+!src
+!tailwind.config.js
+!tsconfig.json
+**/.git
+**/.DS_Store
