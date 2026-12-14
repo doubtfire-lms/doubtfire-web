@@ -98,22 +98,29 @@ describe('TaskStatusCardComponent', () => {
     expect(component.isAutomaticPortfolioStatus('assess_in_portfolio')).toBe(true);
   });
 
-  it('shows the shared status and ignores a Need help selection in the module', () => {
-    const triggerTransition = vi.fn();
-    component.task = {
-      status: 'ready_for_feedback',
-      unit: {learningModule: true},
-      triggerTransition,
-    } as unknown as Task;
+  it.each([
+    {context: 'the module', learningModule: true, historicalModuleTask: false},
+    {context: 'a closed teaching unit', learningModule: false, historicalModuleTask: true},
+  ])(
+    'shows the current status and ignores a Need help selection in $context',
+    ({learningModule, historicalModuleTask}) => {
+      const triggerTransition = vi.fn();
+      component.task = Object.assign(new Task(), {
+        project: {unit: {learningModule}},
+        historicalModuleTask,
+        triggerTransition,
+      });
+      component.task.status = 'ready_for_feedback';
 
-    component.reapplyTriggers();
+      component.reapplyTriggers();
 
-    expect(component.triggers).toEqual([]);
+      expect(component.triggers).toEqual([]);
 
-    const select = {value: 'need_help'} as MatSelect;
-    component.triggerTransition(new MatSelectChange(select, 'need_help'));
+      const select = {value: 'need_help'} as MatSelect;
+      component.triggerTransition(new MatSelectChange(select, 'need_help'));
 
-    expect(select.value).toBe('ready_for_feedback');
-    expect(triggerTransition).not.toHaveBeenCalled();
-  });
+      expect(select.value).toBe('ready_for_feedback');
+      expect(triggerTransition).not.toHaveBeenCalled();
+    },
+  );
 });
