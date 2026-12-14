@@ -1,0 +1,8 @@
+// Let ng-charts handle highlighting when a flow or grade is hovered.
+:host ::ng-deep .sankey:not(:has(.link:hover, .node:hover)) .link path {
+  stroke-opacity: 0.25;
+
+  &[stroke^='url('] {
+    stroke-opacity: 0.6;
+  }
+}

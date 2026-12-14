@@ -10,6 +10,7 @@ const gradeColor = piecewise(interpolateHsl, ['#0079D8', '#0D9488', '#D97706', '
 @Component({
   selector: 'f-target-grade-sankey',
   templateUrl: './target-grade-sankey.component.html',
+  styleUrl: './target-grade-sankey.component.scss',
   standalone: false,
 })
 export class TargetGradeSankeyComponent implements OnChanges {
