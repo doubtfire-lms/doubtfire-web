@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-4](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-3...v11.2.0-4) (2026-12-14)
+
+
+### Features
+
+* add fixed and automatic layout options to the target grade Sankey chart ([46856e2](https://github.com/b0ink/doubtfire-deploy/commit/46856e243c41ea05eabbcfe6d6017817dc17a755))
+
 ## [11.2.0-3](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-2...v11.2.0-3) (2026-12-14)
 
 
