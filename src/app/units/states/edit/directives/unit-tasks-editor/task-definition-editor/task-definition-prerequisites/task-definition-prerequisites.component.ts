@@ -43,7 +43,6 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   selectedTaskPrerequisite: TaskDefinition | null = null;
   searchCtrl = new FormControl('');
 
-  // All other task definitions in the unit (exclude the current one)
   filteredTaskDefs: TaskDefinition[] = [];
 
   public readonly STATES: Partial<Record<TaskStatusEnum, number>> = {
@@ -168,8 +167,8 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
       return;
     }
     this.filteredTaskDefs = this.taskDefinition.unit.taskDefinitionCache.currentValues
-      // Hide self from the list
-      .filter((td) => td.id !== this.taskDefinition.id)
+      // Only the module author can set prerequisites between module tasks.
+      .filter((td) => td.id !== this.taskDefinition.id && !td.moduleTaskDefinitionId)
       // Hide tasks already added as a prerequisite
       .filter(
         (td) =>
@@ -206,7 +205,7 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
       return this.alertService.error('Invalid task definition', 6000);
     }
 
-    if (!selectedTaskPrerequisite) {
+    if (!selectedTaskPrerequisite?.id || selectedTaskPrerequisite.moduleTaskDefinitionId) {
       return this.alertService.error(
         'Please select a task definition to add as a prerequisite',
         6000,
