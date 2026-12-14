@@ -1,12 +1,16 @@
 import {SankeyData} from '@glitchtip/ng-charts';
+import {interpolateHsl, piecewise} from 'd3';
 import {Component, Input, OnChanges} from '@angular/core';
 import {TaskCompletionSnapshot} from 'src/app/api/models/doubtfire-model';
 import {Unit} from 'src/app/api/models/unit';
-import {getLastSnapshotByWeek, shouldIncludeSnapshot} from '../chart-data-helpers';
+import {shouldIncludeSnapshot} from '../chart-data-helpers';
+
+const gradeColor = piecewise(interpolateHsl, ['#0079D8', '#0D9488', '#D97706', '#DC2626']);
 
 @Component({
   selector: 'f-target-grade-sankey',
   templateUrl: './target-grade-sankey.component.html',
+  styleUrl: './target-grade-sankey.component.scss',
   standalone: false,
 })
 export class TargetGradeSankeyComponent implements OnChanges {
@@ -16,17 +20,25 @@ export class TargetGradeSankeyComponent implements OnChanges {
 
   data: SankeyData = [];
   weeks: string[] = [];
+  gradeOrder: string[] = [];
   hasChartData = false;
   private readonly sourceTotals: Map<string, number> = new Map();
-
-  readonly colorScheme = {
-    domain: ['#0079D8'],
-  };
+  private readonly gradeColors: Map<string, string> = new Map();
 
   ngOnChanges(): void {
     if (!this.unit) {
       return;
     }
+
+    // Use the full grade scale so filtering a campus never changes a grade's colour.
+    this.gradeOrder = [...this.unit.gradeValues]
+      .sort((a, b) => a - b)
+      .map((grade) => this.unit.gradeLabel(grade));
+    this.gradeColors.clear();
+    this.gradeOrder.forEach((label, index) => {
+      const position = index / Math.max(this.gradeOrder.length - 1, 1);
+      this.gradeColors.set(label, gradeColor(position));
+    });
 
     const snapshots = this.snapshots
       .filter((snapshot) => !snapshot.placeholder && shouldIncludeSnapshot(this.unit, snapshot))
@@ -35,85 +47,37 @@ export class TargetGradeSankeyComponent implements OnChanges {
     this.hasChartData = this.data.length > 0;
   }
 
-  private gradeCounts(snapshot: TaskCompletionSnapshot): Record<string, number> | undefined {
-    if (this.campusFilter === 'all') {
-      return snapshot.target_grade_student_counts;
-    }
-
-    return Object.fromEntries(
-      Object.entries(snapshot.target_grade_campus_student_counts ?? {}).map(([grade, campuses]) => [
-        grade,
-        campuses[this.campusFilter] ?? 0,
-      ]),
-    );
-  }
-
   private buildSankeyData(snapshots: TaskCompletionSnapshot[]): SankeyData {
-    const snapshotsByWeek = getLastSnapshotByWeek(this.unit, snapshots);
-
-    const weeklySnapshots = [...snapshotsByWeek.entries()].filter(
-      ([, snapshot]) => snapshot.target_grade_student_counts,
-    );
-    this.weeks = weeklySnapshots.map(([week]) => week);
-    this.sourceTotals.clear();
+    const timestamps = new Set(snapshots.map((snapshot) => snapshot.snapshot_timestamp));
+    const weeks: Set<string> = new Set();
     const links: SankeyData = [];
+    this.sourceTotals.clear();
 
-    for (let index = 1; index < weeklySnapshots.length; index += 1) {
-      const [sourceWeek, sourceSnapshot] = weeklySnapshots[index - 1];
-      const [targetWeek, targetSnapshot] = weeklySnapshots[index];
-      links.push(...this.buildWeekLinks(sourceWeek, sourceSnapshot, targetWeek, targetSnapshot));
+    for (const snapshot of snapshots) {
+      const transitions = snapshot.target_grade_transitions;
+      if (!transitions || !timestamps.has(transitions.from_timestamp)) {
+        continue;
+      }
+
+      const sourceWeek = `Week ${transitions.from_week}`;
+      const targetWeek = `Week ${transitions.to_week}`;
+      const counts =
+        this.campusFilter === 'all'
+          ? transitions.all
+          : (transitions.campuses[this.campusFilter] ?? {});
+
+      for (const [sourceGrade, targets] of Object.entries(counts)) {
+        weeks.add(sourceWeek);
+        weeks.add(targetWeek);
+        const total = Object.values(targets).reduce((sum, count) => sum + count, 0);
+        this.sourceTotals.set(`${sourceWeek}|${this.gradeLabel(sourceGrade)}`, total);
+        for (const [targetGrade, count] of Object.entries(targets)) {
+          this.addLink(links, sourceWeek, sourceGrade, targetWeek, targetGrade, count);
+        }
+      }
     }
 
-    return links;
-  }
-
-  private buildWeekLinks(
-    sourceWeek: string,
-    sourceSnapshot: TaskCompletionSnapshot,
-    targetWeek: string,
-    targetSnapshot: TaskCompletionSnapshot,
-  ): SankeyData {
-    const sourceCounts = new Map(
-      Object.entries(this.gradeCounts(sourceSnapshot) ?? {}).map(([grade, count]) => [
-        grade,
-        Number(count),
-      ]),
-    );
-    const targetCounts = new Map(
-      Object.entries(this.gradeCounts(targetSnapshot) ?? {}).map(([grade, count]) => [
-        grade,
-        Number(count),
-      ]),
-    );
-    const links: SankeyData = [];
-
-    sourceCounts.forEach((count, grade) => {
-      this.sourceTotals.set(`${sourceWeek}|${this.gradeLabel(grade)}`, count);
-    });
-
-    const remainingSource = new Map(sourceCounts);
-    const remainingTarget = new Map(targetCounts);
-    sourceCounts.forEach((count, grade) => {
-      const unchanged = Math.min(count, targetCounts.get(grade) ?? 0);
-      this.addLink(links, sourceWeek, grade, targetWeek, grade, unchanged);
-      remainingSource.set(grade, count - unchanged);
-      remainingTarget.set(grade, (targetCounts.get(grade) ?? 0) - unchanged);
-    });
-
-    remainingSource.forEach((sourceCount, sourceGrade) => {
-      let remaining = sourceCount;
-      remainingTarget.forEach((targetCount, targetGrade) => {
-        if (remaining <= 0 || targetCount <= 0) {
-          return;
-        }
-
-        const moved = Math.min(remaining, targetCount);
-        this.addLink(links, sourceWeek, sourceGrade, targetWeek, targetGrade, moved);
-        remaining -= moved;
-        remainingTarget.set(targetGrade, targetCount - moved);
-      });
-    });
-
+    this.weeks = [...weeks];
     return links;
   }
 
@@ -138,6 +102,9 @@ export class TargetGradeSankeyComponent implements OnChanges {
     const separatorIndex = nodeName.indexOf('|');
     return separatorIndex === -1 ? nodeName : nodeName.slice(separatorIndex + 1);
   };
+
+  nodeColor = (nodeName: string): string =>
+    this.gradeColors.get(this.formatNodeLabel(nodeName)) ?? '#64748B';
 
   formatTooltip = (model: {name?: string; source?: string; target?: string}): string => {
     if (model.source && model.target) {

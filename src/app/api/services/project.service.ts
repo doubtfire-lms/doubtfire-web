@@ -1,7 +1,7 @@
 import {CachedEntityService, MappingProcess, RequestOptions} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {Observable} from 'rxjs';
+import {Observable, tap} from 'rxjs';
 import {
   CampusService,
   Project,
@@ -295,6 +295,7 @@ export class ProjectService extends CachedEntityService<Project> {
 
     if (recordAttendance) {
       options.params = {record_attendance: true};
+      return super.fetch(proj, options).pipe(tap((project) => project.engagementCache.clear()));
     }
 
     if (useFetch) {

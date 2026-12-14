@@ -24,6 +24,7 @@ import {
 import {GroupService} from './group.service';
 import {MappingFunctions} from './mapping-fn';
 import {TaskDefinitionService} from './task-definition.service';
+import {TaskPrerequisiteService} from './task-prerequisite.service';
 import {UnitContentLinkService} from './unit-content-link.service';
 import {UnitDefinitionService} from './unit-definition.service';
 import {UnitRoleService} from './unit-role.service';
@@ -84,6 +85,7 @@ export class UnitService extends CachedEntityService<Unit> {
     private groupSetService: GroupSetService,
     private groupService: GroupService,
     private unitContentLinkService: UnitContentLinkService,
+    private taskPrerequisiteService: TaskPrerequisiteService,
   ) {
     super(httpClient, API_URL);
 
@@ -284,7 +286,7 @@ export class UnitService extends CachedEntityService<Unit> {
         keys: 'taskDefinitions',
         toEntityOp: (data, key, unit) => {
           let seq: number = 0;
-          data['task_definitions'].forEach((taskDefinitionJson: object) => {
+          data[key].forEach((taskDefinitionJson: object) => {
             const td = unit.taskDefinitionCache.getOrCreate(
               taskDefinitionJson['id'],
               this.taskDefinitionService,
@@ -293,6 +295,16 @@ export class UnitService extends CachedEntityService<Unit> {
             );
             td.seq = seq++;
           });
+
+          // A prerequisite can refer to a definition later in the response.
+          for (const definition of data[key]) {
+            if (definition.task_prerequisites) {
+              this.taskPrerequisiteService.cacheForTask(
+                unit.taskDef(definition.id),
+                definition.task_prerequisites,
+              );
+            }
+          }
         },
       },
       {

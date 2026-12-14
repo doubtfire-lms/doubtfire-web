@@ -1392,22 +1392,9 @@ export class Task extends Entity {
       return false;
     }
 
-    const prereqs = this.definition.taskPrerequisitesCache.currentValues;
-    if (!prereqs.length) {
-      return false;
-    }
-
-    for (const prerequisiteLink of prereqs) {
-      const prerequisiteTask = prerequisiteLink.prerequisite;
-      const task = this.project.tasks.find((t) => t.definition.id === prerequisiteTask.id);
-
-      // If the task doesnt exist or its state has not met the minimum require state, block submission
-      if (!task || !prerequisiteLink.hasMetRequiredState(this.project)) {
-        return true;
-      }
-    }
-
-    return false;
+    return this.definition.taskPrerequisitesCache.currentValues.some(
+      (link) => !link.hasMetRequiredState(this.project),
+    );
   }
 
   public moderateFeedback(

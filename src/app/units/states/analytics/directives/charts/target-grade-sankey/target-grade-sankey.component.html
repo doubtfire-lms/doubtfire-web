@@ -2,8 +2,8 @@
   <mat-card-header>
     <mat-card-title>Target grade changes</mat-card-title>
     <mat-card-subtitle>
-      Net weekly change in how many students picked each target grade; individual moves are
-      estimated. Filtered by campus only.
+      Compares each student's target grade in the last snapshot of each week. Only students present
+      in both snapshots are counted. Filtered by campus only.
     </mat-card-subtitle>
   </mat-card-header>
 
@@ -17,17 +17,18 @@
       <div class="h-150">
         <ng-charts-sankey
           [animations]="false"
-          [gradient]="false"
+          [customColors]="nodeColor"
+          [fSankeyGradeOrder]="gradeOrder"
+          [gradient]="true"
           [labelFormatting]="formatNodeLabel"
           [results]="data"
-          [scheme]="$any(colorScheme)"
           [showLabels]="true"
           [tooltipDisabled]="false"
           [truncateLabels]="false"
         >
           <ng-template #tooltipTemplate let-model="model">
             <div>{{ formatTooltip(model) }}</div>
-            <div>{{ model.value }} students</div>
+            <div>{{ model.value }} {{ model.value === 1 ? 'student' : 'students' }}</div>
             @if (model.source) {
               <div>{{ formatTooltipPercentage(model) }}</div>
             }
@@ -37,7 +38,7 @@
     </div>
   } @else if (snapshots.length) {
     <div class="flex h-40 items-center justify-center text-slate-600">
-      Needs at least two weeks of snapshots.
+      A comparison needs students with a recorded target grade in two weekly snapshots.
     </div>
   } @else {
     <div class="flex h-125 items-center justify-center">

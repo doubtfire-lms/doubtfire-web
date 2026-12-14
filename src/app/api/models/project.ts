@@ -86,6 +86,7 @@ export class Project extends Entity {
   public constructor(unit?: Unit) {
     super();
     this.unit = unit;
+    this.engagementCache.cacheExpiryMilliseconds = 15 * 60 * 1000;
   }
 
   public get myRole(): string {

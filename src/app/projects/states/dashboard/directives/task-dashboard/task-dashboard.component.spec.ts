@@ -1,8 +1,8 @@
-import {beforeEach, describe, expect, it} from 'vitest';
-import {NO_ERRORS_SCHEMA} from '@angular/core';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {NO_ERRORS_SCHEMA, SimpleChange} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {ActivatedRoute, provideRouter} from '@angular/router';
-import {EMPTY} from 'rxjs';
+import {BehaviorSubject, EMPTY} from 'rxjs';
 import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskService} from 'src/app/api/services/task.service';
 import {UserService} from 'src/app/api/services/user.service';
@@ -26,7 +26,7 @@ describe('TaskDashboardComponent', () => {
         {provide: FileDownloaderService, useValue: emptyProvider},
         {provide: ActivatedRoute, useValue: emptyProvider},
         {provide: UserService, useValue: emptyProvider},
-        {provide: SelectedTaskService, useValue: emptyProvider},
+        {provide: SelectedTaskService, useValue: {currentView$: new BehaviorSubject(null)}},
       ],
       schemas: [NO_ERRORS_SCHEMA],
     })
@@ -41,6 +41,19 @@ describe('TaskDashboardComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('requests submission details once when the task changes', () => {
+    const task = {
+      definition: {getTaskPDFUrl: vi.fn()},
+      submissionPreviewUrl: vi.fn(),
+      submissionUrl: vi.fn(),
+      submittedFilesUrl: vi.fn(),
+      getSubmissionDetails: vi.fn(() => EMPTY),
+    };
+
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
+    expect(task.getSubmissionDetails).toHaveBeenCalledOnce();
   });
 
   it('allows the task tutor to open their own moderation notes', () => {

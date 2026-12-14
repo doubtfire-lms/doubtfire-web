@@ -65,6 +65,7 @@ describe('TaskCommentsViewerComponent', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -94,7 +95,7 @@ describe('TaskCommentsViewerComponent', () => {
     component.commentsVisible = true;
     component.ngOnChanges({commentsVisible: new SimpleChange(false, true, false)});
     expect(fetchComments).toHaveBeenCalledOnce();
-    expect(fetchComments).toHaveBeenCalledWith(task, true, true);
+    expect(fetchComments).toHaveBeenCalledWith(task, true);
   });
 
   it('fetches once on reopening after live events arrive while comments are collapsed', () => {
@@ -108,7 +109,7 @@ describe('TaskCommentsViewerComponent', () => {
     const fetchComments = vi.spyOn(component, 'fetchComments').mockImplementation(() => undefined);
     component.task = task;
     component.ngOnChanges({task: new SimpleChange(null, task, true)});
-    expect(fetchComments).toHaveBeenCalledWith(task, true, true);
+    expect(fetchComments).toHaveBeenCalledWith(task, true);
     fetchComments.mockClear();
 
     component.commentsVisible = false;
@@ -121,7 +122,7 @@ describe('TaskCommentsViewerComponent', () => {
     component.commentsVisible = true;
     component.ngOnChanges({commentsVisible: new SimpleChange(false, true, false)});
     expect(fetchComments).toHaveBeenCalledOnce();
-    expect(fetchComments).toHaveBeenCalledWith(task, false, false);
+    expect(fetchComments).toHaveBeenCalledWith(task, false);
 
     component.commentsVisible = false;
     component.ngOnChanges({commentsVisible: new SimpleChange(true, false, false)});
@@ -142,7 +143,7 @@ describe('TaskCommentsViewerComponent', () => {
     hidden.mockReturnValue(false);
     document.dispatchEvent(new Event('visibilitychange'));
     expect(fetchComments).toHaveBeenCalledOnce();
-    expect(fetchComments).toHaveBeenCalledWith(task, true, true);
+    expect(fetchComments).toHaveBeenCalledWith(task, true);
   });
 
   it('defers live comments while hidden and drops the pending fetch if the viewer closes', () => {
@@ -168,7 +169,7 @@ describe('TaskCommentsViewerComponent', () => {
     hidden.mockReturnValue(false);
     document.dispatchEvent(new Event('visibilitychange'));
     expect(fetchComments).toHaveBeenCalledOnce();
-    expect(fetchComments).toHaveBeenCalledWith(task, false, false);
+    expect(fetchComments).toHaveBeenCalledWith(task, false);
 
     hidden.mockReturnValue(true);
     document.dispatchEvent(new Event('visibilitychange'));
@@ -210,13 +211,15 @@ describe('TaskCommentsViewerComponent', () => {
     expect(fetchComments).not.toHaveBeenCalled();
   });
 
-  it('loads unit and task feedback templates for staff', () => {
+  it('refreshes cached comments once and only loads staff templates on demand', () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     const project = {
       id: 5,
       unit: {id: 20, currentUserIsStaff: true},
     } as Project;
     const task = {
-      comments: [],
+      comments: [{id: 7}],
       definition: {id: 310},
       project,
       unit: project.unit,
@@ -228,10 +231,15 @@ describe('TaskCommentsViewerComponent', () => {
       },
       refreshCommentData: vi.fn(),
     } as unknown as Task;
-    component.project = project;
+    component.task = task;
+    component.ngOnChanges({task: new SimpleChange(null, task, true)});
 
-    component.fetchComments(task, false);
+    expect(component.loading).toBe(false);
+    vi.advanceTimersByTime(200);
+    expect(taskCommentServiceStub.fetchAll).toHaveBeenCalledOnce();
+    expect(feedbackTemplateServiceStub.query).not.toHaveBeenCalled();
 
+    component.loadFeedbackTemplates();
     expect(feedbackTemplateServiceStub.query).toHaveBeenCalledWith(
       {contextType: 'units', contextId: 20},
       {},
