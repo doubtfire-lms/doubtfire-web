@@ -130,7 +130,9 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   public resetViewPreferences(): void {
-    this.viewPreferences = {...DEFAULT_VIEW_PREFERENCES};
+    this.viewPreferences = this.project
+      ? {...DEFAULT_VIEW_PREFERENCES}
+      : {...this.viewPreferences, sortBy: 'default', sortDirection: 'asc'};
     this.persistViewPreferences();
     this.applyFilters();
   }
@@ -162,14 +164,16 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   public get activeViewPreferenceCount(): number {
     return (
       (this.viewPreferences.sortBy !== 'default' ? 1 : 0) +
-      (this.viewPreferences.hideCompleted ? 1 : 0)
+      (this.project && this.viewPreferences.hideCompleted ? 1 : 0)
     );
   }
 
   public get hasModifiedViewPreferences(): boolean {
     return (
       this.activeViewPreferenceCount > 0 ||
-      this.viewPreferences.showBeyondTargetGrade !== DEFAULT_VIEW_PREFERENCES.showBeyondTargetGrade
+      (!!this.project &&
+        this.viewPreferences.showBeyondTargetGrade !==
+          DEFAULT_VIEW_PREFERENCES.showBeyondTargetGrade)
     );
   }
 

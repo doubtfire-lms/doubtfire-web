@@ -145,26 +145,27 @@
               }
             </div>
 
-            <div class="mb-1 text-xs font-bold tracking-normal text-gray-500 uppercase">
-              Filters
-            </div>
-            <div class="flex flex-col gap-1">
-              <mat-checkbox
-                color="primary"
-                [ngModel]="viewPreferences.hideCompleted"
-                (ngModelChange)="toggleHideCompleted($event)"
-              >
-                Hide completed tasks
-              </mat-checkbox>
-              <mat-checkbox
-                color="primary"
-                [disabled]="!project"
-                [ngModel]="viewPreferences.showBeyondTargetGrade"
-                (ngModelChange)="toggleShowBeyondTargetGrade($event)"
-              >
-                Show tasks beyond target grade
-              </mat-checkbox>
-            </div>
+            @if (project) {
+              <div class="mb-1 text-xs font-bold tracking-normal text-gray-500 uppercase">
+                Filters
+              </div>
+              <div class="flex flex-col gap-1">
+                <mat-checkbox
+                  color="primary"
+                  [ngModel]="viewPreferences.hideCompleted"
+                  (ngModelChange)="toggleHideCompleted($event)"
+                >
+                  Hide completed tasks
+                </mat-checkbox>
+                <mat-checkbox
+                  color="primary"
+                  [ngModel]="viewPreferences.showBeyondTargetGrade"
+                  (ngModelChange)="toggleShowBeyondTargetGrade($event)"
+                >
+                  Show tasks beyond target grade
+                </mat-checkbox>
+              </div>
+            }
 
             <div class="mt-2 flex items-center justify-end gap-2 text-xs text-gray-500">
               <button
