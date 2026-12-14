@@ -19,6 +19,7 @@ export class TargetGradeSankeyComponent implements OnChanges {
 
   data: SankeyData = [];
   weeks: string[] = [];
+  gradeOrder: string[] = [];
   hasChartData = false;
   private readonly sourceTotals: Map<string, number> = new Map();
   private readonly gradeColors: Map<string, string> = new Map();
@@ -29,11 +30,13 @@ export class TargetGradeSankeyComponent implements OnChanges {
     }
 
     // Use the full grade scale so filtering a campus never changes a grade's colour.
-    const grades = [...this.unit.gradeValues].sort((a, b) => a - b);
+    this.gradeOrder = [...this.unit.gradeValues]
+      .sort((a, b) => a - b)
+      .map((grade) => this.unit.gradeLabel(grade));
     this.gradeColors.clear();
-    grades.forEach((grade, index) => {
-      const position = index / Math.max(grades.length - 1, 1);
-      this.gradeColors.set(this.unit.gradeLabel(grade), gradeColor(position));
+    this.gradeOrder.forEach((label, index) => {
+      const position = index / Math.max(this.gradeOrder.length - 1, 1);
+      this.gradeColors.set(label, gradeColor(position));
     });
 
     const snapshots = this.snapshots

@@ -1,5 +1,11 @@
+import {SankeyComponent} from '@glitchtip/ng-charts';
 import {describe, expect, it} from 'vitest';
+import {TestBed} from '@angular/core/testing';
+import {MatCardModule} from '@angular/material/card';
+import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
+import {By} from '@angular/platform-browser';
 import {Unit} from 'src/app/api/models/unit';
+import {SankeyGradeOrderDirective} from './sankey-grade-order.directive';
 import {TargetGradeSankeyComponent} from './target-grade-sankey.component';
 
 function chart(): TargetGradeSankeyComponent {
@@ -34,6 +40,33 @@ function chart(): TargetGradeSankeyComponent {
 }
 
 describe('TargetGradeSankeyComponent', () => {
+  it('keeps each week in numeric grade order even when every student switches grades', async () => {
+    await TestBed.configureTestingModule({
+      imports: [MatCardModule, MatProgressSpinnerModule, SankeyComponent],
+      declarations: [TargetGradeSankeyComponent, SankeyGradeOrderDirective],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TargetGradeSankeyComponent);
+    const {snapshots} = chart();
+    snapshots[1].target_grade_transitions.all = {0: {10: 5}, 4: {0: 5}, 10: {4: 5}};
+    fixture.componentRef.setInput('unit', {
+      weekNumber: () => 1,
+      gradeValues: [10, 0, 4],
+      gradeLabel: (grade: number) => ({0: 'Pass', 4: 'Credit', 10: 'High Distinction'})[grade],
+    });
+    fixture.componentRef.setInput('snapshots', snapshots);
+    fixture.detectChanges();
+
+    const sankey: SankeyComponent = fixture.debugElement.query(
+      By.directive(SankeyComponent),
+    ).componentInstance;
+    for (const week of ['Week 1', 'Week 2']) {
+      const column = sankey.nodeRects
+        .filter((rect) => rect.originalLabel.startsWith(`${week}|`))
+        .sort((a, b) => a.y - b.y);
+      expect(column.map((rect) => rect.label)).toEqual(['Pass', 'Credit', 'High Distinction']);
+    }
+  });
+
   it('colours the full grade scale by value across weeks and campus filters', () => {
     const component = chart();
     component.unit = {
