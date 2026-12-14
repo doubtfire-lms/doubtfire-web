@@ -1,26 +1,17 @@
-<div class="timetable px-4 pb-6">
-  <div class="flex flex-wrap items-end justify-between gap-4">
-    <div class="mt-6">
-      <h1 class="mb-0.5">Timetable</h1>
-      <p class="mb-0">
-        Tutorials in active units this teaching period · times in {{ timezoneLabel }}
-      </p>
-    </div>
-
-    <div class="flex items-center gap-1">
-      <button aria-label="Previous week" mat-icon-button type="button" (click)="changeWeek(-1)">
-        <mat-icon>chevron_left</mat-icon>
-      </button>
-      <span class="min-w-44 text-center text-sm font-medium text-gray-700">
-        {{ weekStart | date: 'd MMM' }} – {{ weekEnd | date: 'd MMM yyyy' }}
-      </span>
-      <button aria-label="Next week" mat-icon-button type="button" (click)="changeWeek(1)">
-        <mat-icon>chevron_right</mat-icon>
-      </button>
-      <button mat-stroked-button type="button" [disabled]="isCurrentWeek" (click)="changeWeek(0)">
-        This week
-      </button>
-    </div>
+<f-tutorial-timetable
+  [dayEndHour]="dayEndHour"
+  [dayStartHour]="dayStartHour"
+  [events]="events"
+  [excludeDays]="excludeDays"
+  [loading]="loading"
+  [viewDate]="viewDate"
+  (weekChange)="changeWeek($event)"
+>
+  <div class="mt-6" timetableHeading>
+    <h1 class="mb-0.5">Timetable</h1>
+    <p class="mb-0">
+      Tutorials in active units this teaching period · times in {{ timezoneLabel }}
+    </p>
   </div>
 
   @if (status) {
@@ -155,55 +146,4 @@
       </div>
     }
   </div>
-
-  <mat-card appearance="outlined" class="timetable-calendar relative mt-4 overflow-hidden">
-    @if (loading) {
-      <mat-progress-bar class="absolute! inset-x-0 top-0 z-10" mode="indeterminate" />
-    }
-
-    <ng-template #slotTemplate let-weekEvent="weekEvent">
-      <div
-        class="timetable-slot"
-        matTooltipClass="timetable-tooltip"
-        matTooltipPosition="right"
-        [matTooltip]="slotTooltip(weekEvent.event)"
-        [style.background-color]="weekEvent.event.color.secondary"
-        [style.border-left-color]="weekEvent.event.color.primary"
-      >
-        <div class="flex items-start justify-between gap-1">
-          <span class="truncate font-medium" [style.color]="weekEvent.event.color.primary">
-            {{ weekEvent.event.meta.unitLabel }}
-          </span>
-          @if (weekEvent.event.meta.campus) {
-            <span
-              class="shrink-0 rounded px-1.5 text-[10px] leading-4 font-medium"
-              [style.background-color]="weekEvent.event.meta.campusBadge.background"
-              [style.color]="weekEvent.event.meta.campusBadge.color"
-              >{{ weekEvent.event.meta.campus }}</span
-            >
-          }
-        </div>
-        <div class="truncate text-gray-700">
-          {{ weekEvent.event.start | date: 'h:mm' }}–{{ weekEvent.event.end | date: 'h:mm a' }}
-        </div>
-        <div class="truncate text-gray-500">
-          {{ weekEvent.event.meta.tutorials.length }}
-          {{ weekEvent.event.meta.tutorials.length === 1 ? 'class' : 'classes' }}
-        </div>
-      </div>
-    </ng-template>
-
-    <mwl-calendar-week-view
-      [dayEndHour]="dayEndHour"
-      [dayEndMinute]="59"
-      [dayStartHour]="dayStartHour"
-      [eventTemplate]="slotTemplate"
-      [events]="events"
-      [excludeDays]="excludeDays"
-      [hourSegmentHeight]="24"
-      [hourSegments]="2"
-      [viewDate]="viewDate"
-      [weekStartsOn]="1"
-    />
-  </mat-card>
-</div>
+</f-tutorial-timetable>

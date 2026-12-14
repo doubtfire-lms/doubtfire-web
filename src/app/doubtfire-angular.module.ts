@@ -251,6 +251,7 @@ import {SubmissionFileUploadComponent} from './common/submission-file-upload/sub
 import {SubmissionFilesDownloadComponent} from './common/submission-files-download/submission-files-download.component';
 import {SuccessCloseComponent} from './common/success-close/success-close.component';
 import {TaskFileViewerComponent} from './common/task-file-viewer/task-file-viewer.component';
+import {TutorialTimetableComponent} from './common/tutorial-timetable/tutorial-timetable.component';
 import {UnitCodeComponent} from './common/unit-code/unit-code.component';
 import {UserBadgeComponent} from './common/user-badge/user-badge.component';
 import {UserIconComponent} from './common/user-icon/user-icon.component';
@@ -545,6 +546,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     InstitutionSettingsComponent,
     StatisticsComponent,
     TimetableComponent,
+    TutorialTimetableComponent,
     ProjectPlanComponent,
     SuccessCloseComponent,
     HomeComponent,
