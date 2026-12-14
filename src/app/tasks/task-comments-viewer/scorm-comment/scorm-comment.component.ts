@@ -30,6 +30,9 @@ export class ScormCommentComponent {
   }
 
   get canManageAttempt(): boolean {
+    if (this.task.scormReadOnly) {
+      return false;
+    }
     const role = this.task.unit.staff.find((staff) => staff.user?.id === this.user.id);
     return (
       (role?.role === 'Tutor' || role?.role === 'Convenor') &&
@@ -42,22 +45,23 @@ export class ScormCommentComponent {
   }
 
   passScormAttempt() {
+    const {task, comment} = this;
     this.confirmationModal.show(
       'Pass Test Attempt',
       'Are you sure you want to pass this test attempt? This action will override the success status of this test attempt to a pass.',
       () => {
-        this.testAttemptService.overrideSuccessStatus(this.comment.testAttempt.id, true);
+        this.testAttemptService.overrideSuccessStatus(task, comment.testAttempt.id, true);
       },
     );
   }
 
   deleteScormAttempt() {
+    const {task, comment} = this;
     this.confirmationModal.show(
       'Delete Test Attempt',
       'Are you sure you want to delete this test attempt? This action is final and will delete information associated with this test attempt.',
       () => {
-        this.testAttemptService.deleteAttempt(this.comment.testAttempt.id);
-        this.comment.delete();
+        this.testAttemptService.deleteAttempt(task, comment);
       },
     );
   }

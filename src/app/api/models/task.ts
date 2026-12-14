@@ -920,6 +920,10 @@ export class Task extends Entity {
     return this.definition.scormEnabled && this.definition.hasScormData;
   }
 
+  public get scormReadOnly(): boolean {
+    return this.moduleProgressReadOnly || (this.isModuleTask && this.loadingSubmissionDetails);
+  }
+
   public get scormPassed(): boolean {
     if (this.latestCompletedTestAttempt) {
       return this.latestCompletedTestAttempt.successStatus;

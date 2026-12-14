@@ -62,7 +62,7 @@
       <button
         mat-stroked-button
         [disabled]="isNotStudent()"
-        [hidden]="task.unit.learningModule || attemptsLeft === 0"
+        [hidden]="task.scormReadOnly || attemptsLeft === 0"
         (click)="launchScormPlayer()"
       >
         <mat-icon aria-label="Launch icon" style="width: 20px; height: 20px; font-size: 20px">
@@ -83,7 +83,7 @@
       <button
         mat-stroked-button
         [hidden]="
-          task.unit.learningModule || task.definition.scormAttemptLimit === 0 || attemptsLeft !== 0
+          task.scormReadOnly || task.definition.scormAttemptLimit === 0 || attemptsLeft !== 0
         "
         (click)="requestExtraAttempt()"
       >
