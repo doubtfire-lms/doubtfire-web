@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-5](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-4...v11.2.0-5) (2026-12-14)
+
+
+### Bug Fixes
+
+* prevent Sankey flow distortion and overlapping grade labels across full semesters ([47992c7](https://github.com/b0ink/doubtfire-deploy/commit/47992c7894c2f17bcb2b507f99765661ebcf1ea0))
+
 ## [11.2.0-4](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-3...v11.2.0-4) (2026-12-14)
 
 
