@@ -206,12 +206,6 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
     return this.taskForTaskDef(taskDef);
   }
 
-  /*
-    TODO: There's still an issue where loading the route for the first time will cause child components (like task-dashboard) to load trigger OnInit and OnChanges twice...
-    Causing duplicate queries to submission_details and task comments.
-    One hack would be to always keep the task-dashboard rendered using [hidden].
-  */
-
   ngOnInit(): void {
     this.loadViewPreferences();
     this.applyFilters();
@@ -249,22 +243,15 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   setSelectedTaskDefinition(taskDef: TaskDefinition) {
-    if (this.isSelectedTaskDefinition(taskDef)) {
-      this.selectedTaskDefinition$.next(null);
-      this.replaceSelectionUrl(null);
+    const selection = this.isSelectedTaskDefinition(taskDef) ? null : taskDef;
+    const urlTree = this.buildSelectionUrlTree(selection);
+
+    // Let the route select the task once, after navigation has finished.
+    if (urlTree) {
+      this.angularRouter.navigateByUrl(urlTree, {replaceUrl: true});
     } else {
-      this.selectedTaskDefinition$.next(taskDef);
-      this.replaceSelectionUrl(taskDef);
+      this.selectedTaskDefinition$.next(selection);
     }
-
-    // this.selectedTaskDefinition.emit(taskDef);
-    // const selectedTask = this.taskForTaskDef(taskDef);
-    // if (selectedTask) {
-    //   this.selectedTask$.next(selectedTask);
-    // }
-
-    //TODO: remove
-    // this.taskViewerService.setSelectedTaskDef(taskDef);
   }
 
   public isSelectedTaskDefinition(taskDef: TaskDefinition): boolean {
@@ -281,15 +268,6 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
     } else if (current !== null) {
       this.selectedTaskDefinition$.next(null);
     }
-  }
-
-  private replaceSelectionUrl(taskDef: TaskDefinition | null): void {
-    const urlTree = this.buildSelectionUrlTree(taskDef);
-    if (!urlTree) {
-      return;
-    }
-
-    this.angularRouter.navigateByUrl(urlTree, {replaceUrl: true});
   }
 
   private buildSelectionUrlTree(taskDef: TaskDefinition | null) {
