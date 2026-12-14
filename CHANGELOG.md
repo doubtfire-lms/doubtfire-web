@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-3](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-2...v11.2.0-3) (2026-12-14)
+
+
+### Features
+
+* dynamically colour Sankey chart nodes and transitions by target grade ([e7fae43](https://github.com/b0ink/doubtfire-deploy/commit/e7fae4321756a570871882fb5c93e83f91a005f8))
+* highlight target grade changes by reducing opacity of unchanged Sankey flows ([2eed768](https://github.com/b0ink/doubtfire-deploy/commit/2eed7684a00c3d0db2b1c72aae0797fb60377d96))
+
+
+### Bug Fixes
+
+* keep Sankey chart nodes ordered by target grade value across all weeks ([7d20a42](https://github.com/b0ink/doubtfire-deploy/commit/7d20a42af9883bc4e2df78d591cd6af053809933))
+
 ## [11.2.0-2](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-1...v11.2.0-2) (2026-12-14)
 
 
