@@ -6,6 +6,8 @@ import {
   TUTORIAL_TIMETABLE_WEEK_OPTIONS,
   TimetableCampusBadge,
   TutorialTimetableEvent,
+  groupTimetableTutorials,
+  timetableSlotTooltip,
 } from 'src/app/common/tutorial-timetable/tutorial-timetable.component';
 import API_URL from 'src/app/config/constants/apiUrl';
 
@@ -211,25 +213,11 @@ export class TimetableComponent implements OnInit, OnDestroy {
       };
     });
 
-    // Tutors share a time slot in many units, so one block per unit, campus and time
-    const groups: Map<string, TimetableTutorial[]> = new Map();
-    for (const tutorial of placed) {
-      const key = [tutorial.unitId, tutorial.campus, tutorial.startAt, tutorial.endAt].join('|');
-      groups.set(key, [...(groups.get(key) ?? []), tutorial]);
-    }
-
-    this.events = [...groups.values()]
+    this.events = groupTimetableTutorials(placed)
       .map((group) => {
         const first = group[0];
         const palette = paletteFor(first.unitId);
         const unitLabel = labelFor(first);
-        const heading = `${unitLabel} · ${first.campusName ?? NO_CAMPUS}`;
-        const classes = [...group]
-          .sort((a, b) => a.abbreviation.localeCompare(b.abbreviation))
-          .map((tutorial) => {
-            const tutor = tutorial.tutorName ? ` · ${tutorial.tutorName}` : '';
-            return `${tutorial.abbreviation}${tutor}`;
-          });
         return {
           start: new Date(first.startAt),
           end: new Date(first.endAt),
@@ -240,7 +228,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
             campus: first.campus,
             campusBadge: badgeFor(first.campus),
             tutorialCount: group.length,
-            tooltip: [heading, ...classes].join('\n'),
+            tooltip: timetableSlotTooltip(unitLabel, first.campusName, group),
           },
         };
       })

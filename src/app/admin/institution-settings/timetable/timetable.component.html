@@ -1,10 +1,5 @@
 <f-tutorial-timetable
-  [dayEndHour]="dayEndHour"
-  [dayStartHour]="dayStartHour"
-  [events]="events"
-  [excludeDays]="excludeDays"
-  [loading]="loading"
-  [viewDate]="viewDate"
+  [week]="{dayEndHour, dayStartHour, events, excludeDays, loading, viewDate}"
   (weekChange)="changeWeek($event)"
 >
   <div class="mt-6" timetableHeading>
