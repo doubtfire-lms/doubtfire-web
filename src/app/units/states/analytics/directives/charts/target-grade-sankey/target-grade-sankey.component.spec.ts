@@ -16,6 +16,7 @@ function chart(): TargetGradeSankeyComponent {
     weekNumber: () => 1,
     gradeValues: [0, 1],
     gradeLabel: (grade: number) => ['P', 'C'][grade],
+    gradeAbbreviation: (grade: number) => ['P', 'C'][grade],
   } as unknown as Unit;
   component.snapshots = [
     {
@@ -42,7 +43,7 @@ function chart(): TargetGradeSankeyComponent {
 }
 
 describe('TargetGradeSankeyComponent', () => {
-  it('switches between fixed and automatic layouts without changing the flows', async () => {
+  async function createFixture() {
     await TestBed.configureTestingModule({
       imports: [
         MatButtonToggleModule,
@@ -53,13 +54,18 @@ describe('TargetGradeSankeyComponent', () => {
       ],
       declarations: [TargetGradeSankeyComponent, SankeyGradeOrderDirective],
     }).compileComponents();
-    const fixture = TestBed.createComponent(TargetGradeSankeyComponent);
+    return TestBed.createComponent(TargetGradeSankeyComponent);
+  }
+
+  it('switches between fixed and automatic layouts without changing the flows', async () => {
+    const fixture = await createFixture();
     const {snapshots} = chart();
     snapshots[1].target_grade_transitions.all = {0: {10: 5}, 4: {0: 5}, 10: {4: 5}};
     fixture.componentRef.setInput('unit', {
       weekNumber: () => 1,
       gradeValues: [10, 0, 4],
       gradeLabel: (grade: number) => ({0: 'Pass', 4: 'Credit', 10: 'High Distinction'})[grade],
+      gradeAbbreviation: (grade: number) => ({0: 'P', 4: 'C', 10: 'HD'})[grade],
     });
     fixture.componentRef.setInput('snapshots', snapshots);
     fixture.detectChanges();
@@ -89,12 +95,59 @@ describe('TargetGradeSankeyComponent', () => {
     expect(labels('Week 2')).toEqual(gradeOrder);
   });
 
+  it('uses filled ribbons and compact grade names for a full semester in both layouts', async () => {
+    const fixture = await createFixture();
+    const {snapshots} = chart();
+    fixture.componentRef.setInput('unit', {
+      weekNumber: () => 1,
+      gradeValues: [0, 4],
+      gradeLabel: (grade: number) => (grade === 0 ? 'Pass' : 'High Distinction'),
+      gradeAbbreviation: (grade: number) => (grade === 0 ? 'P' : 'HD'),
+    });
+    fixture.componentRef.setInput('snapshots', [
+      snapshots[0],
+      ...Array.from({length: 15}, (_, index) => ({
+        ...snapshots[1],
+        snapshot_timestamp: String(index + 2),
+        target_grade_transitions: {
+          from_timestamp: String(index + 1),
+          from_week: index,
+          to_week: index + 1,
+          all: {0: {0: 1, 4: 200}, 4: {0: 200}},
+          campuses: {},
+        },
+      })),
+    ]);
+    fixture.detectChanges();
+
+    for (const layout of ['grade', 'auto'] as const) {
+      fixture.componentInstance.setLayout(layout);
+      fixture.detectChanges();
+      const root: HTMLElement = fixture.nativeElement;
+      const labels = Array.from(root.querySelectorAll('.sankey .label'), (label) =>
+        label.textContent.trim(),
+      );
+      expect(new Set(labels)).toEqual(new Set(['P', 'HD']));
+      expect(fixture.componentInstance.formatTooltip({name: 'Week 15|High Distinction'})).toBe(
+        'High Distinction (Week 15)',
+      );
+      const paths = root.querySelectorAll('.sankey .link path');
+      expect(paths).toHaveLength(45);
+      for (const path of paths) {
+        expect(path.getAttribute('d')).toMatch(/Z$/);
+        expect(path.getAttribute('stroke-width')).toBe('0');
+        expect(path.getAttribute('fill')).toBe(path.getAttribute('stroke'));
+      }
+    }
+  });
+
   it('colours the full grade scale by value across weeks and campus filters', () => {
     const component = chart();
     component.unit = {
       weekNumber: () => 1,
       gradeValues: [10, 1, 0, 4, 7],
       gradeLabel: (grade: number) => ({0: 'P', 1: 'C', 4: 'Merit', 7: 'D', 10: 'HD'})[grade],
+      gradeAbbreviation: (grade: number) => ({0: 'P', 1: 'C', 4: 'M', 7: 'D', 10: 'HD'})[grade],
     } as unknown as Unit;
     component.ngOnChanges();
 
