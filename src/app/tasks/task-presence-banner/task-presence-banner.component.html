@@ -6,7 +6,7 @@
       @for (person of people.slice(0, 3); track person.user.id) {
         <user-icon
           class="rounded-full ring-2 ring-white"
-          [matTooltip]="person.user.nickname"
+          matTooltip="{{ person.user.preferredName }} {{ person.user.lastName }}"
           [size]="24"
           [user]="person.user"
         ></user-icon>

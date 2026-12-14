@@ -427,7 +427,10 @@
                       </mat-icon>
                     }
 
-                    <span class="truncate">{{ task.project.student.nickname }}</span>
+                    <span class="truncate"
+                      >{{ task.project.student.preferredName }}
+                      {{ task.project.student.lastName }}</span
+                    >
                     @if (viewType === 'explorer' && !task.project.enrolled) {
                       <span class="shrink-0 text-xs text-gray-500">(Withdrawn)</span>
                     }

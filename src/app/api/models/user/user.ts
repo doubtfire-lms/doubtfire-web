@@ -77,11 +77,11 @@ export class User extends Entity {
       this.studentId,
       this.name,
       this.firstName,
-      this.preferredName,
       this.lastName,
       this.email,
       this.nickname,
       this.username,
+      `${this.preferredName} ${this.lastName}`,
     ].some((value) => value?.toLowerCase().includes(text));
   }
 

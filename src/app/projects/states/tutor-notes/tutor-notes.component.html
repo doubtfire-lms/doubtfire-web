@@ -82,7 +82,8 @@
                 matTooltip="Click to view student"
                 matTooltipPosition="above"
                 (click)="openProject($event, note)"
-                >{{ note.project?.student.nickname }}</mat-chip
+                >{{ note.project?.student.preferredName }}
+                {{ note.project?.student.lastName }}</mat-chip
               >
             }
           </div>

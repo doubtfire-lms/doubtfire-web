@@ -6,8 +6,9 @@
   @if (task) {
     <p>
       {{ task.definition.abbreviation }} {{ task.definition.name }} ({{
-        task.project.student.nickname
-      }})
+        task.project.student.preferredName
+      }}
+      {{ task.project.student.lastName }})
     </p>
   }
   <p>
