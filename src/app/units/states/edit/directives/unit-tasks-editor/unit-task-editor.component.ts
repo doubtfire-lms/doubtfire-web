@@ -348,7 +348,7 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   public uploadTaskDefinitionsCsv() {
     this.csvUploadModal.show(
       'Upload Task Definitions as CSV',
-      'Upload a CSV of task definitions.',
+      'Keep module_unit_id and module_task_definition_id unchanged to link shared tasks. Tasks exported directly from a module use this unit’s default dates, grade and weighting.',
       {file: {name: 'Task Definition CSV Data', type: 'csv'}},
       this.unit.getTaskDefinitionBatchUploadUrl(),
       (response: CsvResult) => {

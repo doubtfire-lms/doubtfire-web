@@ -7,19 +7,27 @@
       }
     </div>
     <div class="flex flex-wrap items-center gap-3 md:justify-end">
-      @if (!unit.learningModule) {
+      <div class="flex items-center">
+        <label>Definitions CSV</label>
         <div class="flex items-center">
-          <label>Definitions CSV</label>
-          <div class="flex items-center">
-            <button mat-icon-button (click)="unit.downloadTaskDefinitionsCsv()">
-              <mat-icon>download</mat-icon>
-            </button>
-            <button mat-icon-button (click)="uploadTaskDefinitionsCsv()">
+          <button
+            aria-label="Download task definitions CSV"
+            mat-icon-button
+            (click)="unit.downloadTaskDefinitionsCsv()"
+          >
+            <mat-icon>download</mat-icon>
+          </button>
+          @if (!unit.learningModule) {
+            <button
+              aria-label="Upload task definitions CSV"
+              mat-icon-button
+              (click)="uploadTaskDefinitionsCsv()"
+            >
               <mat-icon>upload_file</mat-icon>
             </button>
-          </div>
+          }
         </div>
-      }
+      </div>
       <div class="flex items-center">
         <label>Resources as Zip</label>
         <div class="flex items-center">
