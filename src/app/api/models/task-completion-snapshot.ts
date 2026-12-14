@@ -1,3 +1,6 @@
+// Counts by previous target grade, then current target grade.
+type TargetGradeTransitions = Record<string, Record<string, number>>;
+
 export type TaskCompletionSnapshot = {
   snapshot_date: string;
   snapshot_timestamp: string;
@@ -11,6 +14,13 @@ export type TaskCompletionSnapshot = {
   campus_student_counts?: Record<string, number>;
   target_grade_student_counts?: Record<string, number>;
   target_grade_campus_student_counts?: Record<string, Record<string, number>>;
+  target_grade_transitions?: {
+    from_timestamp: string;
+    from_week: number;
+    to_week: number;
+    all: TargetGradeTransitions;
+    campuses: Record<string, TargetGradeTransitions>;
+  };
   /**
    * Set on a synthetic empty day before week 0 data when no captured empty day exists.
    * Never sent by the API.
