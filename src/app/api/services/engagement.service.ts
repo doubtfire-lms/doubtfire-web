@@ -117,8 +117,18 @@ export class EngagementService extends CachedEntityService<Engagement> {
     };
     const pathIds = {projectId: project.id};
 
+    const previous = project.engagementCache.currentValues;
     const source = refresh ? this.fetchAll(pathIds, options) : this.query(pathIds, options);
     const request = source.pipe(
+      tap((engagements) => {
+        // EntityCache expires the query but retains stamps deleted on the server.
+        const ids = new Set(engagements.map((stamp) => stamp.id));
+        for (const stamp of previous) {
+          if (!ids.has(stamp.id)) {
+            project.engagementCache.delete(stamp.id);
+          }
+        }
+      }),
       finalize(() => this.engagementRequests.delete(project)),
       shareReplay({bufferSize: 1, refCount: false}),
     );
