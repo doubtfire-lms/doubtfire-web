@@ -215,8 +215,8 @@ export class ProjectService extends CachedEntityService<Project> {
             const task = project.taskCache.getOrCreate(taskData['id'], this.taskService, taskData, {
               constructorParams: project,
             });
-            if (project.unit.learningModule && task.definition) {
-              // A module task may have been started or completed in a teaching unit since the last visit.
+            if (task.definition && task.isModuleTask) {
+              // A project refresh can supply a linked task while its placeholder is still cached.
               project.taskCache.delete(task.definition.abbreviation);
             }
           });

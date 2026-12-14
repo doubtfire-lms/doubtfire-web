@@ -137,10 +137,17 @@ export class TaskService extends CachedEntityService<Task> {
       {
         endpointFormat: `${this.endpointFormat}/module_task`,
         cache: project.taskCache,
+        entity: project.taskCache.get(definition.abbreviation),
         constructorParams: project,
         body: {},
       },
-    ).pipe(tap({error: () => this.alertService.error('Could not open the module task.', 6000)}));
+    ).pipe(
+      tap({
+        // The response is now cached by task ID, so retire the temporary key.
+        next: () => project.taskCache.delete(definition.abbreviation),
+        error: () => this.alertService.error('Could not open the module task.', 6000),
+      }),
+    );
   }
 
   public fetchProjectTask(project: Project, taskDefinitionId: number): Observable<Task> {

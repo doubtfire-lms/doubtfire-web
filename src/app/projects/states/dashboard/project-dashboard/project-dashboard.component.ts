@@ -192,10 +192,16 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
       .pipe(
         switchMap(([project, definition]) => {
           if (
-            !project ||
             !definition?.moduleTaskDefinitionId ||
-            project.findTaskForDefinition(definition.id)
+            !project?.unit?.isActive ||
+            project.enrolled === false
           ) {
+            return EMPTY;
+          }
+
+          // The task list also contains unsaved placeholders for unstarted tasks.
+          const task = project.findTaskForDefinition(definition.id);
+          if (task?.id > 0 || task?.moduleProgressReadOnly) {
             return EMPTY;
           }
 

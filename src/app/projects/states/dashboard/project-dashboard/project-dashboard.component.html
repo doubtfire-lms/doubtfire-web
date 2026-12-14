@@ -191,7 +191,10 @@
           ></div>
         </div>
       }
-      @if (project.findTaskForDefinition((selectedTaskDefinition$ | async)?.id); as selectedTask) {
+      @if (
+        !openingModuleTask && project.findTaskForDefinition((selectedTaskDefinition$ | async)?.id);
+        as selectedTask
+      ) {
         <div class="min-w-0 flex-1 rounded-lg bg-white p-1">
           <f-task-dashboard [task]="selectedTask"></f-task-dashboard>
         </div>
