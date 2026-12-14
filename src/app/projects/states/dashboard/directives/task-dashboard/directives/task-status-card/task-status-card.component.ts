@@ -114,13 +114,21 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
     return this.task.status === 'assess_in_portfolio';
   }
 
+  public isAutomaticPortfolioStatus(status: TaskStatusEnum): boolean {
+    return status === 'assess_in_portfolio' && this.task.isModuleTask;
+  }
+
   triggerTransition(change: MatSelectChange<TaskStatusEnum>): void {
     const trigger = change.value;
 
     // Undo the pick; [value] moves the select once the server actually changes task.status
     change.source.value = this.task.status;
 
-    if (this.isModuleDashboard || (trigger === 'complete' && !this.task.canMarkComplete)) {
+    if (
+      this.isModuleDashboard ||
+      this.isAutomaticPortfolioStatus(trigger) ||
+      (trigger === 'complete' && !this.task.canMarkComplete)
+    ) {
       return;
     }
 

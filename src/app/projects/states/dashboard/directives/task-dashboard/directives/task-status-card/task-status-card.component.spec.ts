@@ -77,6 +77,27 @@ describe('TaskStatusCardComponent', () => {
     expect(component.triggers.map((trigger) => trigger.status)).toEqual(TaskStatus.STATUS_KEYS);
   });
 
+  it('displays a late portfolio status without allowing tutors to select it for module work', () => {
+    const triggerTransition = vi.fn();
+    component.task = Object.assign(new Task(), {
+      project: {unit: {staff: [{role: 'Tutor', user: userServiceStub.currentUser}]}},
+      definition: {moduleTaskDefinitionId: 12},
+      triggerTransition,
+    });
+    component.task.status = 'working_on_it';
+    const select = {value: 'assess_in_portfolio'} as MatSelect;
+    component.triggerTransition(new MatSelectChange(select, 'assess_in_portfolio'));
+
+    expect(select.value).toBe('working_on_it');
+    expect(triggerTransition).not.toHaveBeenCalled();
+    expect(component.isAutomaticPortfolioStatus('complete')).toBe(false);
+
+    component.task.status = 'assess_in_portfolio';
+    component.reapplyTriggers();
+    expect(component.triggers.map((trigger) => trigger.status)).toContain('assess_in_portfolio');
+    expect(component.isAutomaticPortfolioStatus('assess_in_portfolio')).toBe(true);
+  });
+
   it('shows the shared status and ignores a Need help selection in the module', () => {
     const triggerTransition = vi.fn();
     component.task = {

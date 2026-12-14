@@ -25,7 +25,10 @@
           </span>
         </mat-select-trigger>
         @for (trigger of triggers; track trigger) {
-          <mat-option [value]="trigger.status">
+          <mat-option
+            [disabled]="isAutomaticPortfolioStatus(trigger.status)"
+            [value]="trigger.status"
+          >
             <div class="flex items-center">
               <status-icon [showTooltip]="false" [status]="trigger.status"></status-icon>
               <h5 class="m-0 ml-2">{{ trigger.label }}</h5>

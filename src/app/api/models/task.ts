@@ -196,6 +196,14 @@ export class Task extends Entity {
     return !this.requiresDiscussionForComplete || this.hasDiscussedInClassComment;
   }
 
+  public get isModuleTask(): boolean {
+    return !!(
+      this.moduleTaskId ||
+      this.definition?.moduleTaskDefinitionId ||
+      this.unit.learningModule
+    );
+  }
+
   public get latestReadyForFeedbackAt(): Date | null {
     return this.submissionDate ? new Date(this.submissionDate) : null;
   }
