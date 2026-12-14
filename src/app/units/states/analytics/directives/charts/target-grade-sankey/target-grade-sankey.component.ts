@@ -4,6 +4,7 @@ import {Component, Input, OnChanges} from '@angular/core';
 import {TaskCompletionSnapshot} from 'src/app/api/models/doubtfire-model';
 import {Unit} from 'src/app/api/models/unit';
 import {shouldIncludeSnapshot} from '../chart-data-helpers';
+import {weekSpacing} from './sankey-grade-order.directive';
 
 const gradeColor = piecewise(interpolateHsl, ['#0079D8', '#0D9488', '#D97706', '#DC2626']);
 type SankeyLayout = 'grade' | 'auto';
@@ -21,7 +22,8 @@ export class TargetGradeSankeyComponent implements OnChanges {
 
   data: SankeyData = [];
   weeks: string[] = [];
-  gradeOrder: string[] = [];
+  readonly gradeOrder: Map<string, string> = new Map();
+  minChartWidth = 0;
   layout: SankeyLayout = 'grade';
   hasChartData = false;
   private readonly sourceTotals: Map<string, number> = new Map();
@@ -33,12 +35,13 @@ export class TargetGradeSankeyComponent implements OnChanges {
     }
 
     // Use the full grade scale so filtering a campus never changes a grade's colour.
-    this.gradeOrder = [...this.unit.gradeValues]
-      .sort((a, b) => a - b)
-      .map((grade) => this.unit.gradeLabel(grade));
+    const grades = [...this.unit.gradeValues].sort((a, b) => a - b);
+    this.gradeOrder.clear();
     this.gradeColors.clear();
-    this.gradeOrder.forEach((label, index) => {
-      const position = index / Math.max(this.gradeOrder.length - 1, 1);
+    grades.forEach((grade, index) => {
+      const label = this.unit.gradeLabel(grade);
+      this.gradeOrder.set(label, this.unit.gradeAbbreviation(grade) || label);
+      const position = index / Math.max(grades.length - 1, 1);
       this.gradeColors.set(label, gradeColor(position));
     });
 
@@ -47,6 +50,7 @@ export class TargetGradeSankeyComponent implements OnChanges {
       .sort((left, right) => Number(left.snapshot_timestamp) - Number(right.snapshot_timestamp));
     this.data = this.buildSankeyData(snapshots);
     this.hasChartData = this.data.length > 0;
+    this.minChartWidth = this.weeks.length * weekSpacing([...this.gradeOrder.values()]);
   }
 
   setLayout(layout: SankeyLayout): void {
