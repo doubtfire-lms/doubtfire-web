@@ -277,6 +277,11 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
   }
 
   private showLoadedProject(project: Project): void {
+    this.projectReady = true;
+    this.globalStateService.setView(ViewType.PROJECT, project);
+    // Publish the loaded project first so a linked module task opens only once.
+    this.projectSubject.next(project);
+
     // Resolve a task link before rendering the progress dashboard and fetching engagements.
     const abbreviation = this.route.snapshot.paramMap.get('taskAbbreviation');
     if (abbreviation) {
@@ -284,9 +289,6 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
         project.unit?.taskDefinitions.find((task) => task.abbreviation === abbreviation) ?? null,
       );
     }
-    this.projectReady = true;
-    this.globalStateService.setView(ViewType.PROJECT, project);
-    this.projectSubject.next(project);
     this.watchProjectEvents(project);
 
     const overdueTasks = project.unit.learningModule
