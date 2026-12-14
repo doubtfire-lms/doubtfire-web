@@ -1,8 +1,10 @@
 import {SankeyComponent} from '@glitchtip/ng-charts';
 import {describe, expect, it} from 'vitest';
 import {TestBed} from '@angular/core/testing';
+import {MatButtonToggleModule} from '@angular/material/button-toggle';
 import {MatCardModule} from '@angular/material/card';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
+import {MatTooltipModule} from '@angular/material/tooltip';
 import {By} from '@angular/platform-browser';
 import {Unit} from 'src/app/api/models/unit';
 import {SankeyGradeOrderDirective} from './sankey-grade-order.directive';
@@ -40,9 +42,15 @@ function chart(): TargetGradeSankeyComponent {
 }
 
 describe('TargetGradeSankeyComponent', () => {
-  it('keeps each week in numeric grade order even when every student switches grades', async () => {
+  it('switches between fixed and automatic layouts without changing the flows', async () => {
     await TestBed.configureTestingModule({
-      imports: [MatCardModule, MatProgressSpinnerModule, SankeyComponent],
+      imports: [
+        MatButtonToggleModule,
+        MatCardModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        SankeyComponent,
+      ],
       declarations: [TargetGradeSankeyComponent, SankeyGradeOrderDirective],
     }).compileComponents();
     const fixture = TestBed.createComponent(TargetGradeSankeyComponent);
@@ -59,12 +67,26 @@ describe('TargetGradeSankeyComponent', () => {
     const sankey: SankeyComponent = fixture.debugElement.query(
       By.directive(SankeyComponent),
     ).componentInstance;
-    for (const week of ['Week 1', 'Week 2']) {
-      const column = sankey.nodeRects
+    const labels = (week: string) =>
+      sankey.nodeRects
         .filter((rect) => rect.originalLabel.startsWith(`${week}|`))
-        .sort((a, b) => a.y - b.y);
-      expect(column.map((rect) => rect.label)).toEqual(['Pass', 'Credit', 'High Distinction']);
-    }
+        .sort((a, b) => a.y - b.y)
+        .map((rect) => rect.label);
+    const gradeOrder = ['Pass', 'Credit', 'High Distinction'];
+    const flows = sankey.linkPaths.map((link) => link.data);
+    expect(labels('Week 1')).toEqual(gradeOrder);
+    expect(labels('Week 2')).toEqual(gradeOrder);
+
+    const [ordered, automatic] = fixture.debugElement.queryAll(By.css('mat-button-toggle button'));
+    automatic.nativeElement.click();
+    fixture.detectChanges();
+    expect(labels('Week 1')).not.toEqual(labels('Week 2'));
+    expect(sankey.linkPaths.map((link) => link.data)).toEqual(flows);
+
+    ordered.nativeElement.click();
+    fixture.detectChanges();
+    expect(labels('Week 1')).toEqual(gradeOrder);
+    expect(labels('Week 2')).toEqual(gradeOrder);
   });
 
   it('colours the full grade scale by value across weeks and campus filters', () => {

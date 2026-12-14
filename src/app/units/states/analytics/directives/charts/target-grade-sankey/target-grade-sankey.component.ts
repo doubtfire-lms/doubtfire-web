@@ -6,6 +6,7 @@ import {Unit} from 'src/app/api/models/unit';
 import {shouldIncludeSnapshot} from '../chart-data-helpers';
 
 const gradeColor = piecewise(interpolateHsl, ['#0079D8', '#0D9488', '#D97706', '#DC2626']);
+type SankeyLayout = 'grade' | 'auto';
 
 @Component({
   selector: 'f-target-grade-sankey',
@@ -21,6 +22,7 @@ export class TargetGradeSankeyComponent implements OnChanges {
   data: SankeyData = [];
   weeks: string[] = [];
   gradeOrder: string[] = [];
+  layout: SankeyLayout = 'grade';
   hasChartData = false;
   private readonly sourceTotals: Map<string, number> = new Map();
   private readonly gradeColors: Map<string, string> = new Map();
@@ -45,6 +47,12 @@ export class TargetGradeSankeyComponent implements OnChanges {
       .sort((left, right) => Number(left.snapshot_timestamp) - Number(right.snapshot_timestamp));
     this.data = this.buildSankeyData(snapshots);
     this.hasChartData = this.data.length > 0;
+  }
+
+  setLayout(layout: SankeyLayout): void {
+    this.layout = layout;
+    // A new results reference makes ng-charts rebuild the default layout before ordering.
+    this.data = [...this.data];
   }
 
   private buildSankeyData(snapshots: TaskCompletionSnapshot[]): SankeyData {
