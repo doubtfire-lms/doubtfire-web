@@ -97,6 +97,7 @@ export class TaskDefinition extends Entity {
   constructor(unit: Unit) {
     super();
     this.unit = unit;
+    this.taskPrerequisitesCache.cacheExpiryMilliseconds = 60 * 60 * 1000;
   }
 
   public toJson<T extends Entity>(mappingData: EntityMapping<T>, ignoreKeys?: string[]): object {
