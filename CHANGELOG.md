@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-2](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-1...v11.2.0-2) (2026-12-14)
+
+
+### Bug Fixes
+
+* display actual weekly target grade transitions in the Sankey chart ([#1891](https://github.com/b0ink/doubtfire-deploy/issues/1891)) ([c63c672](https://github.com/b0ink/doubtfire-deploy/commit/c63c6729adc335a8fb926f75cdcb44f9d932c50d))
+* expire cached project engagements after 15 minutes ([bd4f6af](https://github.com/b0ink/doubtfire-deploy/commit/bd4f6af8da45fbee017442a272d93ca05dbc8ba6))
+* prevent duplicate task requests and reuse cached dashboard engagements ([624cb6b](https://github.com/b0ink/doubtfire-deploy/commit/624cb6bb91bec7b883ae90ca8b92e4cea67067b1))
+
 ## [11.2.0-1](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-0...v11.2.0-1) (2026-12-14)
 
 
