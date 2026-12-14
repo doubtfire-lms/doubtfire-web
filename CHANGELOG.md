@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [11.1.1](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0...v11.1.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* let administrators view submission history files ([9fdfbe5](https://github.com/b0ink/doubtfire-deploy/commit/9fdfbe58064bcfc26cb2925dde05f5b9eccc9da4))
+* restrict profile identity edits and make student ID optional on welcome ([57a2493](https://github.com/b0ink/doubtfire-deploy/commit/57a249375176b6e5d0a418f35274855e1fb2de81))
+
 ## [11.1.0](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-53...v11.1.0) (2026-12-09)
 
 ## [11.1.0-53](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0-52...v11.1.0-53) (2026-12-09)
