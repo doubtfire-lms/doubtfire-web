@@ -26,9 +26,11 @@ import {UnitDefinitionService} from './unit-definition.service';
 import {UnitService} from './unit.service';
 
 type LevelRecord = {id: number; [key: string]: unknown};
+type EvidenceCount = {skill_level_id: number; submitted: number; endorsed: number};
 interface UserProgressResponse {
   user_name: string;
   levels: LevelRecord[];
+  totals?: EvidenceCount[];
   units: {
     project_id: number;
     unit_id: number;
@@ -36,7 +38,7 @@ interface UserProgressResponse {
     name: string;
     teaching_period: string;
     course_codes: string[];
-    evidence: {skill_level_id: number; submitted: number; endorsed: number}[];
+    evidence: EvidenceCount[];
   }[];
 }
 type UnitLinkRecord = {
@@ -345,8 +347,14 @@ export class CompetencyService {
     return this.http.get<UserProgressResponse>(`${API_URL}/users/${userId}/skill_progress`).pipe(
       map((response) => {
         const levels = new Map(response.levels.map((level) => [level.id, this.cacheLevel(level)]));
+        const mapEvidence = (row: EvidenceCount) => ({
+          level: levels.get(row.skill_level_id)!,
+          submitted: row.submitted,
+          endorsed: row.endorsed,
+        });
         return {
           userName: response.user_name,
+          totals: response.totals?.map(mapEvidence),
           units: response.units.map((unit) => ({
             projectId: unit.project_id,
             unitId: unit.unit_id,
@@ -354,11 +362,7 @@ export class CompetencyService {
             name: unit.name,
             teachingPeriod: unit.teaching_period,
             courseCodes: unit.course_codes,
-            evidence: unit.evidence.map((row) => ({
-              level: levels.get(row.skill_level_id)!,
-              submitted: row.submitted,
-              endorsed: row.endorsed,
-            })),
+            evidence: unit.evidence.map(mapEvidence),
           })),
         };
       }),

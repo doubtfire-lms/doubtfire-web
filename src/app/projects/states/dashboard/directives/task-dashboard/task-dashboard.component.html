@@ -140,11 +140,12 @@
                   </div>
                 </mat-card-content>
               </mat-card>
-            } @else if (task.skillProgress; as progress) {
+            }
+            @if (task.skillProgress; as progress) {
               <f-task-skills-card
                 [claims]="task.skillClaims"
                 [progress]="progress"
-                [projectId]="task.project.id"
+                [projectId]="task.unit.learningModule ? null : task.project.id"
               ></f-task-skills-card>
             }
             <f-task-prerequisites-card

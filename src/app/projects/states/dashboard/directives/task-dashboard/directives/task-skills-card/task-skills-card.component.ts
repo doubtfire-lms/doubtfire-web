@@ -51,7 +51,7 @@ function taskSkillEntry(
 export class TaskSkillsCardComponent {
   readonly progress = input.required<SkillOpportunity>();
   readonly claims = input.required<SubmittedSkillClaim[]>();
-  readonly projectId = input.required<number>();
+  readonly projectId = input.required<number | null>();
 
   readonly entries = computed(() => {
     const progress = this.progress();
