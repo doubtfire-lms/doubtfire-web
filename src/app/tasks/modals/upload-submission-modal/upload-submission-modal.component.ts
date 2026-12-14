@@ -88,12 +88,6 @@ export class UploadSubmissionModalComponent implements OnInit, OnDestroy {
   public readonly uploadUrl = this.data.isTestSubmission
     ? this.task.testSubmissionUrl()
     : this.task.submissionUrl();
-  // If the task has been submitted before, start from the last submission's files so only what
-  // changed needs replacing.
-  public readonly previousFilesUrl =
-    !this.data.isTestSubmission && this.task.submissionDate
-      ? this.task.submittedFilesUrl()
-      : undefined;
   // On Fix & Resubmit at least one file must change. The task's status is already switched
   // before the dialog opens, so check the original status.
   public readonly requireChangedFile =
@@ -131,6 +125,12 @@ export class UploadSubmissionModalComponent implements OnInit, OnDestroy {
 
   public get maxFileSize(): number | null {
     return this.constants.MaxSubmissionFileSize.value;
+  }
+
+  public get previousFilesUrl(): string | undefined {
+    return !this.data.isTestSubmission && !this.uploadStarted && this.task.hasSubmissionFiles
+      ? this.task.submittedFilesUrl()
+      : undefined;
   }
 
   ngOnInit(): void {
