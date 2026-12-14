@@ -247,6 +247,13 @@ export class ProjectDashboardComponent implements OnInit, OnDestroy {
   }
 
   private showLoadedProject(project: Project): void {
+    // Resolve a task link before rendering the progress dashboard and fetching engagements.
+    const abbreviation = this.route.snapshot.paramMap.get('taskAbbreviation');
+    if (abbreviation) {
+      this.selectedTaskDefinition$.next(
+        project.unit?.taskDefinitions.find((task) => task.abbreviation === abbreviation) ?? null,
+      );
+    }
     this.projectReady = true;
     this.globalStateService.setView(ViewType.PROJECT, project);
     this.projectSubject.next(project);

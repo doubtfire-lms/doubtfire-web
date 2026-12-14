@@ -117,7 +117,7 @@ export class EngagementPassportCardComponent implements OnChanges {
     this.loading = cachedEngagements.length === 0;
     this.loadFailed = false;
 
-    this.engagementService.loadEngagements(this.project, true).subscribe({
+    this.engagementService.loadEngagements(this.project).subscribe({
       next: (engagements) => {
         this.buildWeeks(engagements);
         this.loading = false;
