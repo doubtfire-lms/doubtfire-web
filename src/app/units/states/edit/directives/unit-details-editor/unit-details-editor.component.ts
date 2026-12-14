@@ -211,6 +211,7 @@ export class UnitDetailsEditorComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.unit.learningModule) {
+      this.unitDefinitionLoading = false;
       return;
     }
 

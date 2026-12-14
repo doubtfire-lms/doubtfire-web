@@ -40,6 +40,12 @@
     }
   </mat-card>
 
+  @if (!unit.learningModule) {
+    <ng-container *ngTemplateOutlet="teachingSettings"></ng-container>
+  }
+</div>
+
+<ng-template #teachingSettings>
   <mat-card appearance="outlined" class="gap-1 p-4">
     <div>
       <h4 class="mb-1">Unit definition</h4>
@@ -72,12 +78,6 @@
     </mat-form-field>
   </mat-card>
 
-  @if (!unit.learningModule) {
-    <ng-container *ngTemplateOutlet="teachingSettings"></ng-container>
-  }
-</div>
-
-<ng-template #teachingSettings>
   <mat-card appearance="outlined" class="gap-1 p-4">
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Teaching Period</mat-label>
