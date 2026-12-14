@@ -25,6 +25,7 @@ import {GroupService} from './group.service';
 import {MappingFunctions} from './mapping-fn';
 import {TaskDefinitionService} from './task-definition.service';
 import {UnitContentLinkService} from './unit-content-link.service';
+import {UnitDefinitionService} from './unit-definition.service';
 import {UnitRoleService} from './unit-role.service';
 
 export type IloStats = {
@@ -93,6 +94,25 @@ export class UnitService extends CachedEntityService<Unit> {
       'code',
       'name',
       'description',
+      {
+        keys: 'unitDefinitionId',
+        toEntityOp: (data: object, _key: string, unit: Unit) => {
+          const definitionId = data['unit_definition_id'] as number | null;
+          if (unit.unitDefinition?.id !== definitionId) {
+            unit.unitDefinition?.unitsCache.delete(unit);
+          }
+          unit.unitDefinitionId = definitionId;
+          if (definitionId) {
+            const service = AppInjector.get(UnitDefinitionService);
+            unit.unitDefinition = service.cache.getOrCreate(definitionId, service, {
+              id: definitionId,
+            });
+            unit.unitDefinition.unitsCache.add(unit);
+          } else {
+            unit.unitDefinition = undefined;
+          }
+        },
+      },
       'active',
       'myRole',
       {

@@ -1,5 +1,13 @@
-import {ChangeDetectionStrategy, Component, Inject, Input, OnInit, Optional} from '@angular/core';
-import {MAT_DIALOG_DATA} from '@angular/material/dialog';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Inject,
+  Input,
+  OnInit,
+  Optional,
+  inject,
+} from '@angular/core';
+import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {MatSnackBar} from '@angular/material/snack-bar';
 import {Router} from '@angular/router';
 import {User} from 'src/app/api/models/user/user';
@@ -16,6 +24,12 @@ import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
   standalone: false,
 })
 export class EditProfileFormComponent implements OnInit {
+  private readonly dialogRef = inject(MatDialogRef<EditProfileFormComponent>, {optional: true});
+
+  closeProfileDialog(): void {
+    this.dialogRef?.close();
+  }
+
   constructor(
     private constants: DoubtfireConstants,
     private userService: UserService,

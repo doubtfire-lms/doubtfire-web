@@ -1,0 +1,54 @@
+@use 'sass:color';
+@use './skill-colors' as *;
+
+.skill-stamp-legend {
+  &--submitted {
+    border-color: $skill-submitted-color;
+  }
+
+  &--endorsed {
+    border-color: $skill-endorsed-color;
+  }
+}
+
+.skill-progress-pie {
+  background: conic-gradient(
+    color.mix($skill-endorsed-color, white, 35%) 0 var(--overall-endorsed),
+    color.mix($skill-submitted-color, white, 35%) var(--overall-endorsed) var(--overall-submitted),
+    white var(--overall-submitted) 100%
+  );
+}
+
+.skill-progress-track,
+.skill-progress-arc {
+  fill: none;
+  transform: rotate(-90deg);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.skill-progress-track {
+  stroke: #d1d5db;
+  stroke-width: var(--ring-width, 10px);
+}
+
+.skill-progress-arc {
+  stroke-width: var(--ring-width, 10px);
+  stroke-linecap: round;
+
+  &--submitted {
+    stroke: $skill-submitted-color;
+  }
+
+  &--endorsed {
+    stroke: $skill-endorsed-color;
+  }
+
+  &--complete {
+    stroke-linecap: butt;
+  }
+}
+
+.skill-level-stroke {
+  -webkit-text-stroke: 8px white;
+}

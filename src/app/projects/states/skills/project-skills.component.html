@@ -1,0 +1,38 @@
+<main class="mx-auto space-y-6 p-3 sm:p-6 lg:max-w-[75vw]">
+  <a mat-button [routerLink]="['/projects', projectId, 'dashboard']">Back to unit dashboard</a>
+  <div>
+    <h1>Skills in this unit</h1>
+    <p class="mt-1 text-gray-600">
+      Each column shows a skill and this unit's target level. Task stamps show the level mapped to
+      each task and the status of its evidence.
+    </p>
+  </div>
+
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  @if (progress()) {
+    <f-skill-overview [columns]="columns()" [rows]="rows()">
+      <p class="mt-3 text-sm text-gray-600">
+        Rings count mapped tasks up to your target grade, from Pass on the inside outward. Each task
+        counts once for its skill, regardless of its mapped level. Grey means no submission, blue
+        means submitted, and green means endorsed. The centre combines the visible rings. Skill
+        certification is decided separately during portfolio marking.
+      </p>
+
+      @if (hasHiddenAboveTargetTasks()) {
+        <div class="mt-4 max-w-xl rounded-lg border border-gray-200 p-2">
+          <f-setting-toggle
+            label="Show tasks above target grade"
+            [checked]="showTasksAboveTargetGrade()"
+            (changed)="showTasksAboveTargetGrade.set($event.checked)"
+          >
+            Tasks with skill evidence are always shown.
+          </f-setting-toggle>
+        </div>
+      }
+    </f-skill-overview>
+  } @else if (!error()) {
+    <p role="status">Loading skills for this unit...</p>
+  }
+</main>

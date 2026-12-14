@@ -1,0 +1,80 @@
+<details class="border-t border-gray-200 pt-4">
+  <summary class="cursor-pointer font-medium">
+    Student skill claims
+    <span class="ml-2 text-sm font-normal text-gray-600">
+      @if (curriculum.studentClaimCap) {
+        Below level {{ curriculum.studentClaimCap }}
+      } @else {
+        No general limit
+      }
+      @if (curriculum.studentSkillCaps.length) {
+        · {{ curriculum.studentSkillCaps.length }} skill-specific
+        {{ curriculum.studentSkillCaps.length === 1 ? 'limit' : 'limits' }}
+      }
+    </span>
+  </summary>
+  <p class="mt-3 text-sm text-gray-600">
+    Students can claim levels below the first excluded level. For example, choosing 5 allows levels
+    1–4. The lowest course, unit or skill limit applies. Staff mappings are unaffected.
+  </p>
+  <mat-form-field appearance="outline">
+    <mat-label>First excluded level</mat-label>
+    <mat-select
+      [ngModel]="curriculum.studentClaimCap ?? 0"
+      (ngModelChange)="curriculum.studentClaimCap = $event || null"
+    >
+      <mat-option [value]="0">No general limit</mat-option>
+      @for (rank of ranks; track rank) {
+        <mat-option [value]="rank">Level {{ rank }} and above</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <p class="mb-2 text-sm font-medium">Skill-specific limits</p>
+  <div class="grid items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+    <mat-form-field appearance="outline">
+      <mat-label>Skill</mat-label>
+      <input
+        matInput
+        placeholder="Search by code or name"
+        [matAutocomplete]="skillsList"
+        [(ngModel)]="query"
+      />
+      <mat-autocomplete #skillsList="matAutocomplete" [displayWith]="displaySkill">
+        @for (skill of options; track skill.id) {
+          <mat-option [value]="skill">{{ displaySkill(skill) }}</mat-option>
+        }
+      </mat-autocomplete>
+    </mat-form-field>
+    <mat-form-field appearance="outline">
+      <mat-label>First excluded level</mat-label>
+      <mat-select [(ngModel)]="cap">
+        @for (rank of ranks; track rank) {
+          <mat-option [value]="rank">Level {{ rank }} and above</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <button
+      class="md:mt-2"
+      mat-flat-button
+      type="button"
+      [disabled]="!cap || !query || typeof query === 'string'"
+      (click)="addCap()"
+    >
+      Set limit
+    </button>
+  </div>
+  <mat-chip-set aria-label="Skill-specific limits">
+    @for (item of curriculum.studentSkillCaps; track item.skill_id) {
+      <mat-chip (removed)="removeCap(item.skill_id)">
+        {{ byId.get(item.skill_id)?.code }} · Below level {{ item.cap }}
+        <button
+          matChipRemove
+          type="button"
+          [attr.aria-label]="'Remove limit for ' + byId.get(item.skill_id)?.name"
+        >
+          <mat-icon>cancel</mat-icon>
+        </button>
+      </mat-chip>
+    }
+  </mat-chip-set>
+</details>

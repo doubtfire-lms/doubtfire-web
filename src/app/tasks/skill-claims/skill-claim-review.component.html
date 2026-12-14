@@ -1,0 +1,16 @@
+@if (task.status === 'fix_and_resubmit' || task.status === 'redo') {
+  <span class="text-sm text-gray-600">Awaiting resubmission</span>
+} @else if (!task.needsSkillReview) {
+  <span class="text-sm font-medium text-green-800" role="status">Skills signed off</span>
+} @else if (task.canReviewSkillClaims) {
+  <button
+    mat-flat-button
+    type="button"
+    [disabled]="busy() || task.loadingSubmissionDetails"
+    (click)="review()"
+  >
+    Review skills
+  </button>
+} @else {
+  <span class="text-sm text-gray-600">Review required</span>
+}

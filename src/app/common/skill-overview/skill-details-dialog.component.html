@@ -1,0 +1,28 @@
+<h2 mat-dialog-title>{{ details.level.skillCode }} · {{ details.level.skillName }}</h2>
+<mat-dialog-content>
+  <p class="text-sm text-gray-600">{{ details.context }} · {{ details.level.name }}</p>
+  @if (!details.level.official) {
+    <p class="text-sm text-amber-900">Institution-defined level</p>
+  }
+  <p
+    class="font-medium"
+    [class.text-blue-700]="details.state === 'submitted'"
+    [class.text-green-800]="details.state === 'endorsed' || details.state === 'verified'"
+  >
+    {{ details.detail }}
+  </p>
+  @if (details.earlierMapping) {
+    <p>This skill was mapped when the task was submitted.</p>
+  }
+  @if (details.justification) {
+    <h3>Your justification</h3>
+    <p class="wrap-anywhere whitespace-pre-wrap">{{ details.justification }}</p>
+  }
+  <h3>About this skill</h3>
+  <p>{{ details.level.skillDescription }}</p>
+  <h3>{{ details.level.name }}</h3>
+  <p>{{ details.level.description || 'Description pending.' }}</p>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close type="button">Close</button>
+</mat-dialog-actions>

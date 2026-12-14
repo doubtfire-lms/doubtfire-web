@@ -29,9 +29,17 @@
       transform: scale(1.14);
     }
 
-    .button:not(.large-button):not(.extra-large-button).status-chip:hover {
-      background-color: var(--status-chip-bg);
-      color: #fff;
+    .button.status-chip:not(:disabled, [aria-disabled='true']) {
+      &:hover,
+      &.suggested-task-status {
+        background-color: var(--status-chip-bg);
+        color: #fff;
+      }
+
+      &.fix-and-resubmit:hover,
+      &.fix-and-resubmit.suggested-task-status {
+        color: #000;
+      }
     }
 
     .large-button {
@@ -41,73 +49,22 @@
       background-color: white;
     }
 
-    .large-button:hover {
-      background-color: #f5f5f5;
-    }
-
-    .large-button.status-chip {
+    .large-button.status-chip,
+    .extra-large-button.status-chip {
       background-color: white;
       color: #000;
-    }
 
-    .large-button.status-chip:hover {
-      background-color: var(--status-chip-bg);
-      color: #fff;
-    }
-
-    .large-button.status-chip.fix-and-resubmit:hover {
-      color: #000;
-    }
-
-    .large-button.status-chip:disabled,
-    .large-button.status-chip.mat-mdc-button-disabled,
-    .large-button.status-chip.mdc-icon-button--disabled {
-      background-color: rgba(255, 255, 255, 0.55);
-      opacity: 0.55;
-      color: rgba(0, 0, 0, 0.25);
+      &:disabled,
+      &[aria-disabled='true'] {
+        background-color: rgba(255, 255, 255, 0.55);
+        opacity: 0.55;
+        color: rgba(0, 0, 0, 0.25);
+      }
     }
 
     .extra-large-button {
       padding-top: 7px;
       transform: scale(1.08);
-    }
-
-    .extra-large-button.status-chip {
-      background-color: white;
-      color: #000;
-    }
-
-    .extra-large-button.status-chip.suggested-task-status {
-      background-color: var(--status-chip-bg);
-      color: #fff;
-      filter: none;
-    }
-
-    .extra-large-button.status-chip.suggested-task-status.fix-and-resubmit {
-      color: #000;
-    }
-
-    .extra-large-button.status-chip.suggested-task-status:hover {
-      background-color: var(--status-chip-bg);
-      color: #fff;
-      filter: none;
-    }
-
-    .extra-large-button.status-chip.suggested-task-status.fix-and-resubmit:hover {
-      color: #000;
-    }
-
-    .extra-large-button.status-chip:hover {
-      background-color: var(--status-chip-bg);
-      color: #fff;
-    }
-
-    .extra-large-button.status-chip.fix-and-resubmit:hover {
-      color: #000;
-    }
-
-    .extra-large-button:hover {
-      filter: brightness(0.85);
     }
   }
 
@@ -158,11 +115,6 @@
     color: #000;
   }
 
-  &.large-button.fix-and-resubmit:hover,
-  &.extra-large-button.fix-and-resubmit:hover,
-  &.button:not(.large-button):not(.extra-large-button).fix-and-resubmit:hover {
-    color: #000;
-  }
   &.discuss {
     @include status-icon('discuss');
     color: #000;
