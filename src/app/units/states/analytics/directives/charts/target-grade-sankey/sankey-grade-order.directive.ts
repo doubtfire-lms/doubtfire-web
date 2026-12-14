@@ -48,6 +48,10 @@ export class SankeyGradeOrderDirective implements AfterContentChecked {
     const path = sankeyLinkHorizontal();
     linkPaths.forEach((link, index) => {
       link.path = path(links[index]);
+      // A solid stroke lets the chart style unchanged grades separately from transitions.
+      if (rank.get(link.source) === rank.get(link.target)) {
+        link.gradientFill = link.startColor;
+      }
     });
   }
 }
