@@ -17,10 +17,10 @@
       <div class="h-150">
         <ng-charts-sankey
           [animations]="false"
-          [gradient]="false"
+          [customColors]="nodeColor"
+          [gradient]="true"
           [labelFormatting]="formatNodeLabel"
           [results]="data"
-          [scheme]="$any(colorScheme)"
           [showLabels]="true"
           [tooltipDisabled]="false"
           [truncateLabels]="false"
