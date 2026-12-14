@@ -211,18 +211,6 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     }
   }
 
-  private mapPrerequisites() {
-    for (const prerequisite of this.allTaskPrerequisites) {
-      prerequisite.taskDefinition = this.unit.taskDefinitions.find(
-        (td) => td.id === prerequisite.taskDefinitionId,
-      );
-      prerequisite.prerequisite = this.unit.taskDefinitions.find(
-        (td) => td.id === prerequisite.prerequisiteId,
-      );
-    }
-    this.allTaskPrerequisites = [...this.allTaskPrerequisites];
-  }
-
   public blockedDependents: Map<string, boolean> = new Map();
 
   // Check to see if this task is a prerequisite for another task
@@ -635,26 +623,11 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     this.unit.getTaskPrerequisites().subscribe({
       next: (prereqs) => {
         this.allTaskPrerequisites = prereqs;
-        this.mapPrerequisites();
-        for (const prerequisite of this.allTaskPrerequisites) {
-          prerequisite.taskDefinition.taskPrerequisitesCache.getOrCreate(
-            prerequisite.id,
-            this.taskPrerequisiteService,
-            prerequisite,
-          );
-        }
-
         for (const td of this.unit.taskDefinitions) {
-          const prerequisites = td.taskPrerequisitesCache.currentValues;
-          const definitions = this.unit.taskDefinitions;
-          for (const prerequisite of prerequisites) {
-            prerequisite.taskDefinition = definitions.find(
-              (td) => td.id === prerequisite.taskDefinitionId,
-            );
-            prerequisite.prerequisite = definitions.find(
-              (td) => td.id === prerequisite.prerequisiteId,
-            );
-          }
+          this.taskPrerequisiteService.cacheForTask(
+            td,
+            prereqs.filter((link) => link.taskDefinitionId === td.id),
+          );
         }
 
         this.refreshItems();
