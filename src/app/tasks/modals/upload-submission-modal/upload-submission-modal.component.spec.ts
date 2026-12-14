@@ -11,14 +11,17 @@ import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {PrivacyPolicy} from 'src/app/config/privacy-policy/privacy-policy';
 import {UploadSubmissionModalComponent} from './upload-submission-modal.component';
 
-describe('UploadSubmissionModalComponent skill claims', () => {
+describe('UploadSubmissionModalComponent', () => {
   const claims = [{skill_level_id: 5, justification: 'I measured the kite string.'}];
 
-  function createModal() {
+  function createModal({hasSubmissionFiles = false, isTestSubmission = false} = {}) {
     const task = {
       status: 'complete',
       definition: {uploadRequirements: [], assessInPortfolioOnly: false},
+      hasSubmissionFiles,
       submissionUrl: () => '/submission',
+      testSubmissionUrl: () => '/test_submission',
+      submittedFilesUrl: () => '/submission_files',
       isGroupTask: () => false,
       canSelectSkills: true,
     };
@@ -30,7 +33,7 @@ describe('UploadSubmissionModalComponent skill claims', () => {
           useValue: {
             task,
             reuploadEvidence: true,
-            isTestSubmission: false,
+            isTestSubmission,
             originalTaskStatus: task.status,
           },
         },
@@ -57,6 +60,29 @@ describe('UploadSubmissionModalComponent skill claims', () => {
     modal.ngOnInit();
     return modal;
   }
+
+  it('only requests previous files when submission details confirm an archive', () => {
+    const modal = createModal();
+    modal.task.submissionDate = new Date();
+    modal.task.hasPdf = true;
+    expect(modal.previousFilesUrl).toBeUndefined();
+
+    modal.task.hasPdf = false;
+    modal.task.hasSubmissionFiles = true;
+    expect(modal.previousFilesUrl).toBe('/submission_files');
+  });
+
+  it('does not fetch the new archive when the first upload finishes', () => {
+    const modal = createModal();
+    modal.uploadStarted = true;
+    modal.task.hasSubmissionFiles = true;
+    expect(modal.previousFilesUrl).toBeUndefined();
+  });
+
+  it('never reuses files for a test submission', () => {
+    const modal = createModal({hasSubmissionFiles: true, isTestSubmission: true});
+    expect(modal.previousFilesUrl).toBeUndefined();
+  });
 
   it('keeps file replacement separate from a Ready for Feedback request', () => {
     const modal = createModal();
