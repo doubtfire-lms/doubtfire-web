@@ -190,7 +190,7 @@ export class FooterComponent implements OnInit {
       return false;
     }
 
-    if (this.selectedTask.loadingSubmissionDetails) {
+    if (this.selectedTask.loadingSubmissionDetails || this.selectedTask.historicalModuleTask) {
       return false;
     }
 

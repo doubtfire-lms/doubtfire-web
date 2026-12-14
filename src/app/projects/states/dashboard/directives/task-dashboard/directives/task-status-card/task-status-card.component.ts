@@ -86,7 +86,7 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
   }
 
   reapplyTriggers(): void {
-    if (this.isModuleDashboard) {
+    if (this.task?.moduleProgressReadOnly) {
       this.triggers = [];
     } else if (this.isTutor) {
       this.triggers = this.taskService.statusKeys.map((k) => this.taskService.statusData(k));
@@ -100,10 +100,6 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
         this.triggers.push(this.taskService.statusData(this.task.status));
       }
     }
-  }
-
-  public get isModuleDashboard(): boolean {
-    return this.task?.unit?.learningModule ?? false;
   }
 
   public isReadyForFeedback(): boolean {
@@ -125,7 +121,7 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
     change.source.value = this.task.status;
 
     if (
-      this.isModuleDashboard ||
+      this.task.moduleProgressReadOnly ||
       this.isAutomaticPortfolioStatus(trigger) ||
       (trigger === 'complete' && !this.task.canMarkComplete)
     ) {

@@ -271,7 +271,7 @@
         mat-icon-button
         matTooltip="Submission Options"
         matTooltipPosition="above"
-        [disabled]="!selectedTask"
+        [disabled]="!selectedTask || selectedTask.historicalModuleTask"
         [matMenuTriggerFor]="aboveMenu"
       >
         <mat-icon class="small-icon">more_vert</mat-icon>

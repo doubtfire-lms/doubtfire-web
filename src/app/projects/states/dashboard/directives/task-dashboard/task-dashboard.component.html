@@ -155,7 +155,7 @@
             ></f-task-prerequisites-card>
             <f-task-scorm-card class="contents" [task]="task"></f-task-scorm-card>
             <f-task-status-card [task]="task"></f-task-status-card>
-            @if (!task.unit.learningModule) {
+            @if (!task.moduleProgressReadOnly) {
               <f-task-due-card [task]="task"></f-task-due-card>
             }
             <f-task-assessment-card [task]="task"></f-task-assessment-card>

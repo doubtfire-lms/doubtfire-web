@@ -1,5 +1,5 @@
 <mat-card appearance="outlined">
-  @if (isModuleDashboard) {
+  @if (task?.moduleProgressReadOnly) {
     <mat-card-title class="flex items-center gap-2 p-3">
       <status-icon [status]="task.status"></status-icon>
       <span>{{ task.statusLabel() }}</span>
@@ -43,7 +43,9 @@
     @if (isTutor && task?.skillClaims?.length) {
       <f-skill-claim-review class="mb-2 block" [task]="task"></f-skill-claim-review>
     }
-    @if (task?.definition.staffManagedTask && !canManageStaffTask) {
+    @if (task?.historicalModuleTask) {
+      <p>This status and skill evidence reflect the last active enrolment in this unit.</p>
+    } @else if (task?.definition.staffManagedTask && !canManageStaffTask) {
       <p>
         Only teaching staff can submit this task or change its status. You don't need to submit
         anything.
@@ -51,7 +53,7 @@
     } @else {
       <p>
         {{ task?.statusHelp().reason }}
-        @if (!isModuleDashboard) {
+        @if (!task?.moduleProgressReadOnly) {
           {{ task?.statusHelp().action }}
         }
       </p>
@@ -69,7 +71,7 @@
     }
   </mat-card-content>
 
-  @if (!isModuleDashboard) {
+  @if (!task?.moduleProgressReadOnly) {
     <ng-container [ngTemplateOutlet]="submissionActions" />
   }
 </mat-card>

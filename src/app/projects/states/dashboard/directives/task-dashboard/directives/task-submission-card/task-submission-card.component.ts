@@ -24,7 +24,8 @@ export class TaskSubmissionCardComponent implements OnChanges, OnInit {
 
   public get canManageSubmission(): boolean {
     return (
-      !this.task?.unit?.learningModule && (!this.task?.definition.staffManagedTask || this.isTutor)
+      !this.task?.moduleProgressReadOnly &&
+      (!this.task?.definition.staffManagedTask || this.isTutor)
     );
   }
 

@@ -67,6 +67,7 @@ export interface SubmittedSkillClaim extends StudentSkillClaim {
 export class Task extends Entity {
   id: number;
   moduleTaskId?: number;
+  historicalModuleTask = false;
   skillClaims: SubmittedSkillClaim[] = [];
   skillProgress?: SkillOpportunity;
   canReviewSkillClaims = false;
@@ -202,6 +203,10 @@ export class Task extends Entity {
       this.definition?.moduleTaskDefinitionId ||
       this.unit.learningModule
     );
+  }
+
+  public get moduleProgressReadOnly(): boolean {
+    return this.historicalModuleTask || !!this.unit?.learningModule;
   }
 
   public get latestReadyForFeedbackAt(): Date | null {
@@ -831,6 +836,7 @@ export class Task extends Entity {
               )
             : undefined;
           this.canReviewSkillClaims = response['can_review_skill_claims'] ?? false;
+          this.historicalModuleTask = response['historical_module_task'] ?? false;
           this.processingPdf = response['processing_pdf'];
           this.submissionDate = MappingFunctions.mapDate(response, 'submission_date', this);
           if (response['task_status'] && TaskStatus.STATUS_KEYS.includes(response['task_status'])) {
