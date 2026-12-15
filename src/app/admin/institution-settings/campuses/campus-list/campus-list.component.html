@@ -136,15 +136,21 @@
       <th *matHeaderCellDef mat-header-cell></th>
       <td *matCellDef="let campus" mat-cell>
         @if (!editing(campus)) {
-          <div class="right">
-            <!-- <button mat-icon-button [matMenuTriggerFor]="menu" aria-label="Example icon-button with a menu">
-            <mat-icon>more_vert</mat-icon>
-          </button> -->
-            <!-- <mat-menu #menu="matMenu"> -->
+          <div class="ml-auto flex w-max items-center gap-2 whitespace-nowrap">
+            @if (userService.currentUser?.role === 'Admin') {
+              <button
+                aria-label="Manage locations"
+                mat-icon-button
+                matTooltip="Manage locations"
+                type="button"
+                [routerLink]="['/admin/institution-settings/campuses', campus.id, 'locations']"
+              >
+                <mat-icon>business</mat-icon>
+              </button>
+            }
             <button aria-label="edit campus" mat-icon-button (click)="flagEdit(campus)">
               <mat-icon>edit</mat-icon>
             </button>
-            <!-- </mat-menu> -->
           </div>
         } @else {
           <div class="edit-actions right">

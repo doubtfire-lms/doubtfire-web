@@ -1,0 +1,328 @@
+<div class="relative" (keydown.escape)="clearSelection(); canvas.focus({preventScroll: true})">
+  @let hideCanvas = loadingImages() || imagesFailed();
+  <svg
+    #canvas
+    class="block h-[min(65vh,42rem)] min-h-72 w-full touch-none select-none"
+    tabindex="0"
+    [attr.aria-label]="
+      mode() === 'preview'
+        ? 'Plan preview'
+        : mode() === 'tables'
+          ? 'Table placement canvas'
+          : 'Room outline editor'
+    "
+    [attr.viewBox]="viewBox()"
+    [class.cursor-crosshair]="!panning() && mode() !== 'preview'"
+    [class.cursor-grab]="!panning() && mode() === 'preview'"
+    [class.cursor-grabbing]="panning()"
+    [class.invisible]="hideCanvas"
+    (blur)="keyboardPosition.set(null)"
+    (click)="onCanvasClick($event)"
+    (keydown)="onCanvasKey($event)"
+    (lostpointercapture)="onPointerEnd($event)"
+    (pointercancel)="onPointerEnd($event)"
+    (pointerdown)="onPointerDown($event)"
+    (pointermove)="onPointerMove($event)"
+    (pointerup)="onPointerEnd($event)"
+    (wheel)="onWheel($event)"
+  >
+    @let highlightedUrl = highlightedImageUrl();
+    @if (cropped() || highlightedUrl) {
+      <defs>
+        @if (cropped()) {
+          <svg:clipPath [attr.id]="clipId">
+            <svg:polygon clip-rule="evenodd" [attr.points]="maskShape()" />
+          </svg:clipPath>
+        }
+        @if (highlightedUrl) {
+          <svg:filter color-interpolation-filters="sRGB" [attr.id]="layerHighlightId">
+            <svg:feFlood flood-color="#2563eb" result="highlight" />
+            <svg:feBlend in="SourceGraphic" in2="highlight" mode="screen" />
+            <svg:feComposite in2="SourceAlpha" operator="in" />
+          </svg:filter>
+        }
+      </defs>
+    }
+
+    <svg:g [attr.transform]="viewTransform()">
+      @let draggedPart = draggedOutlinePart();
+      <svg:g pointer-events="none" [attr.clip-path]="cropped() ? 'url(#' + clipId + ')' : null">
+        @for (image of images(); track image.url ?? $index) {
+          @if (image.url; as url) {
+            @let preview = panPreviews().get(url);
+            @let showPreview = useArtworkPreviews() && preview;
+            @let filter = url === highlightedUrl ? 'url(#' + layerHighlightId + ')' : null;
+            @let transform = imageTransform(image);
+            <svg:image
+              height="1000"
+              preserveAspectRatio="xMidYMid meet"
+              width="1000"
+              [attr.filter]="filter"
+              [attr.href]="url"
+              [attr.opacity]="image.opacity"
+              [attr.transform]="transform"
+              [class.hidden]="showPreview"
+              (error)="setImageLoaded(url, false)"
+              (load)="setImageLoaded(url, true)"
+            />
+            @if (preview) {
+              <svg:image
+                height="1000"
+                preserveAspectRatio="xMidYMid meet"
+                width="1000"
+                [attr.filter]="filter"
+                [attr.href]="preview"
+                [attr.opacity]="image.opacity"
+                [attr.transform]="transform"
+                [class.hidden]="!showPreview"
+              />
+            }
+          }
+        }
+      </svg:g>
+
+      @if (floorOutlineOverlays().length) {
+        @for (room of floorOutlineOverlays(); track room.id) {
+          <svg:polygon
+            class="outline-none hover:[fill-opacity:0.09] focus-visible:[fill-opacity:0.18]"
+            fill-opacity="0"
+            role="button"
+            stroke-linejoin="round"
+            stroke-width="2"
+            tabindex="0"
+            vector-effect="non-scaling-stroke"
+            [attr.aria-label]="'Open room ' + room.label"
+            [attr.fill]="room.color"
+            [attr.points]="room.shape"
+            [attr.stroke]="room.color"
+            [class.cursor-pointer]="!panning()"
+            (click)="openRoom($event, room.id)"
+            (keydown.enter)="openRoom($event, room.id)"
+            (keydown.space)="openRoom($event, room.id)"
+          />
+        }
+        <svg:g aria-hidden="true" pointer-events="none">
+          @for (room of floorOutlineOverlays(); track room.id) {
+            <svg:text
+              dominant-baseline="central"
+              font-weight="600"
+              paint-order="stroke"
+              stroke="white"
+              stroke-linejoin="round"
+              text-anchor="middle"
+              [attr.fill]="room.color"
+              [attr.font-size]="outlineLabelSize()"
+              [attr.stroke-width]="outlineLabelHalo()"
+              [attr.x]="room.x"
+              [attr.y]="room.y"
+            >
+              {{ room.label }}
+            </svg:text>
+          }
+        </svg:g>
+      }
+
+      @if (mode() === 'edit-outline') {
+        <svg:path
+          fill="white"
+          fill-opacity="0.72"
+          fill-rule="evenodd"
+          pointer-events="none"
+          [attr.d]="outlineHaze()"
+        />
+      }
+
+      @if (mode() === 'outline' || mode() === 'rectangle') {
+        <svg:polyline
+          fill="none"
+          pointer-events="none"
+          stroke="#2563eb"
+          stroke-width="2"
+          vector-effect="non-scaling-stroke"
+          [attr.points]="outlineShape()"
+        />
+      }
+
+      @if (mode() === 'edit-outline') {
+        @for (edge of outlineEdges(); track $index) {
+          <svg:g
+            aria-description="Shift-click or press Enter to add a point."
+            class="group cursor-move outline-none"
+            role="button"
+            tabindex="0"
+            [attr.aria-label]="'Insert point on edge ' + ($index + 1)"
+            (click)="insertVertex($event, $index)"
+            (keydown.enter)="insertVertex($event, $index)"
+            (keydown.space)="insertVertex($event, $index)"
+            (pointerdown)="onEdgePointerDown($event, $index)"
+          >
+            <svg:line
+              pointer-events="stroke"
+              stroke="transparent"
+              stroke-width="14"
+              vector-effect="non-scaling-stroke"
+              [attr.x1]="edge.start.x * 1000"
+              [attr.x2]="edge.end.x * 1000"
+              [attr.y1]="edge.start.y * 1000"
+              [attr.y2]="edge.end.y * 1000"
+            />
+            <svg:line
+              class="group-focus-visible:stroke-red-600"
+              pointer-events="none"
+              stroke="#2563eb"
+              stroke-width="2"
+              vector-effect="non-scaling-stroke"
+              [attr.x1]="edge.start.x * 1000"
+              [attr.x2]="edge.end.x * 1000"
+              [attr.y1]="edge.start.y * 1000"
+              [attr.y2]="edge.end.y * 1000"
+              [class.stroke-red-600]="draggedPart?.kind === 'edge' && draggedPart.index === $index"
+            />
+          </svg:g>
+        }
+      }
+
+      @if (mode() === 'outline' || mode() === 'edit-outline') {
+        @for (point of mask(); track $index) {
+          @let dragging = draggedPart?.kind === 'vertex' && draggedPart.index === $index;
+          @let openEndpoint = isOpenEndpoint($index);
+          <svg:g
+            class="group outline-none"
+            role="button"
+            tabindex="0"
+            [attr.aria-label]="
+              (openEndpoint ? 'Close outline at point ' : 'Outline point ') + ($index + 1)
+            "
+            [attr.transform]="'translate(' + point.x * 1000 + ' ' + point.y * 1000 + ')'"
+            [class.cursor-move]="!openEndpoint"
+            [class.cursor-pointer]="openEndpoint"
+            (click)="onVertexClick($event, $index)"
+            (keydown)="onVertexKey($event, $index)"
+            (pointerdown)="onVertexPointerDown($event, $index)"
+          >
+            <svg:circle fill="transparent" [attr.r]="outlineHitRadius()" />
+            <svg:circle
+              class="group-focus-visible:fill-red-600 group-focus-visible:stroke-none"
+              fill="#2563eb"
+              pointer-events="none"
+              stroke-width="1"
+              vector-effect="non-scaling-stroke"
+              [attr.r]="outlinePointRadius()"
+              [class.fill-red-600]="dragging"
+              [class.fill-white]="openEndpoint && !dragging"
+              [class.stroke-blue-600]="openEndpoint && !dragging"
+            />
+          </svg:g>
+        }
+      }
+
+      @let tableRadius = markerRadius() * 0.8;
+      @for (table of visibleTables(); track table.id) {
+        @let selected = activeTable() === table.id;
+        @let highlighted = selected || draggedTableId() === table.id;
+        <svg:g
+          class="group outline-none"
+          role="button"
+          [attr.aria-label]="'Table ' + table.label"
+          [attr.aria-pressed]="selected"
+          [attr.tabindex]="!tableActions() || selected ? 0 : -1"
+          [attr.transform]="'translate(' + table.x * 1000 + ' ' + table.y * 1000 + ')'"
+          [class.cursor-grabbing]="draggedTableId() === table.id"
+          [class.cursor-move]="tablesMovable() && !panning() && draggedTableId() !== table.id"
+          [class.cursor-pointer]="!tablesMovable() && !panning()"
+          (click)="selectMarker($event, table.id)"
+          (keydown.enter)="selectMarker($event, table.id)"
+          (keydown.space)="selectMarker($event, table.id)"
+          (pointerdown)="onTablePointerDown($event, table)"
+        >
+          <svg:circle fill="transparent" [attr.r]="markerRadius()" />
+          <svg:circle
+            class="group-focus-visible:fill-red-600"
+            fill="#2563eb"
+            pointer-events="none"
+            [attr.r]="tableRadius"
+            [class.fill-red-600]="highlighted"
+          />
+          <svg:text
+            dominant-baseline="central"
+            fill="white"
+            font-weight="600"
+            pointer-events="none"
+            text-anchor="middle"
+            [attr.font-size]="tableRadius * (table.label.length > 2 ? 0.65 : 1)"
+            [attr.transform]="tableLabelTransform()"
+            [class.font-normal]="tablesMovable()"
+          >
+            {{ table.label }}
+          </svg:text>
+        </svg:g>
+      }
+
+      @if (mode() !== 'preview' && keyboardPosition(); as point) {
+        <svg:circle
+          fill="none"
+          pointer-events="none"
+          stroke="#2563eb"
+          stroke-width="1"
+          vector-effect="non-scaling-stroke"
+          [attr.cx]="point.x * 1000"
+          [attr.cy]="point.y * 1000"
+          [attr.r]="markerRadius() * 0.4"
+        />
+      }
+    </svg:g>
+  </svg>
+  @if (loadingImages()) {
+    <div class="absolute inset-0 grid place-items-center">
+      <mat-spinner aria-label="Loading plan images" diameter="40" strokeWidth="3" />
+    </div>
+  } @else if (imagesFailed()) {
+    <p class="absolute inset-0 m-0 grid place-items-center" role="alert">
+      Unable to display the plan images.
+    </p>
+  }
+  @if (!hideCanvas && tableActions(); as actions) {
+    <div
+      class="absolute z-10 flex flex-col overflow-hidden rounded-lg bg-white shadow-sm"
+      [style.left.px]="actions.left"
+      [style.top.px]="actions.top"
+    >
+      <button
+        class="p-0!"
+        mat-icon-button
+        title="Edit table number"
+        type="button"
+        [attr.aria-label]="'Edit table ' + actions.table.label"
+        [style.height.px]="tableActionSize"
+        [style.width.px]="tableActionSize"
+        (click)="editTable.emit(actions.table.id)"
+      >
+        <mat-icon>edit</mat-icon>
+      </button>
+      <button
+        class="p-0!"
+        mat-icon-button
+        title="Delete table"
+        type="button"
+        [attr.aria-label]="'Delete table ' + actions.table.label"
+        [style.height.px]="tableActionSize"
+        [style.width.px]="tableActionSize"
+        (click)="removeSelectedTable(actions.table.id)"
+      >
+        <mat-icon>delete</mat-icon>
+      </button>
+    </div>
+  }
+  @if (!hideCanvas && canResetView()) {
+    <button
+      aria-label="Reset view"
+      class="absolute top-1 right-1"
+      mat-icon-button
+      title="Reset view"
+      type="button"
+      (click)="resetView(); canvas.focus({preventScroll: true})"
+    >
+      <mat-icon>fit_screen</mat-icon>
+    </button>
+  }
+</div>

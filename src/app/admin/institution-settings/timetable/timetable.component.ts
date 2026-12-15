@@ -1,14 +1,14 @@
-import {CalendarEvent} from 'angular-calendar';
 import {addDays, addWeeks, format, isSameWeek, startOfDay, startOfWeek} from 'date-fns';
 import {HttpClient} from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnDestroy,
-  OnInit,
-  ViewEncapsulation,
-} from '@angular/core';
+import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/core';
 import {BehaviorSubject, Subscription, catchError, finalize, of, switchMap} from 'rxjs';
+import {
+  TUTORIAL_TIMETABLE_WEEK_OPTIONS,
+  TimetableCampusBadge,
+  TutorialTimetableEvent,
+  groupTimetableTutorials,
+  timetableSlotTooltip,
+} from 'src/app/common/tutorial-timetable/tutorial-timetable.component';
 import API_URL from 'src/app/config/constants/apiUrl';
 
 interface TimetableTutorial {
@@ -29,20 +29,6 @@ interface TimetableTutorial {
   startAt: string | null;
   endAt: string | null;
 }
-
-interface CampusBadge {
-  background: string;
-  color: string;
-}
-
-interface TimetableSlotMeta {
-  unitLabel: string;
-  campus: string | null;
-  campusBadge: CampusBadge;
-  tutorials: TimetableTutorial[];
-}
-
-type TimetableSlot = CalendarEvent<TimetableSlotMeta>;
 
 interface FreeWindow {
   start: Date;
@@ -70,7 +56,7 @@ interface CampusLegend {
   key: string;
   label: string;
   name: string;
-  badge: CampusBadge;
+  badge: TimetableCampusBadge;
   tutorialCount: number;
 }
 
@@ -79,7 +65,6 @@ interface TimetableStatus {
   until: Date | null;
 }
 
-const WEEK_OPTIONS = {weekStartsOn: 1} as const;
 const MIN_FREE_MINUTES = 30;
 
 // Accent + tint pairs, assigned to units in code order
@@ -95,7 +80,7 @@ const UNIT_PALETTE: {primary: string; secondary: string}[] = [
 ];
 
 // Solid badges so campus reads differently from the tinted unit colour
-const CAMPUS_PALETTE: CampusBadge[] = [
+const CAMPUS_PALETTE: TimetableCampusBadge[] = [
   {background: '#1e293b', color: '#ffffff'},
   {background: '#0f766e', color: '#ffffff'},
   {background: '#4338ca', color: '#ffffff'},
@@ -107,14 +92,12 @@ const NO_CAMPUS = 'No campus';
 @Component({
   selector: 'f-timetable',
   templateUrl: 'timetable.component.html',
-  styleUrls: ['timetable.component.scss'],
-  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
 export class TimetableComponent implements OnInit, OnDestroy {
   public viewDate = new Date();
-  public events: TimetableSlot[] = [];
+  public events: TutorialTimetableEvent[] = [];
   public days: DaySummary[] = [];
   public excludeDays: number[] = [0, 6];
   public legend: UnitLegend[] = [];
@@ -140,7 +123,10 @@ export class TimetableComponent implements OnInit, OnDestroy {
         switchMap((date) => {
           this.loading = true;
           this.error = false;
-          const weekStart = format(startOfWeek(date, WEEK_OPTIONS), 'yyyy-MM-dd');
+          const weekStart = format(
+            startOfWeek(date, TUTORIAL_TIMETABLE_WEEK_OPTIONS),
+            'yyyy-MM-dd',
+          );
           return this.httpClient
             .get<TimetableTutorial[]>(`${API_URL}/admin/timetable`, {
               params: {week_start: weekStart},
@@ -167,31 +153,13 @@ export class TimetableComponent implements OnInit, OnDestroy {
     this.subscription?.unsubscribe();
   }
 
-  public get weekStart(): Date {
-    return startOfWeek(this.viewDate, WEEK_OPTIONS);
-  }
-
-  public get weekEnd(): Date {
-    return addDays(this.weekStart, 6);
-  }
-
-  public get isCurrentWeek(): boolean {
-    return isSameWeek(this.viewDate, new Date(), WEEK_OPTIONS);
+  private get weekStart(): Date {
+    return startOfWeek(this.viewDate, TUTORIAL_TIMETABLE_WEEK_OPTIONS);
   }
 
   public changeWeek(offset: number): void {
     this.viewDate = offset === 0 ? new Date() : addWeeks(this.viewDate, offset);
     this.weekRequests.next(this.viewDate);
-  }
-
-  public slotTooltip(slot: TimetableSlot): string {
-    const first = slot.meta.tutorials[0];
-    const heading = `${slot.meta.unitLabel} · ${first.campusName ?? NO_CAMPUS}`;
-    const classes = slot.meta.tutorials.map((tutorial) => {
-      const tutor = tutorial.tutorName ? ` · ${tutorial.tutorName}` : '';
-      return `${tutorial.abbreviation}${tutor}`;
-    });
-    return [heading, ...classes].join('\n');
   }
 
   public unplacedTooltip(tutorial: TimetableTutorial): string {
@@ -245,27 +213,22 @@ export class TimetableComponent implements OnInit, OnDestroy {
       };
     });
 
-    // Tutors share a time slot in many units, so one block per unit, campus and time
-    const groups: Map<string, TimetableTutorial[]> = new Map();
-    for (const tutorial of placed) {
-      const key = [tutorial.unitId, tutorial.campus, tutorial.startAt, tutorial.endAt].join('|');
-      groups.set(key, [...(groups.get(key) ?? []), tutorial]);
-    }
-
-    this.events = [...groups.values()]
+    this.events = groupTimetableTutorials(placed)
       .map((group) => {
         const first = group[0];
         const palette = paletteFor(first.unitId);
+        const unitLabel = labelFor(first);
         return {
           start: new Date(first.startAt),
           end: new Date(first.endAt),
-          title: `${labelFor(first)} ${first.campus ?? ''}`.trim(),
+          title: `${unitLabel} ${first.campus ?? ''}`.trim(),
           color: {primary: palette.primary, secondary: palette.secondary},
           meta: {
-            unitLabel: labelFor(first),
+            unitLabel,
             campus: first.campus,
             campusBadge: badgeFor(first.campus),
-            tutorials: [...group].sort((a, b) => a.abbreviation.localeCompare(b.abbreviation)),
+            tutorialCount: group.length,
+            tooltip: timetableSlotTooltip(unitLabel, first.campusName, group),
           },
         };
       })
@@ -278,7 +241,9 @@ export class TimetableComponent implements OnInit, OnDestroy {
       (weekday) => !allDays.some((day) => day.date.getDay() === weekday && day.tutorialCount > 0),
     );
     this.days = allDays.filter((day) => !this.excludeDays.includes(day.date.getDay()));
-    this.status = this.isCurrentWeek ? this.currentStatus() : null;
+    this.status = isSameWeek(this.viewDate, new Date(), TUTORIAL_TIMETABLE_WEEK_OPTIONS)
+      ? this.currentStatus()
+      : null;
   }
 
   private updateVisibleHours(): void {
@@ -343,7 +308,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
         isToday: dayStart.getTime() === today.getTime(),
         tutorialCount: this.events
           .filter((event) => event.start >= dayStart && event.start < dayEnd)
-          .reduce((total, event) => total + event.meta.tutorials.length, 0),
+          .reduce((total, event) => total + event.meta.tutorialCount, 0),
         windows,
       };
     });

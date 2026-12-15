@@ -37,6 +37,7 @@ import {RolloverComponent} from './units/states/rollover/rollover.component';
 import {StudentsListComponent} from './units/states/students-list/students-list.component';
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
 import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
+import {StaffTutorialTimetableComponent} from './units/states/tutorial-timetable/staff-tutorial-timetable.component';
 import {UnitDashboardComponent} from './units/states/unit-dashboard/unit-dashboard.component';
 import {TaskViewerStateComponent} from './units/task-viewer/task-viewer-state.component';
 import {resolveUnitCodeContent} from './units/unit-code-content.guard';
@@ -94,6 +95,7 @@ function unitCodeContentRouteMatcher(segments: UrlSegment[]): UrlMatchResult | n
 export const routes: Routes = [
   {path: '', pathMatch: 'full', redirectTo: 'home'},
   {path: 'home', component: HomeComponent},
+  {path: 'floor-plan', pathMatch: 'full', redirectTo: 'admin/institution-settings/campuses'},
   {path: 'sign_in', component: SignInComponent},
   {path: 'welcome', component: WelcomeComponent},
   {path: 'unauthorised', component: UnauthorisedComponent},
@@ -176,6 +178,29 @@ export const routes: Routes = [
     component: InstitutionSettingsComponent,
     canActivate: [roleWhitelistGuard],
     data: {roleWhitelist: ['Admin', 'Auditor']},
+  },
+  {
+    path: 'admin/institution-settings/campuses/:campusId/locations/:buildingId',
+    loadComponent: () =>
+      import('./admin/institution-settings/rooms/building-locations.component').then(
+        (module) => module.BuildingLocationsComponent,
+      ),
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Admin']},
+  },
+  {
+    path: 'admin/institution-settings/campuses/:campusId/locations',
+    loadComponent: () =>
+      import('./admin/institution-settings/rooms/campus-locations.component').then(
+        (module) => module.CampusLocationsComponent,
+      ),
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Admin']},
+  },
+  {
+    path: 'admin/institution-settings/rooms',
+    pathMatch: 'full',
+    redirectTo: 'admin/institution-settings/campuses',
   },
   {
     path: 'admin/institution-settings/:tab',
@@ -287,6 +312,12 @@ export const routes: Routes = [
               task: 'Student Portfolios',
               roleWhitelist: ['Admin', 'Auditor', 'Tutor', 'Convenor'],
             },
+          },
+          {
+            path: 'tutorials',
+            component: StaffTutorialTimetableComponent,
+            canActivate: [roleWhitelistGuard],
+            data: {task: 'Tutorials', roleWhitelist: ['Admin', 'Tutor', 'Convenor']},
           },
           {
             path: 'students',
@@ -441,7 +472,7 @@ export const routes: Routes = [
             data: {task: 'Portfolio Creation'},
           },
           {path: 'groups', component: ProjectGroupsStateComponent, data: {task: 'Groups List'}},
-          {path: 'tutorials', component: TutorialsComponent, data: {task: 'Tutorial List'}},
+          {path: 'tutorials', component: TutorialsComponent, data: {task: 'Tutorials'}},
         ],
       },
     ],

@@ -11,6 +11,7 @@ import {
 } from 'src/app/api/models/doubtfire-model';
 import {AlertService} from 'src/app/common/services/alert.service';
 import API_URL from 'src/app/config/constants/apiUrl';
+import {LocationRoomService} from './locations/location-room.service';
 
 @Injectable()
 export class TutorialService extends CachedEntityService<Tutorial> {
@@ -22,6 +23,7 @@ export class TutorialService extends CachedEntityService<Tutorial> {
     httpClient: HttpClient,
     private campusService: CampusService,
     private userService: UserService,
+    private locationRoomService: LocationRoomService,
     private alerts: AlertService,
   ) {
     super(httpClient, API_URL);
@@ -31,6 +33,12 @@ export class TutorialService extends CachedEntityService<Tutorial> {
       'meetingDay',
       'meetingTime',
       'meetingLocation',
+      'roomId',
+      {
+        keys: 'room',
+        toEntityFn: (data: {room: object | null}) =>
+          data.room ? this.locationRoomService.buildInstance(data.room) : null,
+      },
       'abbreviation',
       {
         keys: ['campus', 'campus_id'],
@@ -74,7 +82,7 @@ export class TutorialService extends CachedEntityService<Tutorial> {
       },
     );
 
-    this.mapping.mapAllKeysToJsonExcept('numStudents');
+    this.mapping.mapAllKeysToJsonExcept('numStudents', 'room');
   }
 
   public createInstanceFrom(_json: object, other?: Unit): Tutorial {
@@ -89,7 +97,12 @@ export class TutorialService extends CachedEntityService<Tutorial> {
     }
   }
 
-  public switchTutorial(project: Project, tutorial: Tutorial, isEnrol: boolean): void {
+  public switchTutorial(
+    project: Project,
+    tutorial: Tutorial,
+    isEnrol: boolean,
+    onSettled?: (success: boolean) => void,
+  ): void {
     const pathIds = {
       unitId: project.unit.id,
       tutorialAbbreviation: tutorial.abbreviation,
@@ -123,9 +136,11 @@ export class TutorialService extends CachedEntityService<Tutorial> {
         } else {
           project.tutorialEnrolmentsCache.delete(tutorial);
         }
+        onSettled?.(true);
       },
       error: (error) => {
         this.alerts.error(`Failed to update tutorial enrolment. ${error}`, 8000);
+        onSettled?.(false);
       },
     });
   }

@@ -1,0 +1,10 @@
+@if (loadWeek$ | async; as loadWeek) {
+  <f-tutorial-timetable class="md:px-8 lg:px-20" [loadWeek]="loadWeek">
+    <div class="mt-6" timetableHeading>
+      <h1 class="mb-0.5">Tutorials</h1>
+      <p class="mb-0">
+        Slots with your tutorials are highlighted in blue · times shown in your local timezone
+      </p>
+    </div>
+  </f-tutorial-timetable>
+}
