@@ -221,7 +221,7 @@ export const routes: Routes = [
             component: UnitDashboardComponent,
             canActivate: [roleWhitelistGuard],
             data: {
-              task: 'Unit Dashboard',
+              task: 'Dashboard',
               roleWhitelist: ['Admin', 'Auditor', 'Tutor', 'Convenor'],
             },
           },
