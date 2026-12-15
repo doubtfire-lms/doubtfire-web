@@ -35,10 +35,10 @@ describe('TaWorkloadOverviewComponent', () => {
     fixture.detectChanges();
 
     const region = page.querySelector<HTMLElement>('[aria-label="Weekly TA workload"]');
-    expect(region.classList.contains('h-60')).toBe(true);
+    expect(region.classList.contains('h-120')).toBe(true);
     expect(region.querySelector('[role="status"]')?.textContent).toContain('Loading TA workload');
-    expect(region.querySelectorAll('tbody tr[aria-hidden="true"]')).toHaveLength(5);
-    expect(region.querySelectorAll('ngx-skeleton-loader')).toHaveLength(20);
+    expect(region.querySelectorAll('tbody tr[aria-hidden="true"]')).toHaveLength(11);
+    expect(region.querySelectorAll('ngx-skeleton-loader')).toHaveLength(44);
 
     request.next([]);
     fixture.detectChanges();

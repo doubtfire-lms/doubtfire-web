@@ -661,7 +661,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     TaskViewerStateComponent,
     FUsersComponent,
     ProjectProgressGaugeComponent,
-    FTaskBadgeComponent,
     FUnitsComponent,
     CommentsModalComponent,
     UnauthorisedComponent,
@@ -884,6 +883,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     },
   ],
   imports: [
+    FTaskBadgeComponent,
     SettingToggleComponent,
     SkillClaimReviewComponent,
     SkillStampComponent,

@@ -32,7 +32,7 @@
     @if (overview$ | async; as overview) {
       <div
         aria-label="Weekly TA workload"
-        class="mt-4 h-60 overflow-auto"
+        class="mt-4 h-120 overflow-auto"
         role="region"
         [attr.tabindex]="overview.status === 'ready' && overview.rows.length ? 0 : null"
       >
@@ -62,13 +62,13 @@
             </thead>
             <tbody>
               @if (overview.status === 'loading') {
-                @for (nameWidth of ['6.5rem', '5rem', '7rem', '5.5rem', '6rem']; track nameWidth) {
+                @for (nameWidth of [6.5, 5, 7, 5.5, 6, 8, 4, 7.5, 4.5, 8.5, 6]; track $index) {
                   <tr aria-hidden="true" class="h-10 border-b border-slate-200">
-                    @for (width of [nameWidth, '3.5rem', '1.5rem', '3rem']; track $index) {
+                    @for (width of [nameWidth, 3.5, 1.5, 3]; track $index) {
                       <td class="px-2 text-right first:text-left">
                         <ngx-skeleton-loader
                           [theme]="{
-                            width: width,
+                            width: width + 'rem',
                             height: '0.75rem',
                             'border-radius': '999px',
                             margin: '0',

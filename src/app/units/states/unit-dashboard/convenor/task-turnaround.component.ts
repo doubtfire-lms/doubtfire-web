@@ -4,12 +4,13 @@ import {ChangeDetectionStrategy, Component, Input, OnChanges} from '@angular/cor
 import {MatCardModule} from '@angular/material/card';
 import {ReplaySubject, catchError, defer, first, map, of, repeat, startWith, switchMap} from 'rxjs';
 import {Unit} from 'src/app/api/models/doubtfire-model';
+import {FTaskBadgeComponent} from 'src/app/common/task-badge/task-badge.component';
 
 const taskCodeOrder = new Intl.Collator('en', {numeric: true, sensitivity: 'base'});
 
 @Component({
   selector: 'f-task-turnaround',
-  imports: [AsyncPipe, DecimalPipe, MatCardModule, NgxSkeletonLoaderComponent],
+  imports: [AsyncPipe, DecimalPipe, FTaskBadgeComponent, MatCardModule, NgxSkeletonLoaderComponent],
   templateUrl: './task-turnaround.component.html',
   host: {class: 'block'},
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,13 +35,20 @@ export class TaskTurnaroundComponent implements OnChanges {
                 row.feedback_wait.average_seconds !== null ||
                 row.estimated_marking_time.average_seconds !== null,
             )
-            .sort((a, b) => {
-              const gradeA = unit.taskDef(a.task_definition_id)?.targetGrade ?? Infinity;
-              const gradeB = unit.taskDef(b.task_definition_id)?.targetGrade ?? Infinity;
-              return gradeA === gradeB
+            .map((row) => {
+              const definition = unit.taskDef(row.task_definition_id);
+              return {
+                ...row,
+                abbreviation: definition?.abbreviation ?? row.abbreviation,
+                name: definition?.name,
+                targetGrade: definition?.targetGrade ?? Infinity,
+              };
+            })
+            .sort((a, b) =>
+              a.targetGrade === b.targetGrade
                 ? taskCodeOrder.compare(a.abbreviation, b.abbreviation)
-                : gradeA - gradeB;
-            }),
+                : a.targetGrade - b.targetGrade,
+            ),
         })),
         catchError(() => of({status: 'error' as const})),
         startWith({status: 'loading' as const}),
