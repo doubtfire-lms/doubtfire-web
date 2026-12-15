@@ -36,11 +36,19 @@
           <f-learning-outcome-editor></f-learning-outcome-editor>
         </div>
       }
+      @case ('skill-frameworks') {
+        <div class="mx-auto max-w-[90vw]">
+          <f-framework-editor></f-framework-editor>
+        </div>
+      }
       @case ('overseer-images') {
         <overseer-image-list></overseer-image-list>
       }
       @case ('turnitin') {
         <f-tii-action-log></f-tii-action-log>
+      }
+      @case ('timetable') {
+        <f-timetable></f-timetable>
       }
     }
   </div>

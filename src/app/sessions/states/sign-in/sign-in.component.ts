@@ -7,6 +7,7 @@ import {UserService} from 'src/app/api/services/user.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
+import {RETURN_TO_KEY, safeReturnTo} from 'src/app/sessions/return-to';
 
 // Add fallback to check url for query parameters
 type IParams = Record<string, string>;
@@ -49,7 +50,7 @@ export class SignInComponent implements OnInit {
   public api: string;
   public SSOLoginUrl: string;
   public authMethodLoaded: boolean;
-  public externalName: BehaviorSubject<string>;
+  public externalName: BehaviorSubject<string> = this.constants.ExternalName;
   public formData: signInData;
   public isLoading: boolean = true;
   public authMethodFailed: boolean = false;
@@ -74,6 +75,10 @@ export class SignInComponent implements OnInit {
 
   ngOnInit(): void {
     const currentUrl = new URL(window.location.href);
+    const returnTo = safeReturnTo(currentUrl.searchParams.get('returnTo'));
+    if (returnTo) {
+      sessionStorage.setItem(RETURN_TO_KEY, returnTo);
+    }
     const oneTimeToken = currentUrl.searchParams.get('authToken');
     if (oneTimeToken !== null) {
       this.authToken = oneTimeToken;
@@ -87,7 +92,15 @@ export class SignInComponent implements OnInit {
 
     this.authService.afterAuthCall((result) => {
       if (result) {
+        // Form and SSO sign-in finish navigation in actionSignInSuccess.
+        if (this.signingIn) {
+          return;
+        }
+
         const params = getUrlParams(document.location.href);
+        const returnTo = this.returnTo();
+        sessionStorage.removeItem(RETURN_TO_KEY);
+        this.signingIn = true;
         this.isLoading = false;
 
         if (params.isLtiLogin?.toLowerCase() === 'true') {
@@ -96,9 +109,9 @@ export class SignInComponent implements OnInit {
           return this.router.navigate(['/lti'], {replaceUrl: true});
         } else if (this.userService.currentUser.hasRunFirstTimeSetup === false) {
           return this.router.navigateByUrl('/welcome');
-        } else if (this.returnTo()) {
+        } else if (returnTo) {
           this.globalState.goHome();
-          return this.router.navigateByUrl(this.returnTo(), {replaceUrl: true});
+          return this.router.navigateByUrl(returnTo, {replaceUrl: true});
         } else {
           this.globalState.goHome();
           return this.router.navigateByUrl('/home');
@@ -125,8 +138,6 @@ export class SignInComponent implements OnInit {
     // Check for SSO
     this.globalState.hideHeader();
     this.api = this.constants.API_URL;
-    this.externalName = this.constants.ExternalName;
-
     const queryParams = this.route.snapshot.queryParams;
     const params = getUrlParams(document.location.href);
     if (!this.username) {
@@ -203,21 +214,23 @@ export class SignInComponent implements OnInit {
    * Perform the actions needed when the user successfully signs in.
    */
   private actionSignInSuccess(): void {
-    // Replace the sign-in URL so one-time login tokens do not stay in browser history.
-    this.router.navigateByUrl(
+    const returnTo = this.returnTo();
+    sessionStorage.removeItem(RETURN_TO_KEY);
+    const destination =
       this.userService.currentUser.hasRunFirstTimeSetup === false
         ? '/welcome'
-        : this.returnTo() || '/home',
-      {replaceUrl: true},
-    );
+        : returnTo || '/home';
+    if (destination !== '/welcome') {
+      this.globalState.goHome();
+    }
+
+    // Replace the sign-in URL so one-time login tokens do not stay in browser history.
+    this.router.navigateByUrl(destination, {replaceUrl: true});
   }
 
-  // Only same-origin app paths, so the param can't become an open redirect.
   private returnTo(): string | undefined {
-    const value = getUrlParams(document.location.href).returnTo;
-    return value?.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\')
-      ? value
-      : undefined;
+    const value = new URLSearchParams(window.location.search).get('returnTo');
+    return safeReturnTo(value) ?? safeReturnTo(sessionStorage.getItem(RETURN_TO_KEY));
   }
 
   /**

@@ -15,10 +15,13 @@ export class ConfirmationModalService {
     cancelAction?: () => void,
     confirmText?: string,
     cancelText?: string,
+    hideCancel: boolean = false,
+    disableClose: boolean = false,
   ): MatDialogRef<ConfirmationModalComponent, ConfirmationModalData> {
     return this.dialog.open<ConfirmationModalComponent, ConfirmationModalData>(
       ConfirmationModalComponent,
       {
+        disableClose,
         data: {
           title,
           message,
@@ -26,6 +29,7 @@ export class ConfirmationModalService {
           cancelAction,
           confirmText,
           cancelText,
+          hideCancel,
         },
         position: {top: '2.5%'},
         width: '100%',

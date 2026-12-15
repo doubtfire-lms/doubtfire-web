@@ -27,6 +27,7 @@ export class User extends Entity {
   public acceptedTiiEula: boolean;
   public timezone: string | null;
   public autoTimezone: boolean;
+  public createdAt: Date;
 
   public static get browserTimezone(): string {
     return Intl.DateTimeFormat().resolvedOptions().timeZone;

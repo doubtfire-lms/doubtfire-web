@@ -96,8 +96,12 @@ export class TutorialsComponent implements OnInit, OnDestroy {
    *
    * @returns string
    */
-  shortTime(meetingTime: string): string {
-    const [hours, minutes] = meetingTime.split(':');
+  shortTime(meetingTime: string | null | undefined): string {
+    const [hours, minutes] = meetingTime?.split(':') ?? [];
+    if (!hours || !minutes) {
+      return meetingTime ?? '';
+    }
+
     const formattedHours = hours.padStart(2, '0');
     const formattedMinutes = minutes.padStart(2, '0');
 

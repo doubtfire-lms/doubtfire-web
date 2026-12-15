@@ -65,6 +65,7 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
   private readonly breakBandColor = '#e5e7eb';
   private ganttHeaderObserver?: MutationObserver;
   private shadedTicks?: readonly unknown[];
+  private hoveredBarId?: string;
 
   @Input() project: Project;
   @Input() targetGrade: number;
@@ -138,23 +139,32 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
   }
 
   onBarHover(item: TaskGanttItem) {
+    if (this.hoveredBarId === item.id) {
+      return;
+    }
+    this.hoveredBarId = item.id;
     this.setLinkColors(item, true);
   }
 
   onBarLeave(item: TaskGanttItem) {
+    if (this.hoveredBarId !== item.id) {
+      return;
+    }
+    this.hoveredBarId = undefined;
     this.setLinkColors(item, false);
   }
 
   setLinkColors(item: TaskGanttItem, active: boolean) {
     this.overlayLines = active;
 
-    const ganttItem = this.taskItems.find((i) => i.id === item.id);
+    const taskItems = this.taskItems;
+    const ganttItem = taskItems.find((i) => i.id === item.id);
     ganttItem.links.forEach((linkItem) => {
       const link = linkItem as GanttLink;
       this.toggleLinkOpacity(link, active);
     });
 
-    const prerequisites = this.taskItems.filter((i) => {
+    const prerequisites = taskItems.filter((i) => {
       const links = i.links;
       if (typeof links === 'string') {
         return false;
@@ -196,19 +206,9 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
   setShowTasksBeyondTargetGrade(value: boolean) {
     this.showTasksBeyondTargetGrade = value;
     localStorage.setItem(this.showTasksBeyondTargetGradeStorageKey, JSON.stringify(value));
-    this.refreshItems(false);
-  }
-
-  private mapPrerequisites() {
-    for (const prerequisite of this.allTaskPrerequisites) {
-      prerequisite.taskDefinition = this.unit.taskDefinitions.find(
-        (td) => td.id === prerequisite.taskDefinitionId,
-      );
-      prerequisite.prerequisite = this.unit.taskDefinitions.find(
-        (td) => td.id === prerequisite.prerequisiteId,
-      );
+    if (this.allTaskPrerequisites) {
+      this.refreshItems(false);
     }
-    this.allTaskPrerequisites = [...this.allTaskPrerequisites];
   }
 
   public blockedDependents: Map<string, boolean> = new Map();
@@ -278,13 +278,17 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     return false;
   }
 
-  getItemClasses(item: TaskGanttItem): string[] {
+  getItemClasses(item: TaskGanttItem, overdue: boolean): string[] {
     const classes: string[] = ['gantt-bar'];
     if (this.animateBackground) {
       classes.push('flash');
     }
     if (item.highlighted) {
       classes.push('[--bar-bg:#03c6fc]');
+    } else if (this.isCompleteOrInPortfolio(item)) {
+      classes.push('[--bar-bg:#16a34a]', 'text-white');
+    } else if (overdue) {
+      classes.push('[--bar-bg:#b91c1c]', 'text-white');
     } else if (this.isAboveTargetGrade(item)) {
       classes.push('[--bar-bg:#9ca3af]', 'text-white');
     } else if (this.isPastFeedbackDeadline(item)) {
@@ -298,6 +302,21 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     }
 
     return classes;
+  }
+
+  isCompleteOrInPortfolio(item: TaskGanttItem): boolean {
+    const status = item.task?.status;
+    return status === 'complete' || status === 'assess_in_portfolio';
+  }
+
+  isOverdue(item: TaskGanttItem): boolean {
+    const task = item.task;
+    if (!task) {
+      return false;
+    }
+
+    const todayStart = new Date().setHours(0, 0, 0, 0) / 1000;
+    return item.end < todayStart;
   }
 
   isAboveTargetGrade(item: TaskGanttItem) {
@@ -604,26 +623,11 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
     this.unit.getTaskPrerequisites().subscribe({
       next: (prereqs) => {
         this.allTaskPrerequisites = prereqs;
-        this.mapPrerequisites();
-        for (const prerequisite of this.allTaskPrerequisites) {
-          prerequisite.taskDefinition.taskPrerequisitesCache.getOrCreate(
-            prerequisite.id,
-            this.taskPrerequisiteService,
-            prerequisite,
-          );
-        }
-
         for (const td of this.unit.taskDefinitions) {
-          const prerequisites = td.taskPrerequisitesCache.currentValues;
-          const definitions = this.unit.taskDefinitions;
-          for (const prerequisite of prerequisites) {
-            prerequisite.taskDefinition = definitions.find(
-              (td) => td.id === prerequisite.taskDefinitionId,
-            );
-            prerequisite.prerequisite = definitions.find(
-              (td) => td.id === prerequisite.prerequisiteId,
-            );
-          }
+          this.taskPrerequisiteService.cacheForTask(
+            td,
+            prereqs.filter((link) => link.taskDefinitionId === td.id),
+          );
         }
 
         this.refreshItems();
@@ -735,6 +739,10 @@ export class TaskPlannerComponent implements OnInit, AfterViewInit, DoCheck, OnD
 
     for (const td of taskDefinitions) {
       const task = this.project.findTaskForDefinition(td.id);
+      // Project task cache may not yet include tasks for newly added definitions
+      if (!task) {
+        continue;
+      }
 
       const item: TaskGanttItem = {
         id: td.id.toString(),

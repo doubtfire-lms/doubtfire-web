@@ -1,5 +1,9 @@
 import JSZip from 'jszip';
 import * as monaco from 'monaco-editor';
+import {getArchiveBaseName} from './archive-path.helpers';
+
+// Re-exported so existing imports from this file keep working.
+export {getOrderedUploadFileIndex, isArchivePathHidden} from './archive-path.helpers';
 
 export type ArchiveFileKind = 'code' | 'docx' | 'image' | 'notebook' | 'pdf' | 'text' | 'binary';
 
@@ -56,7 +60,7 @@ export function createArchiveFilePlaceholder(
   path: string,
   zipObject: JSZip.JSZipObject,
 ): ArchiveFileEntry {
-  const name = getBaseName(path);
+  const name = getArchiveBaseName(path);
   return {
     path,
     name,
@@ -68,22 +72,6 @@ export function createArchiveFilePlaceholder(
     isLoading: false,
     zipObject,
   };
-}
-
-export function getOrderedUploadFileIndex(path: string): number | null {
-  const fileName = getBaseName(path);
-  const match = fileName.match(/^(\d+)-/);
-  if (!match) {
-    return null;
-  }
-
-  const parsed = Number.parseInt(match[1], 10);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
-}
-
-export function isArchivePathHidden(path: string): boolean {
-  const segments = path.split('/').filter((segment) => segment.length > 0);
-  return segments.some((segment) => segment.startsWith('.') || segment === '__MACOSX');
 }
 
 function toArrayBuffer(data: Uint8Array): ArrayBuffer {
@@ -161,7 +149,7 @@ export function classifyArchiveFile(path: string, data: Uint8Array): ArchiveFile
 }
 
 export function getMonacoLanguageForPath(path: string): string | undefined {
-  const fileName = getBaseName(path).toLowerCase();
+  const fileName = getArchiveBaseName(path).toLowerCase();
   const allLanguages = monaco?.languages?.getLanguages?.() ?? [];
 
   for (const language of allLanguages) {
@@ -174,11 +162,6 @@ export function getMonacoLanguageForPath(path: string): string | undefined {
   }
 
   return undefined;
-}
-
-function getBaseName(path: string): string {
-  const lastSlash = path.lastIndexOf('/');
-  return lastSlash >= 0 ? path.substring(lastSlash + 1) : path;
 }
 
 function decodeUtf8(data: Uint8Array): string | null {

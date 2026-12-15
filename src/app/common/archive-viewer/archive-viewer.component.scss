@@ -15,18 +15,6 @@
   overflow: hidden;
 }
 
-:host ::ng-deep .archive-monaco {
-  width: 100% !important;
-  height: 100% !important;
-}
-
-:host ::ng-deep .archive-monaco .monaco-editor,
-:host ::ng-deep .archive-monaco .overflow-guard,
-:host ::ng-deep .archive-monaco .monaco-scrollable-element {
-  width: 100% !important;
-  height: 100% !important;
-}
-
 .small-icon {
   width: 12px;
   height: 12px;

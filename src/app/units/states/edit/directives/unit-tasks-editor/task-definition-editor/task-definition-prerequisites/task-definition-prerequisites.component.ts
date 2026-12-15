@@ -3,6 +3,7 @@ import {
   Component,
   Input,
   OnChanges,
+  OnDestroy,
   OnInit,
   SimpleChanges,
 } from '@angular/core';
@@ -25,7 +26,7 @@ import {AlertService} from 'src/app/common/services/alert.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
+export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, OnDestroy {
   @Input() taskDefinition: TaskDefinition;
   @Input() staffView: boolean;
   @Input() task: Task;
@@ -33,6 +34,8 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
   displayedColumns: string[] = ['task-definition', 'minimum-required-state', 'actions'];
 
   private prereqSub?: Subscription;
+  private fetchSub?: Subscription;
+  private searchSub?: Subscription;
 
   public dataSource: MatTableDataSource<TaskPrerequisite> = new MatTableDataSource();
 
@@ -72,27 +75,16 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
   }
 
   ngOnInit(): void {
-    this.searchCtrl.valueChanges.subscribe((value: string | TaskDefinition) => {
+    this.searchSub = this.searchCtrl.valueChanges.subscribe((value: string | TaskDefinition) => {
       const search = (typeof value === 'string' ? value : value?.name || '').toLowerCase();
       this.filterTaskDefs(search);
     });
-
-    this.prereqSub = this.taskDefinition.taskPrerequisitesCache.values.subscribe((values) => {
-      this.dataSource.data = values;
-    });
-
-    // this.fetchTaskPrerequisites();
   }
 
-  private mapPrerequisites(taskDefinition: TaskDefinition) {
-    const prerequisites = taskDefinition.taskPrerequisitesCache.currentValues;
-    const definitions = taskDefinition.unit.taskDefinitions;
-    for (const prerequisite of prerequisites) {
-      prerequisite.taskDefinition = definitions.find(
-        (td) => td.id === prerequisite.taskDefinitionId,
-      );
-      prerequisite.prerequisite = definitions.find((td) => td.id === prerequisite.prerequisiteId);
-    }
+  ngOnDestroy(): void {
+    this.searchSub?.unsubscribe();
+    this.prereqSub?.unsubscribe();
+    this.fetchSub?.unsubscribe();
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -102,6 +94,7 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
     ) {
       this.filterTaskDefs(this.searchCtrl.value ?? '');
       this.prereqSub?.unsubscribe();
+      this.fetchSub?.unsubscribe();
       this.prereqSub = this.taskDefinition.taskPrerequisitesCache.values.subscribe((values) => {
         this.dataSource.data = values;
       });
@@ -114,38 +107,15 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
     if (!taskDefinition.id) {
       return;
     }
-    this.taskPrerequisiteService
-      .query(
-        {
-          unitId: this.unit.id,
-          taskDefId: taskDefinition.id,
-        },
-        {
-          cache: taskDefinition.taskPrerequisitesCache,
-        },
-      )
-      .subscribe({
-        next: (data) => {
-          for (const prereq of data) {
-            if (prereq.taskDefinitionId !== taskDefinition.id) {
-              continue;
-            }
-            taskDefinition.taskPrerequisitesCache.getOrCreate(
-              prereq.id,
-              this.taskPrerequisiteService,
-              prereq,
-            );
-          }
-          this.mapPrerequisites(taskDefinition);
-          this.filterTaskDefs(this.searchCtrl.value ?? '');
-        },
-        error: (error) => {
-          this.alertService.error(
-            `Failed to fetch prerequisites for task definition: ${error}`,
-            6000,
-          );
-        },
-      });
+    this.fetchSub = this.taskPrerequisiteService.loadForTask(taskDefinition).subscribe({
+      next: () => this.filterTaskDefs(this.searchCtrl.value ?? ''),
+      error: (error) => {
+        this.alertService.error(
+          `Failed to fetch prerequisites for task definition: ${error}`,
+          6000,
+        );
+      },
+    });
   }
 
   private filterTaskDefs(search: string) {
@@ -156,7 +126,7 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
       .filter(
         (td) =>
           !this.taskDefinition.taskPrerequisitesCache.currentValues.some(
-            (p: TaskPrerequisite) => p.prerequisite.id === td.id,
+            (p: TaskPrerequisite) => p.prerequisiteId === td.id,
           ),
       )
       // Higher target grades can not be a prerequisite
@@ -200,12 +170,13 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges {
             this.alertService.error('Failed to add task prerequisite', 6000);
             return;
           }
-          taskDefinition.taskPrerequisitesCache.getOrCreate(
+          const link = taskDefinition.taskPrerequisitesCache.getOrCreate(
             response.id,
             this.taskPrerequisiteService,
             response,
           );
-          this.mapPrerequisites(taskDefinition);
+          link.taskDefinition = taskDefinition;
+          link.prerequisite = selectedTaskPrerequisite;
 
           this.alertService.success(
             `Successfully added task ${selectedTaskPrerequisite.abbreviation} as a prerequisite`,

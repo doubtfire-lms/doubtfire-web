@@ -49,6 +49,8 @@ export class Project extends Entity {
   public taskStats: {
     key: TaskStatusEnum;
     value: number;
+    color?: string;
+    label?: string;
   }[];
   public orderScale: number;
 
@@ -71,6 +73,7 @@ export class Project extends Entity {
   public constructor(unit?: Unit) {
     super();
     this.unit = unit;
+    this.engagementCache.cacheExpiryMilliseconds = 15 * 60 * 1000;
   }
 
   public get myRole(): string {
@@ -389,10 +392,10 @@ export class Project extends Entity {
     tutorialService.switchTutorial(this, tutorial, !this.isEnrolledIn(tutorial));
   }
 
-  public get progressStats() {
-    const stats = {};
+  public get progressStats(): Partial<Record<TaskStatusEnum, number>> {
+    const stats: Partial<Record<TaskStatusEnum, number>> = {};
 
-    this.taskStats.forEach((stat) => {
+    this.taskStats?.forEach((stat) => {
       stats[stat.key] = stat.value;
     });
 

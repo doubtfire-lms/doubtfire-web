@@ -11,7 +11,6 @@ import {Project} from 'src/app/api/models/project';
 import {GradeDefinition} from 'src/app/api/models/unit';
 import {UnitContentLink} from 'src/app/api/models/unit-content-link';
 import {ProjectService} from 'src/app/api/services/project.service';
-import {UnitContentLinkService} from 'src/app/api/services/unit-content-link.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {GradeService} from 'src/app/common/services/grade.service';
@@ -42,7 +41,6 @@ export class ProgressDashboardComponent implements OnInit {
   constructor(
     private gradeService: GradeService,
     private projectService: ProjectService,
-    private unitContentLinkService: UnitContentLinkService,
     private alertService: AlertService,
     private userService: UserService,
     private dialog: MatDialog,
@@ -56,7 +54,6 @@ export class ProgressDashboardComponent implements OnInit {
     this.updateTaskCompletionValues();
     this.project?.refreshBurndownChartData();
     this.contentLinks = [...this.project.unit.contentLinks];
-    this.loadContentLinks();
   }
 
   public get viewingOtherStudentProject(): boolean {
@@ -136,16 +133,5 @@ export class ProgressDashboardComponent implements OnInit {
       completed: completedTasks,
       remaining: this.project.activeTasks().length - completedTasks,
     };
-  }
-
-  private loadContentLinks(): void {
-    this.unitContentLinkService.loadForUnit(this.project.unit).subscribe({
-      next: (links) => {
-        this.contentLinks = links;
-      },
-      error: () => {
-        this.contentLinks = [];
-      },
-    });
   }
 }

@@ -1,0 +1,22 @@
+:host ::ng-deep .sankey {
+  .label {
+    pointer-events: none;
+  }
+
+  .link path {
+    fill-opacity: 0.25;
+
+    &[fill^='url('] {
+      fill-opacity: 0.6;
+    }
+  }
+
+  // Mirror ng-charts' stroke highlighting on the filled ribbons.
+  &:has(.link:hover, .node:hover) .link path {
+    fill-opacity: 0.5;
+
+    &[stroke-opacity='0.1'] {
+      fill-opacity: 0.1;
+    }
+  }
+}

@@ -14,7 +14,10 @@ import {Project} from 'src/app/api/models/project';
 import {Unit} from 'src/app/api/models/unit';
 import {UnitRole} from 'src/app/api/models/unit-role';
 import {User} from 'src/app/api/models/user/user';
+import {ProjectService} from 'src/app/api/services/project.service';
+import {UnitRoleService} from 'src/app/api/services/unit-role.service';
 import {UnitService} from 'src/app/api/services/unit.service';
+import {AlertService} from 'src/app/common/services/alert.service';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
 import {CreateNewUnitModal} from '../../modals/create-new-unit-modal/create-new-unit-modal.component';
 
@@ -72,8 +75,11 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
   constructor(
     private createUnitDialog: CreateNewUnitModal,
     private globalStateService: GlobalStateService,
+    private projectService: ProjectService,
+    private unitRoleService: UnitRoleService,
     private unitService: UnitService,
     private route: ActivatedRoute,
+    private alerts: AlertService,
   ) {}
 
   units: IUnitOrProject[] = [];
@@ -88,6 +94,9 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
           next: (unitRoles) => {
             this.dataSource.data = this.mapUnitOrProjectsToColumns(unitRoles);
           },
+        });
+        this.unitRoleService.query(undefined, {params: {active_only: false}}).subscribe({
+          error: () => this.alerts.error('Unable to load previous units.', 6000),
         });
       });
     }
@@ -112,9 +121,12 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
       this.title = 'View all your units';
 
       this.globalStateService.onLoad(() => {
-        this.globalStateService.currentUserProjects.values.subscribe(
-          (projects) => (this.dataSource.data = this.mapUnitOrProjectsToColumns(projects)),
-        );
+        this.projectService.fetchAll(undefined, {params: {include_inactive: true}}).subscribe({
+          next: (projects) => {
+            this.dataSource.data = this.mapUnitOrProjectsToColumns(projects);
+          },
+          error: () => this.alerts.error('Unable to load previous units.', 6000),
+        });
       });
     }
   }
@@ -175,9 +187,12 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
 
   mapUnitOrProjectsToColumns(unitOrProjects: readonly (Unit | Project | UnitRole)[]) {
     // copy the array of units/projects/unitRole and map each unit through the mapUnitSourceToColumn function
+    const completeSources = unitOrProjects.filter(
+      (unitOrProject) => !(unitOrProject instanceof Project) || !!unitOrProject.unit,
+    );
     const visibleUnits =
       this.mode === 'observer'
-        ? unitOrProjects.filter((unit) => {
+        ? completeSources.filter((unit) => {
             if (!(unit instanceof Unit)) {
               return false;
             }
@@ -186,7 +201,7 @@ export class FUnitsComponent implements OnInit, AfterViewInit {
             );
             return !assignedRole || assignedRole.observerOnly;
           })
-        : unitOrProjects;
+        : completeSources;
     return [...visibleUnits].map((unitOrProject) => this.mapUnitSourceToColumn(unitOrProject));
   }
 

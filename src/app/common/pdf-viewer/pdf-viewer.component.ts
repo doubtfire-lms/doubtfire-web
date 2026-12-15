@@ -48,6 +48,7 @@ export class fPdfViewerComponent implements OnDestroy, OnChanges, OnInit {
 
   ngOnDestroy(): void {
     this.releaseOwnBlob();
+    this._pdfUrl = undefined;
   }
 
   // Blob URLs passed in belong to the caller, so only release ones this viewer downloaded
@@ -78,6 +79,8 @@ export class fPdfViewerComponent implements OnDestroy, OnChanges, OnInit {
       this._pdfUrl = value;
       this.loaded = false;
       this.pdfHasRendered = false;
+      this.pdfTotalPages = undefined;
+      this.pageNumber = 1;
       if (value?.startsWith('blob:')) {
         this.pdfBlobUrl = value;
       } else {
@@ -98,7 +101,12 @@ export class fPdfViewerComponent implements OnDestroy, OnChanges, OnInit {
   }
 
   scrollToPage(pageNumber: number) {
-    if (pageNumber <= this.pdfComponent.pdfViewer.pagesCount) {
+    if (
+      Number.isInteger(pageNumber) &&
+      pageNumber >= 1 &&
+      this.pdfComponent?.pdfViewer &&
+      pageNumber <= this.pdfComponent.pdfViewer.pagesCount
+    ) {
       this.pdfComponent.pdfViewer.scrollPageIntoView({
         pageNumber,
       });
@@ -131,6 +139,10 @@ export class fPdfViewerComponent implements OnDestroy, OnChanges, OnInit {
     this.fileDownloader.downloadBlob(
       downloadUrl,
       (url: string, _response: HttpResponse<Blob>) => {
+        if (downloadUrl !== this._pdfUrl) {
+          this.fileDownloader.releaseBlob(url);
+          return;
+        }
         this.pdfBlobUrl = url;
       },
       (error: unknown) => {

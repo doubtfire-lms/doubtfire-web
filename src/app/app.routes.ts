@@ -1,6 +1,8 @@
 import {Routes, UrlMatchResult, UrlSegment} from '@angular/router';
 import {EditProfileComponent} from './account/edit-profile/edit-profile.component';
+import {UserSkillsComponent} from './account/user-skills/user-skills.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
+import {CompetencyAdminComponent} from './admin/states/competencies/competency-admin.component';
 import {FUnitsComponent} from './admin/states/units/units.component';
 import {FUsersComponent} from './admin/states/users/users.component';
 import {roleWhitelistGuard} from './common/guards/role-whitelist.guard';
@@ -23,6 +25,7 @@ import {JplagReportViewerComponent} from './projects/states/jplag/jplag-report-v
 import {ProjectPlanComponent} from './projects/states/plan/project-plan.component';
 import {PortfolioStateComponent} from './projects/states/portfolio/portfolio-state.component';
 import {ProjectRootStateComponent} from './projects/states/project-root-state.component';
+import {ProjectSkillsComponent} from './projects/states/skills/project-skills.component';
 import {TutorDiscussionComponent} from './projects/states/tutor-discussion/tutor-discussion.component';
 import {TutorialsComponent} from './projects/states/tutorials/tutorials.component';
 import {SignInComponent} from './sessions/states/sign-in/sign-in.component';
@@ -33,12 +36,31 @@ import {PortfoliosComponent} from './units/states/portfolios/portfolios.componen
 import {RolloverComponent} from './units/states/rollover/rollover.component';
 import {StudentsListComponent} from './units/states/students-list/students-list.component';
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
+import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
 import {UnitDashboardComponent} from './units/states/unit-dashboard/unit-dashboard.component';
 import {TaskViewerStateComponent} from './units/task-viewer/task-viewer-state.component';
 import {resolveUnitCodeContent} from './units/unit-code-content.guard';
 import {UnitRootStateComponent} from './units/unit-root-state.component';
 import {resolveUnit} from './units/unit.resolver';
 import {WelcomeComponent} from './welcome/welcome.component';
+
+// One route for every tab and selection so the page is reused instead of recreated.
+function competencyAdminRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+  if (
+    segments.length < 2 ||
+    segments.length > 4 ||
+    segments[0].path !== 'admin' ||
+    segments[1].path !== 'curriculum'
+  ) {
+    return null;
+  }
+
+  const [tab, id] = segments.slice(2);
+  return {
+    consumed: segments,
+    posParams: {...(tab ? {tab} : {}), ...(id ? {id} : {})},
+  };
+}
 
 function unitContentRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
   if (segments[0]?.path !== 'content') {
@@ -78,6 +100,12 @@ export const routes: Routes = [
   {path: 'timeout', component: TimeoutComponent},
   {path: 'success-close', component: SuccessCloseComponent},
   {path: 'edit_profile', component: EditProfileComponent},
+  {
+    path: 'users/:userId/skills',
+    component: UserSkillsComponent,
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Student', 'Tutor', 'Convenor', 'Admin', 'Auditor']},
+  },
   {path: 'notifications', component: NotificationsComponent},
   {path: 'notifications/settings', component: NotificationSettingsComponent},
   {path: 'eula', component: AcceptEulaComponent},
@@ -130,6 +158,12 @@ export const routes: Routes = [
       roleWhitelist: ['Admin', 'Auditor', 'Convenor'],
       requiredCapability: 'observeAllUnits',
     },
+  },
+  {
+    matcher: competencyAdminRouteMatcher,
+    component: CompetencyAdminComponent,
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Admin']},
   },
   {
     path: 'admin/users',
@@ -300,6 +334,18 @@ export const routes: Routes = [
             },
           },
           {
+            path: 'task-extensions',
+            component: StaffGrantExtensionComponent,
+            canActivate: [roleWhitelistGuard],
+            data: {task: 'Task Extensions', roleWhitelist: ['Tutor', 'Convenor', 'Admin']},
+          },
+          {
+            path: 'task-extensions/:taskAbbreviation',
+            component: StaffGrantExtensionComponent,
+            canActivate: [roleWhitelistGuard],
+            data: {task: 'Task Extensions', roleWhitelist: ['Tutor', 'Convenor', 'Admin']},
+          },
+          {
             path: 'tasks',
             pathMatch: 'full',
             component: TaskViewerStateComponent,
@@ -382,6 +428,7 @@ export const routes: Routes = [
             component: ProjectDashboardComponent,
             data: {task: 'Dashboard'},
           },
+          {path: 'skills', component: ProjectSkillsComponent, data: {task: 'Skills'}},
           {
             path: 'dashboard/:taskAbbreviation',
             component: ProjectDashboardComponent,

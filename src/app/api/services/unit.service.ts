@@ -1,4 +1,4 @@
-import {CachedEntityService} from 'ngx-entity-service';
+import {CachedEntityService, RequestOptions} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
 import {Observable, finalize, of, shareReplay, tap} from 'rxjs';
@@ -17,10 +17,16 @@ import {SidekiqJob} from 'src/app/api/models/sidekiq-job';
 import {AppInjector} from 'src/app/app-injector';
 import API_URL from 'src/app/config/constants/apiUrl';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
+import {
+  GrantExtensionPayload,
+  StaffExtensionSummary,
+} from 'src/app/units/states/tasks/staff-grant-extension/models/extension-results.model';
 import {GroupService} from './group.service';
 import {MappingFunctions} from './mapping-fn';
 import {TaskDefinitionService} from './task-definition.service';
+import {TaskPrerequisiteService} from './task-prerequisite.service';
 import {UnitContentLinkService} from './unit-content-link.service';
+import {UnitDefinitionService} from './unit-definition.service';
 import {UnitRoleService} from './unit-role.service';
 
 export type IloStats = {
@@ -64,6 +70,7 @@ export interface TaskCompletionStats {
 export class UnitService extends CachedEntityService<Unit> {
   protected readonly endpointFormat = 'units/:id:';
   public readonly rolloverEndpoint = 'units/:id:/rollover';
+  private readonly taskExtensionsEndpointFormat = 'units/:unitId:/task-extensions';
   private readonly detailRequests: Map<number, Observable<Unit>> = new Map();
   private readonly unitsWithDetails: WeakSet<Unit> = new WeakSet();
 
@@ -78,6 +85,7 @@ export class UnitService extends CachedEntityService<Unit> {
     private groupSetService: GroupSetService,
     private groupService: GroupService,
     private unitContentLinkService: UnitContentLinkService,
+    private taskPrerequisiteService: TaskPrerequisiteService,
   ) {
     super(httpClient, API_URL);
 
@@ -88,6 +96,25 @@ export class UnitService extends CachedEntityService<Unit> {
       'code',
       'name',
       'description',
+      {
+        keys: 'unitDefinitionId',
+        toEntityOp: (data: object, _key: string, unit: Unit) => {
+          const definitionId = data['unit_definition_id'] as number | null;
+          if (unit.unitDefinition?.id !== definitionId) {
+            unit.unitDefinition?.unitsCache.delete(unit);
+          }
+          unit.unitDefinitionId = definitionId;
+          if (definitionId) {
+            const service = AppInjector.get(UnitDefinitionService);
+            unit.unitDefinition = service.cache.getOrCreate(definitionId, service, {
+              id: definitionId,
+            });
+            unit.unitDefinition.unitsCache.add(unit);
+          } else {
+            unit.unitDefinition = undefined;
+          }
+        },
+      },
       'active',
       'myRole',
       {
@@ -257,7 +284,7 @@ export class UnitService extends CachedEntityService<Unit> {
         keys: 'taskDefinitions',
         toEntityOp: (data, key, unit) => {
           let seq: number = 0;
-          data['task_definitions'].forEach((taskDefinitionJson: object) => {
+          data[key].forEach((taskDefinitionJson: object) => {
             const td = unit.taskDefinitionCache.getOrCreate(
               taskDefinitionJson['id'],
               this.taskDefinitionService,
@@ -266,6 +293,16 @@ export class UnitService extends CachedEntityService<Unit> {
             );
             td.seq = seq++;
           });
+
+          // A prerequisite can refer to a definition later in the response.
+          for (const definition of data[key]) {
+            if (definition.task_prerequisites) {
+              this.taskPrerequisiteService.cacheForTask(
+                unit.taskDef(definition.id),
+                definition.task_prerequisites,
+              );
+            }
+          }
         },
       },
       {
@@ -358,6 +395,25 @@ export class UnitService extends CachedEntityService<Unit> {
     );
   }
 
+  public grantExtension(unit: Unit, payload: GrantExtensionPayload): Observable<SidekiqJob> {
+    const options: RequestOptions<Unit> = {
+      endpointFormat: this.taskExtensionsEndpointFormat,
+      body: payload,
+    };
+
+    return this.post<SidekiqJob>({unitId: unit.id}, options);
+  }
+
+  public loadStaffExtensions(
+    unit: Unit,
+    taskDefinitionId: number,
+  ): Observable<StaffExtensionSummary[]> {
+    const url = `${AppInjector.get(DoubtfireConstants).API_URL}/units/${unit.id}/task-extensions/${taskDefinitionId}`;
+    const httpClient = AppInjector.get(HttpClient);
+
+    return httpClient.get<StaffExtensionSummary[]>(url);
+  }
+
   /**
    * Loads the full unit payload and keeps an in-flight request alive across route changes.
    *
@@ -377,8 +433,29 @@ export class UnitService extends CachedEntityService<Unit> {
       return of(cachedUnit);
     }
 
-    const request = this.fetch(unitId).pipe(
-      tap((unit) => this.unitsWithDetails.add(unit)),
+    return this.shareDetailRequest(
+      unitId,
+      this.fetch(unitId).pipe(tap((unit) => this.unitsWithDetails.add(unit))),
+    );
+  }
+
+  /**
+   * Shares an in-flight GET /units/:id with concurrent callers, as the query cache only registers on response.
+   */
+  public override get(
+    pathIds: number | string | object,
+    options?: RequestOptions<Unit>,
+  ): Observable<Unit> {
+    const unitId = typeof pathIds === 'number' ? pathIds : (pathIds as {id?: unknown})?.id;
+    if (options || typeof unitId !== 'number') {
+      return super.get(pathIds, options);
+    }
+
+    return this.detailRequests.get(unitId) ?? this.shareDetailRequest(unitId, super.get(pathIds));
+  }
+
+  private shareDetailRequest(unitId: number, source: Observable<Unit>): Observable<Unit> {
+    const request = source.pipe(
       finalize(() => this.detailRequests.delete(unitId)),
       shareReplay({bufferSize: 1, refCount: false}),
     );

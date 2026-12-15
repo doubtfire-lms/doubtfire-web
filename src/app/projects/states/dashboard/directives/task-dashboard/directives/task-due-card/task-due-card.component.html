@@ -10,9 +10,9 @@
         </mat-card-header>
         <mat-card-content>
           <p>
-            You must discuss this task with your tutor on or before <strong>{{ expiryDate }}</strong
-            >. If it is not discussed by then, it will move to <strong>Fix and Resubmit</strong>,
-            and you will need to resubmit your work.
+            You must discuss this task with your tutor on or before
+            <strong>{{ expiryDate }}</strong>. If it is not discussed by then, it will move to
+            <strong>Fix and Resubmit</strong>, and you will need to resubmit your work.
           </p>
         </mat-card-content>
       </mat-card>
@@ -32,13 +32,13 @@
           @if (flexibleDatesEnabled) {
             <p [hidden]="$safeNavigationMigration(task?.inDiscussState())">
               Your target due date for this task is
-              <strong>{{ task?.localDueDateString() }}</strong
-              >. You should aim to complete this task before then to keep your progress on track.
+              <strong>{{ task?.localDueDateString() }}</strong>. You should aim to complete this
+              task before then to keep your progress on track.
             </p>
           } @else {
             <p [hidden]="$safeNavigationMigration(task?.inDiscussState())">
-              This task's due date is <strong>{{ task?.localDueDateString() }}</strong
-              >. You should aim to complete this task before then to keep your progress on track.
+              This task's due date is <strong>{{ task?.localDueDateString() }}</strong>. You should
+              aim to complete this task before then to keep your progress on track.
             </p>
           }
         </mat-card-content>
@@ -46,8 +46,9 @@
           <!--Due but in discuss-->
           @if (flexibleDatesEnabled) {
             <p>
-              This target due date for this task is <strong>{{ task?.localDueDateString() }}</strong
-              >. Make sure to discuss this task with your tutor as soon as possible.
+              This target due date for this task is
+              <strong>{{ task?.localDueDateString() }}</strong>. Make sure to discuss this task with
+              your tutor as soon as possible.
             </p>
             <p class="mat-caption">
               Tasks are only considered <strong>Completed</strong> once your tutor has
@@ -55,8 +56,8 @@
             </p>
           } @else {
             <p>
-              This task's due date is <strong>{{ task?.localDueDateString() }}</strong
-              >. Make sure to discuss this task with your tutor as soon as possible.
+              This task's due date is <strong>{{ task?.localDueDateString() }}</strong>. Make sure
+              to discuss this task with your tutor as soon as possible.
             </p>
             <p class="mat-caption">
               Tasks are only considered <strong>Completed</strong> once your tutor has
@@ -98,10 +99,9 @@
           } @else {
             <p class="mt-1 p-1">
               You should have completed this task by
-              <strong>{{ task?.localDueDateString() }}</strong
-              >. Try and finish it as soon as possible to avoid falling behind. You will need to
-              request an extension in order to have this task checked and marked as complete by your
-              tutor.
+              <strong>{{ task?.localDueDateString() }}</strong>. Try and finish it as soon as
+              possible to avoid falling behind. You will need to request an extension in order to
+              have this task checked and marked as complete by your tutor.
             </p>
           }
         </mat-card-content>
@@ -110,8 +110,8 @@
           @if (flexibleDatesEnabled) {
             <p>
               You should have completed this task by
-              <strong>{{ task?.localDueDateString() }}</strong
-              >. Make sure to discuss this task with your tutor as soon as possible.
+              <strong>{{ task?.localDueDateString() }}</strong>. Make sure to discuss this task with
+              your tutor as soon as possible.
             </p>
             <p class="mat-caption">
               Tasks are only considered <strong>completed</strong> once your tutor has
@@ -120,8 +120,8 @@
           } @else {
             <p>
               You should have completed this task by
-              <strong>{{ task?.localDueDateString() }}</strong
-              >. Make sure to discuss this task with your tutor as soon as possible.
+              <strong>{{ task?.localDueDateString() }}</strong>. Make sure to discuss this task with
+              your tutor as soon as possible.
             </p>
             <p class="mat-caption">
               Tasks are only considered <strong>completed</strong> once your tutor has
@@ -151,24 +151,23 @@
           <p class="p-1">
             @if (task?.definition?.unit.markLateSubmissionsAsAssessInPortfolio) {
               You should have completed this task by
-              <strong>{{ task?.localDueDateString() }}</strong
-              >. This task is now past the deadline and can only be submitted directly for your
-              portfolio without feedback.
+              <strong>{{ task?.localDueDateString() }}</strong>. This task is now past the deadline
+              and can only be submitted directly for your portfolio without feedback.
             } @else {
               You should have completed this task by
-              <strong>{{ task?.localDueDateString() }}</strong
-              >. This task is now past the deadline and will be marked as
-              <em>Time Exceeded</em> when submitted. You should consult with the unit assessment
-              details to determine the impact of failing to complete this task within the allocated
-              time.
+              <strong>{{ task?.localDueDateString() }}</strong>. This task is now past the deadline
+              and will be marked as <em>Time Exceeded</em> when submitted. You should consult with
+              the unit assessment details to determine the impact of failing to complete this task
+              within the allocated time.
             }
           </p>
         </mat-card-content>
         <mat-card-content [hidden]="!task?.inDiscussState()">
           <!--Past deadline but in discuss or awaiting feedback-->
           <p>
-            You should have completed this task by <strong>{{ task?.localDueDateString() }}</strong
-            >. Make sure to discuss this task with your tutor as soon as possible.
+            You should have completed this task by
+            <strong>{{ task?.localDueDateString() }}</strong>. Make sure to discuss this task with
+            your tutor as soon as possible.
           </p>
           <p class="mat-caption">
             Tasks are only considered <strong>Completed</strong> once it demonstrates the required

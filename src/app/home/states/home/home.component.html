@@ -8,14 +8,20 @@
     !notEnrolled &&
     !currentUser.observeAllUnits &&
     projects?.length === 0 &&
-    unitRoles?.length === 0
+    unitRoles?.length === 0 &&
+    currentUser.role !== 'Tutor' &&
+    currentUser.role !== 'Convenor'
   ) {
     <div class="text-center">
       <h1 class="mat-headline-5">You are not enrolled in any {{ externalName.value }} units.</h1>
       <p class="mat-lead">Contact your unit convenor or tutor to enrol you in a subject.</p>
     </div>
   }
-  <div [hidden]="unitRoles?.length === 0">
+  <div
+    [hidden]="
+      unitRoles?.length === 0 && currentUser.role !== 'Tutor' && currentUser.role !== 'Convenor'
+    "
+  >
     <h2>Units you teach</h2>
     <div style="height: 185px" [hidden]="!loadingUnitRoles">
       <mat-spinner color="accent" diameter="40"></mat-spinner>

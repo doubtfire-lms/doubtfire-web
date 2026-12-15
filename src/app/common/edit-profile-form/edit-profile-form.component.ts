@@ -1,5 +1,13 @@
-import {ChangeDetectionStrategy, Component, Inject, Input, OnInit, Optional} from '@angular/core';
-import {MAT_DIALOG_DATA} from '@angular/material/dialog';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Inject,
+  Input,
+  OnInit,
+  Optional,
+  inject,
+} from '@angular/core';
+import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {MatSnackBar} from '@angular/material/snack-bar';
 import {Router} from '@angular/router';
 import {User} from 'src/app/api/models/user/user';
@@ -16,6 +24,12 @@ import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
   standalone: false,
 })
 export class EditProfileFormComponent implements OnInit {
+  private readonly dialogRef = inject(MatDialogRef<EditProfileFormComponent>, {optional: true});
+
+  closeProfileDialog(): void {
+    this.dialogRef?.close();
+  }
+
   constructor(
     private constants: DoubtfireConstants,
     private userService: UserService,
@@ -109,6 +123,12 @@ export class EditProfileFormComponent implements OnInit {
     return this.user.id === this.userService.currentUser.id;
   }
 
+  public get canEditIdentityFields(): boolean {
+    return (
+      this.newUser || this.isCurrentUser || this.userService.currentUser.systemRole === 'Admin'
+    );
+  }
+
   public get canEditSystemRole(): boolean {
     return !(this.user.id === this.userService.currentUser.id);
   }
@@ -151,7 +171,8 @@ export class EditProfileFormComponent implements OnInit {
         error: (error) => this.showSaveError(error, 'Unable to create user.'),
       });
     } else {
-      this.userService.update(this.user).subscribe({
+      const ignoreKeys = this.mode === 'create' ? ['studentId'] : [];
+      this.userService.update(this.user, {ignoreKeys}).subscribe({
         next: (updatedUser) => {
           if (this.mode === 'create') {
             this.router.navigateByUrl('/home');

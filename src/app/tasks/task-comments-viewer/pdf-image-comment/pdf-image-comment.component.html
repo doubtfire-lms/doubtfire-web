@@ -1,6 +1,23 @@
 <a (click)="openCommentsModal()">
-  @if (comment.commentType === 'image' && resourceUrl) {
-    <img alt="Image attachment preview" height="100%" width="100%" [src]="resourceUrl | safe" />
+  @if (comment.commentType === 'image') {
+    <div #imagePreview>
+      @if (resourceUrl) {
+        <img alt="Image attachment preview" height="100%" width="100%" [src]="resourceUrl | safe" />
+      } @else {
+        <div
+          class="flex h-36 w-56 max-w-full cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500"
+          [attr.aria-label]="
+            loadFailed ? 'Image failed to load. Select to retry.' : 'Image attachment preview'
+          "
+        >
+          @if (isLoading) {
+            <mat-spinner aria-label="Downloading image" diameter="28" strokeWidth="3"></mat-spinner>
+          } @else if (loadFailed) {
+            <span class="text-sm">Select to retry</span>
+          }
+        </div>
+      }
+    </div>
   }
   @if (comment.commentType === 'pdf') {
     <div class="flex cursor-pointer items-center gap-1 text-(--pdf-link-color) hover:underline">

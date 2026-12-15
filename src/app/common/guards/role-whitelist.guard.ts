@@ -1,11 +1,19 @@
 import {inject} from '@angular/core';
-import {ActivatedRouteSnapshot, CanActivateFn, Router, UrlTree} from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  CanActivateFn,
+  Router,
+  RouterStateSnapshot,
+  UrlTree,
+} from '@angular/router';
 import {Observable, filter, map, of, take} from 'rxjs';
 import {AuthenticationService, UserService} from 'src/app/api/models/doubtfire-model';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
+import {signInUrl} from 'src/app/sessions/return-to';
 
 export const roleWhitelistGuard: CanActivateFn = (
   route: ActivatedRouteSnapshot,
+  state: RouterStateSnapshot,
 ): Observable<boolean | UrlTree> => {
   const authenticationService = inject(AuthenticationService);
   const globalState = inject(GlobalStateService);
@@ -22,6 +30,10 @@ export const roleWhitelistGuard: CanActivateFn = (
     filter((isLoading) => !isLoading),
     take(1),
     map(() => {
+      if (!authenticationService.isAuthenticated()) {
+        return router.parseUrl(signInUrl(state.url));
+      }
+
       const role = roleForRoute(route, userService, globalState);
       const roleAllowed = roleWhitelist?.length
         ? authenticationService.isAuthorised(roleWhitelist, role)

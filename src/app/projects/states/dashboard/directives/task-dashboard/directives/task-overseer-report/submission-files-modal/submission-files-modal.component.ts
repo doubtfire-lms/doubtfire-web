@@ -1,6 +1,5 @@
-import * as monaco from 'monaco-editor';
 import {HttpResponse} from '@angular/common/http';
-import {ChangeDetectionStrategy, Component, Inject, OnDestroy, OnInit} from '@angular/core';
+import {ChangeDetectionStrategy, Component, Inject, OnInit} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
 import {SubmissionArchive} from 'src/app/api/models/submission-history';
 import {
@@ -10,6 +9,7 @@ import {
   isArchivePdfFile,
 } from 'src/app/common/archive-viewer/archive-viewer.helpers';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
+import {MonacoDiffModel} from 'src/app/common/monaco-editor/monaco-editor.component';
 import {AlertService} from 'src/app/common/services/alert.service';
 
 export interface SubmissionFilesModalData {
@@ -28,9 +28,7 @@ export interface SubmissionFilesModalData {
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class SubmissionFilesModalComponent implements OnInit, OnDestroy {
-  private readonly diffOriginalUri = monaco.Uri.parse('inmemory://submission-compare/original');
-  private readonly diffModifiedUri = monaco.Uri.parse('inmemory://submission-compare/modified');
+export class SubmissionFilesModalComponent implements OnInit {
   public readonly isArchiveCodeOrTextFile = isArchiveCodeOrTextFile;
   public readonly isArchiveImageFile = isArchiveImageFile;
   public readonly isArchivePdfFile = isArchivePdfFile;
@@ -78,16 +76,8 @@ export class SubmissionFilesModalComponent implements OnInit, OnDestroy {
   };
   public primarySingleEditorOptions = {...this.singleEditorOptions};
   public comparedSingleEditorOptions = {...this.singleEditorOptions};
-  public diffOriginalModel: {language: string; code: string; uri: monaco.Uri} = {
-    language: 'plaintext',
-    code: '',
-    uri: this.diffOriginalUri,
-  };
-  public diffModifiedModel: {language: string; code: string; uri: monaco.Uri} = {
-    language: 'plaintext',
-    code: '',
-    uri: this.diffModifiedUri,
-  };
+  public diffOriginalModel: MonacoDiffModel = {language: 'plaintext', code: ''};
+  public diffModifiedModel: MonacoDiffModel = {language: 'plaintext', code: ''};
 
   constructor(
     private fileDownloader: FileDownloaderService,
@@ -119,11 +109,6 @@ export class SubmissionFilesModalComponent implements OnInit, OnDestroy {
       ) ?? [];
 
     void this.loadSubmissionArchives();
-  }
-
-  ngOnDestroy(): void {
-    monaco.editor.getModel(this.diffOriginalUri)?.dispose();
-    monaco.editor.getModel(this.diffModifiedUri)?.dispose();
   }
 
   private async loadSubmissionArchives(): Promise<void> {
@@ -204,8 +189,8 @@ export class SubmissionFilesModalComponent implements OnInit, OnDestroy {
   }
 
   private resetDiffModels(): void {
-    this.diffOriginalModel = {language: 'plaintext', code: '', uri: this.diffOriginalUri};
-    this.diffModifiedModel = {language: 'plaintext', code: '', uri: this.diffModifiedUri};
+    this.diffOriginalModel = {language: 'plaintext', code: ''};
+    this.diffModifiedModel = {language: 'plaintext', code: ''};
   }
 
   private refreshDiffModels(): void {
@@ -217,12 +202,10 @@ export class SubmissionFilesModalComponent implements OnInit, OnDestroy {
     this.diffOriginalModel = {
       language: this.primarySelectedFile?.language ?? 'plaintext',
       code: this.primarySelectedFile?.textContent ?? '',
-      uri: this.diffOriginalUri,
     };
     this.diffModifiedModel = {
       language: this.comparedSelectedFile?.language ?? 'plaintext',
       code: this.comparedSelectedFile?.textContent ?? '',
-      uri: this.diffModifiedUri,
     };
   }
 

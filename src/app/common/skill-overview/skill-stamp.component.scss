@@ -1,0 +1,17 @@
+@use './skill-colors' as *;
+
+.skill-evidence-stamp {
+  border: 5px solid transparent;
+
+  &--mapped {
+    border: 2px dashed #9ca3af;
+  }
+
+  &--submitted {
+    border-color: $skill-submitted-color;
+  }
+
+  &--endorsed {
+    border-color: $skill-endorsed-color;
+  }
+}

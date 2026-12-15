@@ -1,14 +1,25 @@
-import {ChangeDetectionStrategy, Component, Inject, OnInit, ViewChild} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Inject,
+  OnDestroy,
+  OnInit,
+  ViewChild,
+} from '@angular/core';
 import {MAT_DIALOG_DATA, MatDialog, MatDialogRef} from '@angular/material/dialog';
+import {Subscription} from 'rxjs';
 import {MemberContribution} from 'src/app/api/models/groups/group';
 import {Task} from 'src/app/api/models/task';
-import {TaskStatusEnum} from 'src/app/api/models/task-status';
+import {TaskStatus, TaskStatusEnum} from 'src/app/api/models/task-status';
 import {ProjectService} from 'src/app/api/services/project.service';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskService} from 'src/app/api/services/task.service';
-import {FileUploaderComponent} from 'src/app/common/file-uploader/file-uploader.component';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {EmojiService} from 'src/app/common/services/emoji.service';
+import {SubmissionFileUploadComponent} from 'src/app/common/submission-file-upload/submission-file-upload.component';
+import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {PrivacyPolicy} from 'src/app/config/privacy-policy/privacy-policy';
+import {StudentSkillClaimsComponent} from '../../skill-claims/student-skill-claims.component';
 import {SubmissionRequestDeniedModalComponent} from '../submission-request-denied-modal/submission-request-denied-modal.component';
 
 type UploadStage = 'group' | 'details' | 'comments';
@@ -61,8 +72,9 @@ export type UploadSubmissionModalResult =
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class UploadSubmissionModalComponent implements OnInit {
-  @ViewChild(FileUploaderComponent) private fileUploader?: FileUploaderComponent;
+export class UploadSubmissionModalComponent implements OnInit, OnDestroy {
+  @ViewChild(SubmissionFileUploadComponent) private fileUploader?: SubmissionFileUploadComponent;
+  @ViewChild(StudentSkillClaimsComponent) private skillEditor?: StudentSkillClaimsComponent;
 
   public readonly minCommentLength = 25;
   public readonly task = this.data.task;
@@ -78,6 +90,10 @@ export class UploadSubmissionModalComponent implements OnInit {
   public readonly uploadUrl = this.data.isTestSubmission
     ? this.task.testSubmissionUrl()
     : this.task.submissionUrl();
+  // A student may need to fix only their skill claims on the next step.
+  private readonly fixingSubmission =
+    !this.data.isTestSubmission && this.data.originalTaskStatus === 'fix_and_resubmit';
+  public readonly requireChangedFile = this.fixingSubmission && !this.task.canSelectSkills;
 
   public submissionTypeOptions: UploadSubmissionTypeOption[] = [];
   public submissionType: UploadSubmissionType = 'ready_for_feedback';
@@ -93,17 +109,31 @@ export class UploadSubmissionModalComponent implements OnInit {
   private uploadResponse: UploadSubmissionResponse | null = null;
   private uploadRequestedAt: Date | null = null;
   private startUpload?: () => void;
+  private taskEventsSub?: Subscription;
+  private receivedSubmissionProcessed = false;
 
   constructor(
     @Inject(MAT_DIALOG_DATA) public data: UploadSubmissionModalData,
     private dialogRef: MatDialogRef<UploadSubmissionModalComponent, UploadSubmissionModalResult>,
     private dialog: MatDialog,
     private taskService: TaskService,
+    private taskEventsService: TaskEventsService,
     private projectService: ProjectService,
     private privacyPolicyService: PrivacyPolicy,
     private alertService: AlertService,
     private emojiService: EmojiService,
+    private constants: DoubtfireConstants,
   ) {}
+
+  public get maxFileSize(): number | null {
+    return this.constants.MaxSubmissionFileSize.value;
+  }
+
+  public get previousFilesUrl(): string | undefined {
+    return !this.data.isTestSubmission && !this.uploadStarted && this.task.hasSubmissionFiles
+      ? this.task.submittedFilesUrl()
+      : undefined;
+  }
 
   ngOnInit(): void {
     this.submissionTypeOptions = this.buildSubmissionTypeOptions();
@@ -116,6 +146,10 @@ export class UploadSubmissionModalComponent implements OnInit {
     this.resetUploadState();
   }
 
+  ngOnDestroy(): void {
+    this.taskEventsSub?.unsubscribe();
+  }
+
   public get isUploading(): boolean {
     return this.fileUploader?.isUploading ?? false;
   }
@@ -126,6 +160,14 @@ export class UploadSubmissionModalComponent implements OnInit {
 
   public get showCommentsSection(): boolean {
     return this.submissionType !== 'test_submission';
+  }
+
+  public get showSkillEditor(): boolean {
+    return (
+      !this.data.isTestSubmission &&
+      this.submissionType === 'ready_for_feedback' &&
+      this.task.canSelectSkills
+    );
   }
 
   public get isDetailsStage(): boolean {
@@ -143,9 +185,7 @@ export class UploadSubmissionModalComponent implements OnInit {
   public get requiresComment(): boolean {
     return (
       this.submissionType === 'need_help' ||
-      ((this.submissionType === 'ready_for_feedback' ||
-        this.submissionType === 'reupload_evidence') &&
-        this.task.definition.assessInPortfolioOnly)
+      (this.submissionType === 'ready_for_feedback' && this.task.definition.assessInPortfolioOnly)
     );
   }
 
@@ -186,9 +226,24 @@ export class UploadSubmissionModalComponent implements OnInit {
     return false;
   }
 
+  public get skillEditorAvailable(): boolean {
+    return this.showSkillEditor && this.skillEditor?.feedbackAvailable;
+  }
+
+  public get unchangedFix(): boolean {
+    return (
+      this.fixingSubmission &&
+      (!this.showSkillEditor || (this.skillEditor?.valid && !this.skillEditor.hasChanges)) &&
+      this.fileUploader?.rows.some((row) => row.previousSha256 !== null) &&
+      !this.fileUploader.hasChangedFile
+    );
+  }
+
   public shouldDisableSubmit(): boolean {
     return (
       this.uploadSubmitLocked ||
+      this.unchangedFix ||
+      (this.showSkillEditor && !this.skillEditor?.valid) ||
       (this.showGroupSection && !this.hasRatedTeamMember) ||
       !this.isUploaderReady ||
       (this.requiresComment && this.comment.trim().length < this.minCommentLength)
@@ -196,8 +251,8 @@ export class UploadSubmissionModalComponent implements OnInit {
   }
 
   public onSubmissionTypeChange(newType: UploadSubmissionType): void {
-    if (newType !== 'reupload_evidence' && newType !== 'test_submission') {
-      this.task.status = newType as TaskStatusEnum;
+    if (newType !== 'test_submission') {
+      this.task.status = newType === 'reupload_evidence' ? this.data.originalTaskStatus : newType;
     }
 
     this.submissionType = newType;
@@ -239,16 +294,12 @@ export class UploadSubmissionModalComponent implements OnInit {
     if (this.showGroupSection) {
       this.payload['contributions'] = this.mapTeamToPayload();
     }
-
-    if (this.submissionType === 'need_help') {
-      this.payload['trigger'] = 'need_help';
+    if (this.showSkillEditor && this.skillEditor?.claims.length) {
+      this.payload['skill_claims'] = this.skillEditor.claims;
     }
 
-    if (
-      this.submissionType === 'assess_in_portfolio' ||
-      this.task.status === 'assess_in_portfolio'
-    ) {
-      this.payload['trigger'] = 'assess_in_portfolio';
+    if (!this.data.isTestSubmission) {
+      this.payload['trigger'] = this.submissionType;
     }
 
     const trimmedComment = this.comment.trim();
@@ -313,9 +364,13 @@ export class UploadSubmissionModalComponent implements OnInit {
     }
 
     const response = this.uploadResponse;
+    // Keep listening after the dialog closes, until the delayed fallback decision.
+    const taskEventsSub = this.taskEventsSub;
+    this.taskEventsSub = undefined;
     this.dialogRef.close({value: this.task});
 
     window.setTimeout(() => {
+      taskEventsSub?.unsubscribe();
       if (this.data.isTestSubmission) {
         return;
       }
@@ -326,7 +381,18 @@ export class UploadSubmissionModalComponent implements OnInit {
           : response.status;
 
       this.task.updateFromJson(response, this.taskService.mapping);
-      this.task.processTaskStatusChange(expectedStatus as TaskStatusEnum, this.alertService);
+      if (this.submissionType === 'reupload_evidence') {
+        this.alertService.success('Files updated. Your task status is unchanged.');
+        if (!this.receivedSubmissionProcessed) {
+          this.task.getSubmissionDetails().subscribe();
+        }
+        return;
+      }
+      this.task.processTaskStatusChange(
+        expectedStatus as TaskStatusEnum,
+        this.alertService,
+        !this.receivedSubmissionProcessed,
+      );
     }, 1500);
   };
 
@@ -339,6 +405,15 @@ export class UploadSubmissionModalComponent implements OnInit {
     this.uploadStarted = true;
     this.currentStage = 'details';
     this.uploadRequestedAt = new Date();
+    this.receivedSubmissionProcessed = false;
+    this.taskEventsSub?.unsubscribe();
+    if (!this.data.isTestSubmission) {
+      this.taskEventsSub = this.taskEventsService.eventsFor(this.task).subscribe((event) => {
+        if (event === 'submission_processed') {
+          this.receivedSubmissionProcessed = true;
+        }
+      });
+    }
     this.startUpload?.();
   }
 
@@ -354,7 +429,7 @@ export class UploadSubmissionModalComponent implements OnInit {
       }),
     );
 
-    if (this.task.inSubmittedState()) {
+    if (TaskStatus.SUBMITTED_STATUSES.includes(this.data.originalTaskStatus)) {
       options.push({id: 'reupload_evidence', label: 'New Evidence'});
     }
 

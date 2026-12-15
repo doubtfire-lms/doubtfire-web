@@ -93,11 +93,11 @@
     </div>
   </section>
 
-  @if (loading) {
+  @if (notificationsPage.loading) {
     <div class="flex min-h-80 flex-col items-center justify-center">
       <mat-spinner diameter="48"></mat-spinner>
     </div>
-  } @else if (loadFailed) {
+  } @else if (notificationsPage.error) {
     <section class="flex min-h-80 flex-col items-center justify-center">
       <mat-icon class="size-16 text-[64px] text-slate-400">cloud_off</mat-icon>
       <h2>Notifications could not be loaded</h2>
@@ -106,7 +106,7 @@
         Try again
       </button>
     </section>
-  } @else if (groups.length === 0) {
+  } @else if (notificationsPage.items.length === 0) {
     <section class="flex min-h-80 flex-col items-center justify-center">
       <mat-icon class="size-16 text-[64px] text-slate-400">notifications_none</mat-icon>
       <h2>No notifications found</h2>
@@ -114,7 +114,7 @@
     </section>
   } @else {
     <section class="flex flex-col gap-3">
-      @for (group of groups; track group.key) {
+      @for (group of notificationsPage.items; track group.key) {
         <article
           class="overflow-hidden rounded-lg border border-l-[5px] border-slate-300 bg-white transition-shadow hover:shadow-sm"
           [ngClass]="[
@@ -433,11 +433,11 @@
     </section>
 
     <mat-paginator
-      [length]="total"
-      [pageIndex]="page - 1"
-      [pageSize]="perPage"
+      [length]="notificationsPage.total"
+      [pageIndex]="(notificationsPage.query.page ?? 1) - 1"
+      [pageSize]="notificationsPage.query.perPage ?? 25"
       [pageSizeOptions]="[10, 25, 50]"
-      (page)="pageChanged($event)"
+      (page)="notificationsPage.onPage($event)"
     ></mat-paginator>
   }
 </main>

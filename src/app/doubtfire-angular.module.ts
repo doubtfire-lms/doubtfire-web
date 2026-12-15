@@ -22,10 +22,8 @@ import {
 import {DateAdapter as CalendarDateAdapter, CalendarModule} from 'angular-calendar';
 import {adapterFactory} from 'angular-calendar/date-adapters/date-fns';
 import {enAU} from 'date-fns/locale';
-import {PdfViewerModule} from 'ng2-pdf-viewer';
+import {PdfViewerComponent} from 'ng2-pdf-viewer';
 import {FlexLayoutModule} from 'ng-flex-layout';
-// TODO: replace back to original ngx-monaco-editor-v2 once it supports angular 22
-import {MonacoEditorModule} from 'ngx-monaco-editor-v2-alternative';
 import {NgxSkeletonLoaderModule} from 'ngx-skeleton-loader';
 import {environment} from 'src/environments/environment';
 // import {GradeTaskModalComponent} from './tasks/modals/grade-task-modal/grade-task-modal.component';
@@ -34,7 +32,7 @@ import {ClipboardModule} from '@angular/cdk/clipboard';
 import {DragDropModule} from '@angular/cdk/drag-drop';
 import {ScrollingModule} from '@angular/cdk/scrolling';
 import {HTTP_INTERCEPTORS, HttpClientModule} from '@angular/common/http';
-import {APP_INITIALIZER, ErrorHandler, Injector, NgModule} from '@angular/core';
+import {APP_INITIALIZER, ErrorHandler, Injector, NgModule, SimpleChanges} from '@angular/core';
 import {FormsModule, ReactiveFormsModule} from '@angular/forms';
 import {DateFnsAdapter} from '@angular/material-date-fns-adapter';
 import {MatAutocompleteModule} from '@angular/material/autocomplete';
@@ -101,13 +99,16 @@ import {
   TaskCommentComposerComponent,
 } from 'src/app/tasks/task-comment-composer/task-comment-composer.component';
 import {EditProfileComponent} from './account/edit-profile/edit-profile.component';
+import {UserSkillsComponent} from './account/user-skills/user-skills.component';
 import {ActivityTypeListComponent} from './admin/institution-settings/activity-type-list/activity-type-list.component';
 import {CampusListComponent} from './admin/institution-settings/campuses/campus-list/campus-list.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
 import {OverseerImageListComponent} from './admin/institution-settings/overseer-images/overseer-image-list.component';
 import {StatisticsComponent} from './admin/institution-settings/statistics/statistics.component';
+import {TimetableComponent} from './admin/institution-settings/timetable/timetable.component';
 import {CreateNewUnitModalContentComponent} from './admin/modals/create-new-unit-modal/create-new-unit-modal-content.component';
 import {CreateNewUnitModal} from './admin/modals/create-new-unit-modal/create-new-unit-modal.component';
+import {FrameworkEditorComponent} from './admin/states/competencies/framework-editor.component';
 import {
   NewTeachingPeriodDialogComponent,
   TeachingPeriodListComponent,
@@ -224,6 +225,10 @@ import {SpecConModalService} from './common/modals/spec-con-modal/spec-con-modal
 import {SubmissionAccessModalComponent} from './common/modals/submission-access-modal/submission-access-modal.component';
 import {TaskAssessmentModalComponent} from './common/modals/task-assessment-modal/task-assessment-modal.component';
 import {TutorNotesModalComponent} from './common/modals/tutor-notes-modal/tutor-notes-modal.component';
+import {
+  MonacoDiffEditorComponent,
+  MonacoEditorComponent,
+} from './common/monaco-editor/monaco-editor.component';
 import {NotebookViewerComponent} from './common/notebook-viewer/notebook-viewer.component';
 import {ObjectSelectComponent} from './common/obect-select/object-select.component';
 import {PdfViewerPanelComponent} from './common/pdf-viewer-panel/pdf-viewer-panel.component';
@@ -242,8 +247,11 @@ import {HttpAuthenticationInterceptor} from './common/services/http-authenticati
 import {HttpErrorInterceptor} from './common/services/http-error.interceptor';
 import {SettingCheckboxComponent} from './common/setting-checkbox/setting-checkbox.component';
 import {SettingToggleComponent} from './common/setting-toggle/setting-toggle.component';
+import {SkillOverviewComponent} from './common/skill-overview/skill-overview.component';
+import {SkillStampComponent} from './common/skill-overview/skill-stamp.component';
 import {StatusIconComponent} from './common/status-icon/status-icon.component';
 import {SubmissionFileStackComponent} from './common/submission-file-stack/submission-file-stack.component';
+import {SubmissionFileUploadComponent} from './common/submission-file-upload/submission-file-upload.component';
 import {SubmissionFilesDownloadComponent} from './common/submission-files-download/submission-files-download.component';
 import {SuccessCloseComponent} from './common/success-close/success-close.component';
 import {TaskFileViewerComponent} from './common/task-file-viewer/task-file-viewer.component';
@@ -287,6 +295,7 @@ import {TaskOverseerReportComponent} from './projects/states/dashboard/directive
 import {TaskPrerequisitesCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-prerequisites-card/task-prerequisites-card.component';
 import {TaskScormCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-scorm-card/task-scorm-card.component';
 import {TaskSimilarityViewComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-similarity-view/task-similarity-view.component';
+import {TaskSkillsCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-skills-card/task-skills-card.component';
 import {TaskStatusCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-status-card/task-status-card.component';
 import {TaskSubmissionCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-submission-card/task-submission-card.component';
 import {TutorNotesViewComponent} from './projects/states/dashboard/directives/task-dashboard/directives/tutor-notes-view/tutor-notes-view.component';
@@ -308,6 +317,7 @@ import {PortfolioReviewStepComponent} from './projects/states/portfolio/directiv
 import {PortfolioWelcomeStepComponent} from './projects/states/portfolio/directives/portfolio-welcome-step/portfolio-welcome-step.component';
 import {PortfolioStateComponent} from './projects/states/portfolio/portfolio-state.component';
 import {ProjectRootStateComponent} from './projects/states/project-root-state.component';
+import {ProjectSkillsComponent} from './projects/states/skills/project-skills.component';
 import {StaffNotesComponent} from './projects/states/staff-notes/staff-notes.component';
 import {TutorDiscussionComponent} from './projects/states/tutor-discussion/tutor-discussion.component';
 import {TutorNotesComponent} from './projects/states/tutor-notes/tutor-notes.component';
@@ -325,6 +335,8 @@ import {SubmissionRequestDeniedModalComponent} from './tasks/modals/submission-r
 import {SubmissionTypeModalComponent} from './tasks/modals/submission-type-modal/submission-type-modal.component';
 import {UploadSubmissionModalComponent} from './tasks/modals/upload-submission-modal/upload-submission-modal.component';
 import {ProjectTasksListComponent} from './tasks/project-tasks-list/project-tasks-list.component';
+import {SkillClaimReviewComponent} from './tasks/skill-claims/skill-claim-review.component';
+import {StudentSkillClaimsComponent} from './tasks/skill-claims/student-skill-claims.component';
 import {DiscussionPromptComposerComponent} from './tasks/task-comment-composer/discussion-prompt-composer/discussion-prompt-composer.component';
 import {TaskFeedbackTemplatesComponent} from './tasks/task-comment-composer/task-feedback-templates/task-feedback-templates.component';
 import {CommentBubbleActionComponent} from './tasks/task-comments-viewer/comment-bubble-action/comment-bubble-action.component';
@@ -341,6 +353,7 @@ import {ScormExtensionCommentComponent} from './tasks/task-comments-viewer/scorm
 import {SubmissionCommentComponent} from './tasks/task-comments-viewer/submission-comment/submission-comment.component';
 import {TaskAssessmentCommentComponent} from './tasks/task-comments-viewer/task-assessment-comment/task-assessment-comment.component';
 import {TaskCommentsViewerComponent} from './tasks/task-comments-viewer/task-comments-viewer.component';
+import {TaskPresenceBannerComponent} from './tasks/task-presence-banner/task-presence-banner.component';
 import {UnitStudentEnrolmentModalComponent} from './units/modals/unit-student-enrolment-modal/unit-student-enrolment-modal.component';
 import {UnitTutorialModalComponent} from './units/modals/unit-tutorial-modal/unit-tutorial-modal.component';
 import {StaffViewAsSelectorComponent} from './units/staff-view-as-selector.component';
@@ -349,6 +362,7 @@ import {ChartDayMarkerDirective} from './units/states/analytics/directives/chart
 import {NormalisedTaskStatusChartComponent} from './units/states/analytics/directives/charts/normalised-task-status-chart/normalised-task-status-chart.component';
 import {StackedAreaStatusChartComponent} from './units/states/analytics/directives/charts/stacked-area-status-chart/stacked-area-status-chart.component';
 import {StackedAreaSubmissionChartComponent} from './units/states/analytics/directives/charts/stacked-area-submission-chart/stacked-area-submission-chart.component';
+import {SankeyGradeOrderDirective} from './units/states/analytics/directives/charts/target-grade-sankey/sankey-grade-order.directive';
 import {TargetGradeSankeyComponent} from './units/states/analytics/directives/charts/target-grade-sankey/target-grade-sankey.component';
 import {TaskStatusSummaryChartsComponent} from './units/states/analytics/directives/charts/task-status-summary-charts/task-status-summary-charts.component';
 import {UnitAnalyticsComponent} from './units/states/analytics/unit-analytics-route.component';
@@ -385,6 +399,7 @@ import {TaskDefinitionOverseerComponent} from './units/states/edit/directives/un
 import {TaskDefinitionPrerequisitesComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-prerequisites/task-definition-prerequisites.component';
 import {TaskDefinitionResourcesComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-resources/task-definition-resources.component';
 import {TaskDefinitionScormComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-scorm/task-definition-scorm.component';
+import {TaskDefinitionSkillsComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-skills.component';
 import {TaskDefinitionSubmissionDateComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-submission-date/task-definition-submission-date.component';
 import {TaskDefinitionUploadComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-upload/task-definition-upload.component';
 import {TaskDefinitionWhoComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-who/task-definition-who.component';
@@ -414,6 +429,8 @@ import {StaffTaskListComponent} from './units/states/tasks/inbox/directives/staf
 import {TaskClaimComponent} from './units/states/tasks/inbox/directives/task-claim/task-claim.component';
 import {InboxComponent} from './units/states/tasks/inbox/inbox.component';
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
+import {StaffGrantExtensionFormComponent} from './units/states/tasks/staff-grant-extension/grant-extension-form/grant-extension-form.component';
+import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
 import {FTaskDetailsViewComponent} from './units/task-viewer/directives/task-details-view/task-details-view.component';
 import {FTaskSheetViewComponent} from './units/task-viewer/directives/task-sheet-view/task-sheet-view.component';
 import {FUnitTaskListComponent} from './units/task-viewer/directives/unit-task-list/unit-task-list.component';
@@ -423,6 +440,15 @@ import {ProgressBurndownChartComponent} from './visualisations/progress-burndown
 import {TaskStatusPieChartComponent} from './visualisations/task-status-pie-chart/task-status-pie-chart.component';
 import {TaskVisualisationComponent} from './visualisations/task-visualisation/task-visualisation.component';
 import {WelcomeComponent} from './welcome/welcome.component';
+
+// ng2-pdf-viewer: src changes before its deferred initialize() hit an undefined eventBus; init reloads src anyway.
+const pdfViewerOnChanges = PdfViewerComponent.prototype.ngOnChanges;
+PdfViewerComponent.prototype.ngOnChanges = function (changes: SimpleChanges) {
+  if (!(this as unknown as {isInitialized: boolean}).isInitialized) {
+    return;
+  }
+  pdfViewerOnChanges.call(this, changes);
+};
 
 // See https://stackoverflow.com/questions/55721254/how-to-change-mat-datepicker-date-format-to-dd-mm-yyyy-in-simplest-way/58189036#58189036
 const MY_DATE_FORMAT = {
@@ -529,6 +555,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     DiscussedInClassReasonModalComponent,
     InstitutionSettingsComponent,
     StatisticsComponent,
+    TimetableComponent,
     ProjectPlanComponent,
     SuccessCloseComponent,
     HomeComponent,
@@ -558,6 +585,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     TaskDescriptionCardComponent,
     StatusIconComponent,
     TaskCommentsViewerComponent,
+    TaskPresenceBannerComponent,
     UserIconComponent,
     AudioPlayerComponent,
     ProjectProgressDashboardComponent,
@@ -597,6 +625,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     SignInComponent,
     EditProfileFormComponent,
     EditProfileComponent,
+    UserSkillsComponent,
+    SkillOverviewComponent,
     UserBadgeComponent,
     TaskStatusCardComponent,
     TaskDueCardComponent,
@@ -613,7 +643,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     TiiActionLogComponent,
     FChipComponent,
     SettingCheckboxComponent,
-    SettingToggleComponent,
     UnitCodeComponent,
     NewTeachingPeriodDialogComponent,
     FileViewerComponent,
@@ -628,6 +657,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     FTaskSheetViewComponent,
     UnitRootStateComponent,
     ProjectRootStateComponent,
+    ProjectSkillsComponent,
     UnitContentViewerComponent,
     TaskViewerStateComponent,
     FUsersComponent,
@@ -674,6 +704,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     PortfolioIncludedTasksComponent,
     PortfolioReviewStepComponent,
     OverseerScriptEditorModalComponent,
+    StaffGrantExtensionComponent,
     UploadGradesComponent,
     DiscussionPromptsComponent,
     TaskDefinitionDiscussionPromptsComponent,
@@ -687,6 +718,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     StackedAreaStatusChartComponent,
     TaskStatusSummaryChartsComponent,
     TargetGradeSankeyComponent,
+    SankeyGradeOrderDirective,
     ChartDayMarkerDirective,
     SubmissionFilesModalComponent,
     TutorNotesComponent,
@@ -717,6 +749,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     GroupSelectorComponent,
     GroupSetManagerComponent,
     FileUploaderComponent,
+    SubmissionFileUploadComponent,
     PortfolioWelcomeStepComponent,
     PortfolioLearningSummaryReportStepComponent,
     PortfolioAddExtraFilesStepComponent,
@@ -852,6 +885,13 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     },
   ],
   imports: [
+    SettingToggleComponent,
+    SkillClaimReviewComponent,
+    SkillStampComponent,
+    TaskSkillsCardComponent,
+    StudentSkillClaimsComponent,
+    TaskDefinitionSkillsComponent,
+    FrameworkEditorComponent,
     FlexLayoutModule,
     BrowserModule,
     BrowserAnimationsModule,
@@ -909,7 +949,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     NumberCardComponent,
     PieChartComponent,
     SankeyComponent,
-    PdfViewerModule,
+    PdfViewerComponent,
+    StaffGrantExtensionFormComponent,
     ServiceWorkerModule.register('ngsw-worker.js', {
       enabled: environment.production,
       registrationStrategy: () => interval(6000).pipe(take(1)),
@@ -917,7 +958,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     CalendarModule.forRoot({provide: CalendarDateAdapter, useFactory: adapterFactory}),
     CodeEditorModule.forRoot({baseUrl: '/assets/monaco/min'}),
     NgxGanttModule,
-    MonacoEditorModule.forRoot(),
+    MonacoEditorComponent,
+    MonacoDiffEditorComponent,
     MatChipListbox,
     NgxSkeletonLoaderModule,
   ],

@@ -19,6 +19,8 @@
  * Zone JS is required by default for Angular itself.
  */
 import 'zone.js'; // Included with Angular CLI.
+// PDF.js uses this Map method, which is unavailable in Safari 18.
+import 'core-js/actual/map/get-or-insert-computed';
 window.global = globalThis;
 
 /***************************************************************************************************

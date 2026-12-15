@@ -8,13 +8,13 @@ import {ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges} fro
   standalone: false,
 })
 export class ProjectProgressBarComponent implements OnChanges {
-  @Input() progress: {value: number}[];
+  @Input() progress: {key: string; value: number}[];
   public percentProgress: number = 0;
 
   ngOnChanges(changes: SimpleChanges) {
     if (changes.progress) {
       if (changes.progress.currentValue) {
-        this.percentProgress = this.progress[4]?.value;
+        this.percentProgress = this.progress.find((stat) => stat.key === 'complete')?.value ?? 0;
       } else {
         this.percentProgress = 0;
       }

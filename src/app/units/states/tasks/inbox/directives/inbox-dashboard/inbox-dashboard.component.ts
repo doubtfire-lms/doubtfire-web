@@ -111,7 +111,7 @@ export class InboxDashboardComponent implements OnChanges {
 
     switch (tab) {
       case InboxDashboardTab.submission:
-        return this.showSubmissionPdf && this.task.hasPdf ? this.task.submissionUrl() : null;
+        return this.showSubmissionPdf && this.task.hasPdf ? this.task.submissionPreviewUrl() : null;
       case InboxDashboardTab.taskSheet:
         if (this.task.definition?.hasContentLink) {
           return null;

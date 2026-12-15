@@ -1,0 +1,25 @@
+@if (people.length) {
+  <output
+    class="pointer-events-auto flex max-w-full items-center gap-2 rounded-full bg-white/95 py-1 pr-4 pl-1 text-sm text-gray-700 shadow-md"
+  >
+    <span class="flex shrink-0 -space-x-2">
+      @for (person of people.slice(0, 3); track person.user.id) {
+        <user-icon
+          class="rounded-full ring-2 ring-white"
+          [matTooltip]="person.user.name"
+          [size]="24"
+          [user]="person.user"
+        ></user-icon>
+      }
+    </span>
+    <span class="truncate">{{ message }}</span>
+    @if (mode === 'typing') {
+      <img
+        alt=""
+        aria-hidden="true"
+        class="h-6 w-9 shrink-0 translate-y-0.5"
+        src="/assets/images/typing.svg"
+      />
+    }
+  </output>
+}

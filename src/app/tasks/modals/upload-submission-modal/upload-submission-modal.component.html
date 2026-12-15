@@ -46,7 +46,11 @@
               Select {{ submissionType === 'need_help' ? 'files' : 'evidence' }} to upload
             </h3>
 
-            @if (submissionType === 'need_help') {
+            @if (submissionType === 'reupload_evidence') {
+              <p class="text-gray-600">
+                This replaces your files and keeps your current task status.
+              </p>
+            } @else if (submissionType === 'need_help') {
               <p class="text-gray-600">
                 Upload the required files so your tutor can help with this task, even if they are
                 not finished yet.
@@ -60,25 +64,46 @@
           </div>
         }
 
-        <f-file-uploader
-          #fileUploader
+        <f-submission-file-upload
           [files]="fileRequirements"
+          [maxFileSize]="maxFileSize"
           [onBeforeUpload]="onBeforeUpload"
           [onClickFailureCancel]="cancel"
           [onComplete]="onUploadComplete"
           [onRequestDenied]="onRequestDenied"
           [onSuccess]="onUploadSuccess"
           [payload]="payload"
-          [resetAfterUpload]="false"
-          [showUploadButton]="false"
-          [singleDropZone]="true"
+          [previousFilesUrl]="previousFilesUrl"
+          [requireChangedFile]="requireChangedFile"
           [url]="uploadUrl"
           (isReadyChange)="onReadyChange($event)"
           (uploadReady)="onUploaderReady($event)"
         >
-        </f-file-uploader>
+        </f-submission-file-upload>
       </mat-card-content>
     </mat-card>
+
+    @if (showSkillEditor) {
+      <mat-card [class.hidden]="!isCommentsStage || uploadStarted">
+        <mat-card-content>
+          <f-student-skill-claims [task]="task"></f-student-skill-claims>
+        </mat-card-content>
+      </mat-card>
+    } @else if (!data.isTestSubmission && task.canSelectSkills && !uploadStarted) {
+      <p class="m-0 text-sm text-gray-700">
+        Your skill claims and sign-offs will stay the same. To change your claims, choose
+        <strong>Ready for Feedback</strong> to send your work to your tutor for review.
+      </p>
+    }
+    @if (isCommentsStage && unchangedFix) {
+      <p class="mt-2 text-sm" role="status">
+        @if (skillEditorAvailable) {
+          Update a file, skill or explanation before resubmitting.
+        } @else {
+          Update a file before resubmitting.
+        }
+      </p>
+    }
 
     @if (!uploadStarted && isCommentsStage) {
       <div class="flex flex-col gap-2.5">

@@ -60,7 +60,8 @@ import {MarkingSession} from './marking-session';
 import {SidekiqJob} from './sidekiq-job';
 import {expandTaskCompletionSnapshot} from './task-completion-snapshot';
 import {TaskPrerequisite} from './task-prerequisite';
-import {UnitContentLink} from './unit-content-link';
+import {UnitContentLink, UnitContentSite} from './unit-content-link';
+import type {UnitDefinition} from './unit-definition';
 
 export interface GradeDefinition {
   id: string;
@@ -86,6 +87,8 @@ export class Unit extends Entity {
   code: string;
   name: string;
   description: string;
+  unitDefinitionId: number | null;
+  unitDefinition?: UnitDefinition;
 
   active: boolean;
 
@@ -156,6 +159,8 @@ export class Unit extends Entity {
     new EntityCache<TaskOutcomeAlignment>();
   public readonly unitContentLinkCache: EntityCache<UnitContentLink> =
     new EntityCache<UnitContentLink>();
+  public readonly unitContentSiteCache: EntityCache<UnitContentSite> =
+    new EntityCache<UnitContentSite>();
 
   readonly staffCache: EntityCache<UnitRole> = new EntityCache<UnitRole>();
 
@@ -289,6 +294,11 @@ export class Unit extends Entity {
 
   public get currentUserCanViewUnitAdmin(): boolean {
     return this.myRole === 'Convenor' || this.myRole === 'Admin' || this.myRole === 'Auditor';
+  }
+
+  public get currentUserCanGrantExtensions(): boolean {
+    // Fixed-date units use task extensions; flexible-date units use special consideration instead.
+    return !this.allowFlexibleDates && ['Tutor', 'Convenor', 'Admin'].includes(this.myRole);
   }
 
   public get taskDefinitions(): readonly TaskDefinition[] {

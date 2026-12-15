@@ -180,11 +180,9 @@
           ></div>
         </div>
       }
-      @if (selectedTaskDefinition$ | async; as selectedTaskDefinition) {
+      @if (project.findTaskForDefinition((selectedTaskDefinition$ | async)?.id); as selectedTask) {
         <div class="min-w-0 flex-1 rounded-lg bg-white p-1">
-          <f-task-dashboard
-            [task]="project.findTaskForDefinition(selectedTaskDefinition.id)"
-          ></f-task-dashboard>
+          <f-task-dashboard [task]="selectedTask"></f-task-dashboard>
         </div>
         @if (commentsCollapsed) {
           <button
@@ -223,10 +221,7 @@
               <mat-icon>keyboard_double_arrow_right</mat-icon>
             </button>
           }
-          <task-comments-viewer
-            [commentsVisible]="!commentsPanelCollapsed"
-            [task]="project.findTaskForDefinition(selectedTaskDefinition.id)"
-          >
+          <task-comments-viewer [commentsVisible]="!commentsPanelCollapsed" [task]="selectedTask">
           </task-comments-viewer>
         </div>
       } @else if (!isProjectTaskListReady(project)) {

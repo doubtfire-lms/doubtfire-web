@@ -28,7 +28,7 @@ export class NotificationDropdownComponent implements OnInit, OnDestroy {
   ) {}
 
   public ngOnInit(): void {
-    this.notificationService.startCountPolling();
+    this.notificationService.startCountUpdates();
     this.subscriptions.push(
       this.notificationService.unreadCount$.subscribe((count) => {
         this.unreadCount = count;
@@ -47,7 +47,7 @@ export class NotificationDropdownComponent implements OnInit, OnDestroy {
       .getNotifications({state: 'unread', page: 1, perPage: 5})
       .subscribe({
         next: (page) => {
-          this.groups = page.groups;
+          this.groups = page.items;
           this.loading = false;
         },
         error: () => {
@@ -92,6 +92,6 @@ export class NotificationDropdownComponent implements OnInit, OnDestroy {
 
   public ngOnDestroy(): void {
     this.subscriptions.forEach((subscription) => subscription.unsubscribe());
-    this.notificationService.stopCountPolling();
+    this.notificationService.stopCountUpdates();
   }
 }

@@ -1,5 +1,6 @@
 import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/core';
 import {AuthenticationService} from '../../../api/services/authentication.service';
+import {currentReturnTo} from '../../../sessions/return-to';
 
 @Component({
   selector: 'f-timeout',
@@ -14,7 +15,7 @@ export class TimeoutComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.timeoutHandle = setTimeout(() => {
-      this.authenticationService.signOut(false);
+      this.authenticationService.signOut(false, currentReturnTo());
     }, 5000);
   }
 

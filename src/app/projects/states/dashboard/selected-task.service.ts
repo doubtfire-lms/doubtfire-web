@@ -1,6 +1,7 @@
 import {Injectable} from '@angular/core';
-import {BehaviorSubject, Subject} from 'rxjs';
+import {BehaviorSubject, Subject, Subscription} from 'rxjs';
 import {Task} from 'src/app/api/models/task';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskService} from 'src/app/api/services/task.service';
 import {GlobalStateService} from '../index/global-state.service';
 
@@ -22,9 +23,16 @@ export class SelectedTaskService {
   constructor(
     private taskService: TaskService,
     private globalState: GlobalStateService,
+    private taskEventsService: TaskEventsService,
   ) {}
 
   private task$: BehaviorSubject<Task> = new BehaviorSubject(null);
+  private taskEventsSub: Subscription;
+  private inboxReturn: {
+    unitId: number;
+    taskKey: {studentId: string | number; taskDefAbbr: string};
+    task: Task | null;
+  } | null = null;
   public currentPdfUrl$: BehaviorSubject<string> = new BehaviorSubject(null);
 
   public currentView$: BehaviorSubject<DashboardViews> = new BehaviorSubject(
@@ -49,9 +57,9 @@ export class SelectedTaskService {
 
   public setSelectedTask(task: number | Task) {
     if (typeof task === 'number') {
-      this.taskService.get(task).subscribe(this.task$);
+      this.taskService.get(task).subscribe((selectedTask) => this.selectTask(selectedTask));
     } else {
-      this.task$.next(task);
+      this.selectTask(task);
 
       if (!task) {
         this.currentPdfUrl$.next(null);
@@ -59,11 +67,36 @@ export class SelectedTaskService {
         this.checkFooterHeight();
         return;
       }
-
-      task?.getSubmissionDetails().subscribe();
     }
     this.checkFooterHeight();
     this.showSubmission();
+  }
+
+  private selectTask(task: Task): void {
+    this.task$.next(task);
+    this.watchTaskEvents(task);
+    task?.getSubmissionDetails().subscribe();
+  }
+
+  private watchTaskEvents(task: Task): void {
+    this.taskEventsSub?.unsubscribe();
+    this.taskEventsSub = this.taskEventsService.eventsFor(task).subscribe((event) => {
+      if (event === 'comment_created') {
+        return;
+      }
+      if (event === 'submission_processed') {
+        task.assumeSubmissionPdfReady();
+        if (this.task$.value === task && this.currentView$.value === DashboardViews.submission) {
+          this.showSubmission();
+        }
+        return;
+      }
+      task.getSubmissionDetails().subscribe(() => {
+        if (this.task$.value === task && this.currentView$.value === DashboardViews.submission) {
+          this.showSubmission();
+        }
+      });
+    });
   }
 
   public showTaskSheet() {
@@ -99,7 +132,7 @@ export class SelectedTaskService {
     if (!this.task$.value) {
       return;
     }
-    this.currentPdfUrl$.next(this.task$.value.submissionUrl(false));
+    this.currentPdfUrl$.next(this.task$.value.submissionPreviewUrl());
     this.currentView$.next(DashboardViews.submission);
   }
 
@@ -109,5 +142,18 @@ export class SelectedTaskService {
 
   public get selectedTask(): Task {
     return this.task$.value;
+  }
+
+  public prepareInboxReturn(
+    unitId: number,
+    taskKey: {studentId: string | number; taskDefAbbr: string},
+  ): void {
+    this.inboxReturn = {unitId, taskKey, task: this.selectedTask};
+  }
+
+  public takeInboxReturn(unitId: number): typeof this.inboxReturn {
+    const result = this.inboxReturn;
+    this.inboxReturn = null;
+    return result?.unitId === unitId ? result : null;
   }
 }

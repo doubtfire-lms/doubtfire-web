@@ -1,7 +1,7 @@
 import {CachedEntityService, MappingProcess, RequestOptions} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {Observable} from 'rxjs';
+import {Observable, tap} from 'rxjs';
 import {
   CampusService,
   Project,
@@ -58,6 +58,11 @@ export class ProjectService extends CachedEntityService<Project> {
       {
         keys: 'userId',
         toEntityOp: (data: object, key: string, entity: Project) => {
+          // The project response already includes the student for staff viewers.
+          if (data['student']) {
+            return;
+          }
+
           const userId = data['user_id'];
 
           this.userService.get(userId).subscribe({
@@ -104,11 +109,21 @@ export class ProjectService extends CachedEntityService<Project> {
             },
             {
               key: 'not_started',
-              value: Math.round((values['grey_pct'] || 1) * 100),
+              value: Math.round((values['grey_pct'] ?? 1) * 100),
+            },
+            {
+              key: 'assess_in_portfolio',
+              value: Math.round((values['aip_pct'] || 0) * 100),
             },
             {
               key: 'working_on_it',
               value: Math.round((values['orange_pct'] || 0) * 100),
+            },
+            {
+              key: 'fix_and_resubmit',
+              value: Math.round((values['dark_orange_pct'] || 0) * 100),
+              color: '#c46f00',
+              label: 'Redo, Need Help or Fix and Resubmit',
             },
             {
               key: 'ready_for_feedback',
@@ -145,7 +160,7 @@ export class ProjectService extends CachedEntityService<Project> {
           const unitId = process.data['unit_id'];
           // Load what we have... or a a stub for now...
           process.entity.unit = unitService.cache.getOrCreate(unitId, unitService, {id: unitId});
-          return unitService.get(unitId).subscribe((unit) => {
+          return unitService.loadDetails(unitId).subscribe((unit) => {
             process.entity.unit = unit;
             unit.studentCache.add(process.entity);
             process.continue();
@@ -274,6 +289,7 @@ export class ProjectService extends CachedEntityService<Project> {
 
     if (recordAttendance) {
       options.params = {record_attendance: true};
+      return super.fetch(proj, options).pipe(tap((project) => project.engagementCache.clear()));
     }
 
     if (useFetch) {

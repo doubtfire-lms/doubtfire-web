@@ -142,7 +142,7 @@ export class UnitContentEditorComponent implements OnInit {
       .subscribe({
         next: () => {
           this.alerts.success('Content site uploaded', 2000);
-          this.loadContentManagement();
+          this.loadContentManagement(true);
         },
         error: (error) => this.alerts.error(`Failed to upload content site: ${error}`, 6000),
       });
@@ -152,7 +152,7 @@ export class UnitContentEditorComponent implements OnInit {
     this.unitContentSiteService.deleteForUnit(this.unit, site).subscribe({
       next: () => {
         this.alerts.success('Content site deleted', 2000);
-        this.loadContentManagement();
+        this.loadContentManagement(true);
       },
       error: (error) => this.alerts.error(`Failed to delete content site: ${error}`, 6000),
     });
@@ -379,11 +379,11 @@ export class UnitContentEditorComponent implements OnInit {
     });
   }
 
-  private loadContentManagement(): void {
+  private loadContentManagement(refreshSites = false): void {
     this.loading = true;
 
     forkJoin({
-      sites: this.unitContentSiteService.getForUnit(this.unit),
+      sites: this.unitContentSiteService.getForUnit(this.unit, refreshSites),
       links: this.unitContentLinkService.loadForUnit(this.unit),
     })
       .pipe(finalize(() => (this.loading = false)))

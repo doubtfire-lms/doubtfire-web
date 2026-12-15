@@ -2,6 +2,7 @@ import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/co
 import {MatTabChangeEvent} from '@angular/material/tabs';
 import {ActivatedRoute, Router} from '@angular/router';
 import {Subscription} from 'rxjs';
+import {UserService} from 'src/app/api/services/user.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 
 type InstitutionSettingsTabKey =
@@ -10,8 +11,10 @@ type InstitutionSettingsTabKey =
   | 'activities'
   | 'teaching-periods'
   | 'learning-outcomes'
+  | 'skill-frameworks'
   | 'overseer-images'
-  | 'turnitin';
+  | 'turnitin'
+  | 'timetable';
 
 interface InstitutionSettingsTab {
   label: string;
@@ -39,6 +42,7 @@ export class InstitutionSettingsComponent implements OnInit, OnDestroy {
     private constants: DoubtfireConstants,
     private route: ActivatedRoute,
     private router: Router,
+    private userService: UserService,
   ) {}
 
   public ngOnInit(): void {
@@ -59,8 +63,14 @@ export class InstitutionSettingsComponent implements OnInit, OnDestroy {
       {label: 'Activities', routeSegment: 'activities', enabled: true},
       {label: 'Teaching Periods', routeSegment: 'teaching-periods', enabled: true},
       {label: 'Learning Outcomes', routeSegment: 'learning-outcomes', enabled: true},
+      {
+        label: 'Skill Frameworks',
+        routeSegment: 'skill-frameworks',
+        enabled: this.userService.currentUser.role === 'Admin',
+      },
       {label: 'Overseer Images', routeSegment: 'overseer-images', enabled: this.overseerEnabled},
       {label: 'TurnItIn', routeSegment: 'turnitin', enabled: this.tiiEnabled},
+      {label: 'Timetable', routeSegment: 'timetable', enabled: true},
       {label: 'Statistics', routeSegment: 'statistics', enabled: true},
     ];
 

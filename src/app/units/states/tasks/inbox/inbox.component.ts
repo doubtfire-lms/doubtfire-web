@@ -33,6 +33,7 @@ interface InboxTaskData {
     includeWithdrawn?: boolean,
   ) => Observable<Task[]> | null;
   selectedTask: Task | null;
+  preserveSelectedTask?: boolean;
   taskKey: unknown;
   onSelectedTaskChange: (task: Task | null) => void;
   taskDefMode: boolean;
@@ -150,18 +151,7 @@ export class InboxComponent implements OnInit, OnDestroy {
           keys: 'control.Shift.c',
           description: 'Mark selected task as complete',
         })
-        .subscribe(() => {
-          const task = this.selectedTask.selectedTask;
-          if (!task) {
-            return;
-          }
-
-          if (!task.canMarkComplete) {
-            return;
-          }
-
-          task.updateTaskStatus('complete');
-        });
+        .subscribe(() => this.selectedTask.selectedTask?.updateTaskStatus('complete'));
     }
 
     if (!registeredHotkeys.includes('control.shift.d')) {

@@ -1,10 +1,12 @@
 import {CachedEntityService} from 'ngx-entity-service';
-import {HttpClient} from '@angular/common/http';
+import {HttpClient, HttpParams} from '@angular/common/http';
 import {Injectable} from '@angular/core';
 import {Observable, map} from 'rxjs';
 import {UnitRole, UnitService, User} from 'src/app/api/models/doubtfire-model';
 import {AppInjector} from 'src/app/app-injector';
 import API_URL from 'src/app/config/constants/apiUrl';
+import {MappingFunctions} from './mapping-fn';
+import {Page, PageQuery, PaginatedResourceService} from './paginated-resource.service';
 
 interface UnitMembershipResponse {
   kind: 'staff' | 'student';
@@ -15,6 +17,21 @@ interface UnitMembershipResponse {
   active: boolean;
   role: string;
   project_id?: number;
+}
+
+export type UserSortField =
+  | 'created_at'
+  | 'first_name'
+  | 'last_name'
+  | 'username'
+  | 'email'
+  | 'system_role'
+  | 'observe_all_units';
+
+export interface UserSearchQuery extends PageQuery {
+  query?: string;
+  sort?: UserSortField;
+  direction?: 'asc' | 'desc';
 }
 
 export interface UserUnitMembership {
@@ -35,7 +52,10 @@ export class UserService extends CachedEntityService<User> {
 
   public readonly csvURL: string;
 
-  constructor(private readonly unitMembershipHttpClient: HttpClient) {
+  constructor(
+    private readonly unitMembershipHttpClient: HttpClient,
+    private readonly paginatedResources: PaginatedResourceService,
+  ) {
     super(unitMembershipHttpClient, API_URL);
 
     this.csvURL = API_URL + '/csv/users';
@@ -59,11 +79,15 @@ export class UserService extends CachedEntityService<User> {
       'acceptedTiiEula',
       'timezone',
       'autoTimezone',
+      {
+        keys: 'createdAt',
+        toEntityFn: MappingFunctions.mapDate,
+      },
     );
 
     this._currentUser = this.anonymousUser;
 
-    this.mapping.mapAllKeysToJsonExcept('id');
+    this.mapping.mapAllKeysToJsonExcept('id', 'createdAt');
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any
@@ -98,6 +122,22 @@ export class UserService extends CachedEntityService<User> {
 
   public getTutors(): Observable<User[]> {
     return this.query(undefined, {endpointFormat: this.tutorEndpointFormat});
+  }
+
+  /** Loads one page of users from the server, filtered and sorted there. */
+  public searchUsers(search: UserSearchQuery = {}): Observable<Page<User>> {
+    let params = new HttpParams()
+      .set('sort', search.sort ?? 'created_at')
+      .set('direction', search.direction ?? 'asc');
+    if (search.query?.trim()) {
+      params = params.set('query', search.query.trim());
+    }
+
+    return this.paginatedResources.getPage(`${API_URL}/users`, search, {
+      params,
+      itemsKey: 'users',
+      mapItem: (json) => this.cache.getOrCreate((json as {id: number}).id, this, json),
+    });
   }
 
   public getUnitMemberships(userId: number): Observable<UserUnitMembership[]> {
