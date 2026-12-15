@@ -51,7 +51,7 @@ describe('ConvenorComponent', () => {
     expect(dashboard.textContent).toMatch(/Ready for feedback\s*1/);
     expect(dashboard.textContent).toMatch(/Moderation queue\s*2/);
     expect(dashboard.querySelector('f-open-inbox-button')?.textContent).not.toContain('unread');
-    expect(dashboard.textContent).toMatch(/Overflow tasks available to claim\s*3/);
+    expect(dashboard.textContent).toMatch(/Overflow tasks\s*3/);
     expect(dashboard.querySelector('f-open-inbox-button a[href]')?.textContent).toContain(
       'Open inbox',
     );
@@ -65,6 +65,6 @@ describe('ConvenorComponent', () => {
     getOverflowAvailableToClaimCount.mockReturnValueOnce(of(0));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toMatch(/Overflow tasks available to claim\s*0/);
+    expect(fixture.nativeElement.textContent).toMatch(/Overflow tasks\s*0/);
   });
 });

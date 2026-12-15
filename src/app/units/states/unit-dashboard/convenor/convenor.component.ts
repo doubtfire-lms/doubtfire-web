@@ -37,7 +37,7 @@ export class ConvenorComponent implements OnChanges {
   protected readonly cards = [
     {key: 'feedback', title: 'Ready for feedback', icon: 'thumb_up_off_alt'},
     {key: 'moderation', title: 'Moderation queue', icon: 'rate_review'},
-    {key: 'overflow', title: 'Overflow tasks available to claim', icon: 'more_time'},
+    {key: 'overflow', title: 'Overflow tasks', icon: 'more_time'},
   ] as const;
 
   protected workload$: ReturnType<ConvenorComponent['loadWorkload']>;
