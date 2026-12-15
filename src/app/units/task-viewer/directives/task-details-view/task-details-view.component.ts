@@ -21,7 +21,6 @@ export class FTaskDetailsViewComponent {
       task.requiresDiscussion && 'Discussion required',
       task.isGraded && 'Graded',
       task.maxQualityPts > 0 && `Quality stars (max ${task.maxQualityPts})`,
-      task.assessmentEnabled && 'Automated assessment',
       task.scormEnabled && 'SCORM test',
     ].filter(Boolean);
   }

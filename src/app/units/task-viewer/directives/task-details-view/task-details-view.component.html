@@ -14,9 +14,14 @@
   }
 
   @let settings = assessmentSettings;
-  @if (settings.length || taskDef.uploadRequirements?.length) {
+  @if (taskDef.assessmentEnabled || settings.length || taskDef.uploadRequirements?.length) {
     <mat-card appearance="outlined" class="p-4">
-      <mat-card-title class="f-card-title">Assessment Requirements</mat-card-title>
+      <div class="flex flex-wrap items-center gap-2">
+        <mat-card-title class="f-card-title">Upload Requirements</mat-card-title>
+        @if (taskDef.assessmentEnabled) {
+          <span class="ml-auto rounded-md bg-gray-100 px-2.5 py-1 text-sm">Overseer enabled</span>
+        }
+      </div>
       @if (settings.length) {
         <ul class="mt-2 flex flex-wrap gap-2">
           @for (setting of settings; track setting) {
@@ -25,22 +30,11 @@
         </ul>
       }
       @if (taskDef.uploadRequirements?.length) {
-        <table class="mt-2 w-full text-left">
-          <thead class="text-sm text-gray-600">
-            <tr>
-              <th class="py-2 font-medium" scope="col">Required file</th>
-              <th class="w-1/3 py-2 font-medium sm:w-52" scope="col">Type</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (file of taskDef.uploadRequirements; track file.key) {
-              <tr class="border-t border-gray-200">
-                <td class="py-2 pr-3 wrap-anywhere">{{ file.name }}</td>
-                <td class="py-2">{{ file.type === 'zip' ? 'ZIP' : (file.type | titlecase) }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <f-submission-file-upload
+          class="mt-2"
+          [files]="taskDef.uploadRequirements"
+          [readOnly]="true"
+        ></f-submission-file-upload>
       }
     </mat-card>
   }

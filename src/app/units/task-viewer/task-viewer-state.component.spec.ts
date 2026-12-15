@@ -1,8 +1,10 @@
 import {beforeEach, describe, expect, it} from 'vitest';
 import {CommonModule} from '@angular/common';
+import {HttpClient} from '@angular/common/http';
 import {NO_ERRORS_SCHEMA} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {MatAutocompleteModule} from '@angular/material/autocomplete';
+import {MatDialog} from '@angular/material/dialog';
 import {MatTableModule} from '@angular/material/table';
 import {MatTabsModule} from '@angular/material/tabs';
 import {RouterLink, provideRouter} from '@angular/router';
@@ -16,6 +18,8 @@ import {TaskPrerequisiteService} from 'src/app/api/services/task-prerequisite.se
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {MarkedPipe} from 'src/app/common/pipes/marked.pipe';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {SubmissionFileUploadComponent} from 'src/app/common/submission-file-upload/submission-file-upload.component';
+import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {TaskDescriptionCardComponent} from 'src/app/projects/states/dashboard/directives/task-dashboard/directives/task-description-card/task-description-card.component';
 import {TaskIlosCardComponent} from 'src/app/projects/states/dashboard/directives/task-dashboard/directives/task-ilos-card/task-ilos-card.component';
 import {TaskPrerequisitesCardComponent} from 'src/app/projects/states/dashboard/directives/task-dashboard/directives/task-prerequisites-card/task-prerequisites-card.component';
@@ -44,6 +48,7 @@ describe('Staff task viewer', () => {
         TaskViewerStateComponent,
         FTaskDetailsViewComponent,
         FTaskSheetViewComponent,
+        SubmissionFileUploadComponent,
         TaskDescriptionCardComponent,
         TaskIlosCardComponent,
         TaskPrerequisitesCardComponent,
@@ -56,6 +61,9 @@ describe('Staff task viewer', () => {
         {provide: TaskDefinitionService, useValue: {}},
         {provide: TaskPrerequisiteService, useValue: {loadForTask: () => of([])}},
         {provide: FileDownloaderService, useValue: {}},
+        {provide: HttpClient, useValue: {}},
+        {provide: MatDialog, useValue: {}},
+        {provide: DoubtfireConstants, useValue: {}},
         provideRouter([
           {
             path: 'units/:unitId',
@@ -107,12 +115,16 @@ describe('Staff task viewer', () => {
     expect(prerequisites.querySelector('status-icon')).not.toBeNull();
     expect(prerequisites.querySelector('mat-select')).toBeNull();
     expect(page.textContent).toContain('Use a compass');
-    expect(page.textContent).toContain('route.pdf');
+    const requirements = page.querySelector('f-submission-file-upload');
+    expect(requirements.textContent).toContain('route.pdf');
+    expect(requirements.textContent).toContain('PDF file');
+    expect(requirements.textContent).not.toContain('Drop');
+    expect(requirements.querySelector('input, button')).toBeNull();
 
     await select(new TaskDefinition(unit));
     expect(page.querySelector('f-task-prerequisites-card')).toBeNull();
     expect(page.textContent).not.toContain('Use a compass');
-    expect(page.textContent).not.toContain('route.pdf');
+    expect(page.querySelector('f-submission-file-upload')).toBeNull();
   });
 
   it('opens linked content on demand and returns to details for a task without a sheet', async () => {
