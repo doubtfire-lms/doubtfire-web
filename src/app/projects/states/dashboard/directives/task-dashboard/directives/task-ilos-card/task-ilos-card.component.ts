@@ -1,13 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  Input,
-  OnChanges,
-  OnInit,
-  SimpleChanges,
-} from '@angular/core';
+import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
 import {LearningOutcome} from 'src/app/api/models/learning-outcome';
-import {Project} from 'src/app/api/models/project';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {Unit} from 'src/app/api/models/unit';
 
@@ -18,50 +10,26 @@ import {Unit} from 'src/app/api/models/unit';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class TaskIlosCardComponent implements OnInit, OnChanges {
+export class TaskIlosCardComponent {
   @Input() iloContextType: 'Unit' | 'TaskDefinition' | 'Course' | 'Global';
   @Input() unit: Unit | undefined;
   @Input() taskDef: TaskDefinition | undefined;
-  @Input() project: Project;
+  @Input() staffView = false;
 
-  allOutcomesCache: LearningOutcome[] = []; // Track linked outcomes
-  learningOutcomes: LearningOutcome[] = [];
-
-  public ngOnChanges(_changes: SimpleChanges) {
-    this.getIlos();
-  }
-
-  public ngOnInit(): void {
-    this.getIlos();
-  }
-
-  private getIlos() {
-    this.learningOutcomes = [];
-
-    if (this.iloContextType === 'Unit' && this.unit) {
-      this.addIlosToCache(this.unit.ilos as LearningOutcome[]);
-      this.learningOutcomes.push(...this.unit.ilos);
-    } else if (this.iloContextType === 'TaskDefinition' && this.taskDef) {
-      this.addIlosToCache(this.taskDef.unit.ilos as LearningOutcome[]);
-      this.taskDef.learningOutcomesCache.values.subscribe((ilos) => {
-        this.learningOutcomes.push(...ilos);
-        this.addIlosToCache(ilos);
-      });
+  get learningOutcomes(): readonly LearningOutcome[] {
+    if (this.iloContextType === 'TaskDefinition') {
+      return this.taskDef?.learningOutcomesCache.currentValues ?? [];
     }
-
-    // TODO: implement Course and Global learning outcomes when available
-  }
-
-  private addIlosToCache(outcomes: LearningOutcome[]): void {
-    for (const ilo of outcomes) {
-      if (!this.allOutcomesCache.find((existing) => existing.id === ilo.id)) {
-        this.allOutcomesCache.push(ilo);
-      }
-    }
+    return this.iloContextType === 'Unit' ? (this.unit?.ilos ?? []) : [];
   }
 
   getLinkedOutcomes(ilo: LearningOutcome): LearningOutcome[] {
-    return this.allOutcomesCache.filter((outcome) => ilo.linkedOutcomeIds.includes(outcome.id));
+    const unit = this.taskDef?.unit ?? this.unit;
+    return ilo.linkedOutcomeIds
+      .map(
+        (id) => unit?.learningOutcomesCache.get(id) ?? this.taskDef?.learningOutcomesCache.get(id),
+      )
+      .filter((outcome) => !!outcome);
   }
 
   public getIloContextLabel(): string {

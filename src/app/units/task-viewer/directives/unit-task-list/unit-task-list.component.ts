@@ -51,6 +51,7 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   @Input() tasks: readonly Task[];
   @Input() isCollapsed = false;
   @Input() selectionUrlBase: unknown[] | null = null;
+  @Input() selectionState?: Record<string, unknown>;
 
   @HostBinding('class.collapsed')
   public get collapsedHostClass(): boolean {
@@ -130,6 +131,9 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   public resetViewPreferences(): void {
+    if (!this.project) {
+      return this.setSortBy('default');
+    }
     this.viewPreferences = {...DEFAULT_VIEW_PREFERENCES};
     this.persistViewPreferences();
     this.applyFilters();
@@ -162,14 +166,16 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   public get activeViewPreferenceCount(): number {
     return (
       (this.viewPreferences.sortBy !== 'default' ? 1 : 0) +
-      (this.viewPreferences.hideCompleted ? 1 : 0)
+      (this.project && this.viewPreferences.hideCompleted ? 1 : 0)
     );
   }
 
   public get hasModifiedViewPreferences(): boolean {
     return (
       this.activeViewPreferenceCount > 0 ||
-      this.viewPreferences.showBeyondTargetGrade !== DEFAULT_VIEW_PREFERENCES.showBeyondTargetGrade
+      (!!this.project &&
+        this.viewPreferences.showBeyondTargetGrade !==
+          DEFAULT_VIEW_PREFERENCES.showBeyondTargetGrade)
     );
   }
 
@@ -254,7 +260,7 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
 
     // Let the route select the task once, after navigation has finished.
     if (urlTree) {
-      this.angularRouter.navigateByUrl(urlTree, {replaceUrl: true});
+      this.angularRouter.navigateByUrl(urlTree, {replaceUrl: true, state: this.selectionState});
     } else {
       this.selectedTaskDefinition$.next(selection);
     }

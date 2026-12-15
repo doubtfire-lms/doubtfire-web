@@ -1,4 +1,22 @@
-@if (!isUploading) {
+@if (readOnly) {
+  <ul aria-label="Required files" class="flex flex-col gap-2">
+    @for (row of rows; track row.key) {
+      <li class="flex items-center gap-3 rounded-lg border-2 border-gray-200 px-3 py-2">
+        <span class="flex size-12 shrink-0 items-center justify-center rounded-md bg-gray-100">
+          <mat-icon class="text-gray-500">{{ row.icon }}</mat-icon>
+        </span>
+        <span class="flex min-w-0 flex-col">
+          <span class="font-medium wrap-anywhere text-gray-900" [matTooltip]="row.name">
+            {{ row.name }}
+          </span>
+          <span class="text-sm text-gray-500 first-letter:uppercase">
+            {{ row.typeLabel === 'zip' ? 'ZIP' : row.typeLabel }} file
+          </span>
+        </span>
+      </li>
+    }
+  </ul>
+} @else if (!isUploading) {
   <div class="flex flex-col gap-2">
     <div class="flex items-center justify-between gap-2">
       <span class="flex flex-wrap items-baseline gap-x-2">

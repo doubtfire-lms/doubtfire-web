@@ -155,10 +155,8 @@
               }
             </div>
 
-            <div class="mb-1 text-xs font-bold tracking-normal text-gray-500 uppercase">
-              Filters
-            </div>
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-1" [hidden]="!project">
+              <div class="text-xs font-bold tracking-normal text-gray-500 uppercase">Filters</div>
               <mat-checkbox
                 color="primary"
                 [ngModel]="viewPreferences.hideCompleted"
@@ -168,7 +166,6 @@
               </mat-checkbox>
               <mat-checkbox
                 color="primary"
-                [disabled]="!project"
                 [ngModel]="viewPreferences.showBeyondTargetGrade"
                 (ngModelChange)="toggleShowBeyondTargetGrade($event)"
               >

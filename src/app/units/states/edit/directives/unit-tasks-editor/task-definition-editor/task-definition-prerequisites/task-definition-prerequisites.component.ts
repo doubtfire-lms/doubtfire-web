@@ -30,9 +30,9 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   @Input() taskDefinition: TaskDefinition;
   @Input() staffView: boolean;
   @Input() readOnly = false;
-  @Input() task: Task;
+  @Input() task?: Task;
 
-  displayedColumns: string[] = ['task-definition', 'minimum-required-state', 'actions'];
+  displayedColumns: string[];
 
   private prereqSub?: Subscription;
   private fetchSub?: Subscription;
@@ -88,6 +88,11 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    this.displayedColumns =
+      this.staffView || this.task
+        ? ['task-definition', 'minimum-required-state', 'actions']
+        : ['task-definition', 'actions'];
+
     if (changes.readOnly) {
       if (this.readOnly) {
         this.selectedTaskPrerequisite = null;

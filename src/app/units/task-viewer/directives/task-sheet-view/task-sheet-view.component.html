@@ -1,23 +1,14 @@
-<div class="h-screen w-full overflow-auto">
-  @switch (taskDef) {
-    @case (taskDef) {
-      @if (taskDef?.hasContentLink) {
-        <f-unit-content-viewer
-          class="block size-full"
-          [contentLink]="taskDef.contentLink"
-          [unit]="taskDef.unit"
-        ></f-unit-content-viewer>
-      } @else if (taskDef?.hasTaskSheet) {
-        <f-pdf-viewer [pdfUrl]="taskDef.getTaskPDFUrl()"></f-pdf-viewer>
-      } @else {
-        <div class="flex size-full flex-col items-center justify-center">
-          <mat-icon>subtitles_off</mat-icon> No Task Sheet
-        </div>
-      }
-    }
-  }
-
-  <!-- The PDF Viewer -->
-
-  <!-- Render if no PDF URL is available for the current view -->
-</div>
+@if (taskDef.hasContentLink) {
+  <f-unit-content-viewer
+    class="block size-full"
+    [contentLink]="taskDef.contentLink"
+    [unit]="taskDef.unit"
+  />
+} @else if (taskDef.hasTaskSheet) {
+  <f-pdf-viewer class="block size-full" [pdfUrl]="taskDef.getTaskPDFUrl()" [startPage]="1" />
+} @else {
+  <div class="flex size-full flex-col items-center justify-center gap-1 text-gray-500">
+    <mat-icon class="size-30! text-[120px]! text-[#c5c5c5]">subtitles_off</mat-icon>
+    <p>No task sheet available</p>
+  </div>
+}
