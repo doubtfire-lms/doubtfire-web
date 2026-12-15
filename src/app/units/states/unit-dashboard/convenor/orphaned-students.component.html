@@ -1,4 +1,4 @@
-@let rows = orphanedStudents();
+@let rows = orphanedByStream();
 @if (rows.length) {
   <mat-card
     appearance="outlined"
@@ -10,10 +10,40 @@
       <h2 id="orphaned-students-heading" mat-card-title>Orphaned students</h2>
     </mat-card-header>
     <mat-card-content>
-      <p class="mt-4 text-sm">These students have no allocated TA in any tutorial.</p>
-      <ul>
-        @for (project of rows; track project.id) {
-          <li>{{ project.student.name }} ({{ project.student.username }})</li>
+      <ul class="m-0 mt-2 list-none divide-y divide-slate-200 p-0">
+        @for (row of rows; track row.stream.id) {
+          @let count = row.students.length;
+          <li class="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0">
+            <p class="m-0 text-sm">
+              {{ count === 1 ? '1 student does' : count + ' students do' }} not have a tutor in the
+              <strong class="font-medium">{{ row.stream.name }}</strong> stream.
+            </p>
+            <button
+              aria-haspopup="dialog"
+              mat-stroked-button
+              type="button"
+              [attr.aria-label]="'View students without a tutor in the ' + row.stream.name + ' stream'"
+              (click)="dialog.open(studentList, {width: '32rem'})"
+            >
+              View students
+            </button>
+            <ng-template #studentList>
+              <h2 mat-dialog-title>Students without a tutor in {{ row.stream.name }}</h2>
+              <mat-dialog-content>
+                <ul class="m-0 list-none divide-y divide-slate-200 p-0">
+                  @for (project of row.students; track project.id) {
+                    <li class="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
+                      <span class="font-medium">{{ project.student.name }}</span>
+                      <span class="text-sm text-slate-600">{{ project.student.username }}</span>
+                    </li>
+                  }
+                </ul>
+              </mat-dialog-content>
+              <mat-dialog-actions align="end">
+                <button mat-button mat-dialog-close type="button">Close</button>
+              </mat-dialog-actions>
+            </ng-template>
+          </li>
         }
       </ul>
     </mat-card-content>

@@ -13,5 +13,5 @@
   <f-latest-weekly-summary [unitId]="unit.id" [viewAsUnitRoleId]="viewAsUnitRoleId" />
   <f-ta-workload-overview [unit]="unit" />
   <f-task-turnaround [unit]="unit" />
-  <f-orphaned-students [students]="workload.students" />
+  <f-orphaned-students [streams]="unit.tutorialStreams" [students]="workload.students" />
 }
