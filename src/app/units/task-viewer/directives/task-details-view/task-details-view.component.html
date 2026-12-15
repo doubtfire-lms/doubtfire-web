@@ -1,21 +1,34 @@
-<div class="size-full overflow-auto">
-  <div [hidden]="!taskDef">
-    <mat-expansion-panel
-      [expanded]="true"
-      (closed)="panelOpenState.set(false)"
-      (opened)="panelOpenState.set(true)"
-    >
-      <mat-expansion-panel-header>
-        <mat-panel-title> Task Details </mat-panel-title>
-        <mat-panel-description>
-          {{ panelOpenState() ? 'Hide' : 'Show' }} task details
-        </mat-panel-description>
-      </mat-expansion-panel-header>
-      <f-task-description-card [taskDef]="taskDef" [unit]="unit"></f-task-description-card>
-    </mat-expansion-panel>
-  </div>
+<div class="mx-auto flex w-full max-w-5xl flex-col gap-3">
+  @if (taskDef.learningOutcomesCache.currentValues.length) {
+    <f-task-ilos-card iloContextType="TaskDefinition" [staffView]="true" [taskDef]="taskDef" />
+  }
 
-  <div class="flex size-full flex-col items-center justify-center" [hidden]="taskDef">
-    <mat-icon>subtitles_off</mat-icon>
-  </div>
+  <f-task-description-card [taskDef]="taskDef" [unit]="unit" />
+
+  @if (taskDef.taskPrerequisitesCache.currentValues.length) {
+    <f-task-prerequisites-card [taskDefinition]="taskDef" />
+  }
+
+  @let settings = assessmentSettings;
+  @let files = taskDef.uploadRequirements;
+  @if (taskDef.assessmentEnabled || settings.length || files?.length) {
+    <mat-card appearance="outlined" class="p-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <mat-card-title class="f-card-title">Upload Requirements</mat-card-title>
+        @if (taskDef.assessmentEnabled) {
+          <span class="ml-auto rounded-md bg-gray-100 px-2.5 py-1 text-sm">Overseer enabled</span>
+        }
+      </div>
+      @if (settings.length) {
+        <ul class="mt-2 flex flex-wrap gap-2">
+          @for (setting of settings; track setting) {
+            <li class="rounded-md bg-gray-100 px-2.5 py-1 text-sm">{{ setting }}</li>
+          }
+        </ul>
+      }
+      @if (files?.length) {
+        <f-submission-file-upload class="mt-2" [files]="files" [readOnly]="true" />
+      }
+    </mat-card>
+  }
 </div>

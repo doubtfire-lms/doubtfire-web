@@ -1,0 +1,63 @@
+@if (oldestSubmissionAgeDays !== null) {
+  <p class="my-6">
+    Oldest submission awaiting feedback:
+    <strong class="tabular-nums">
+      {{ oldestSubmissionAgeDays }} {{ oldestSubmissionAgeDays === 1 ? 'day' : 'days' }}
+    </strong>
+  </p>
+}
+<p class="my-6 flex items-center justify-center gap-2">
+  <mat-icon aria-hidden="true">mail_outline</mat-icon>
+  {{ unreadMessagesCount ?? (loading ? '...' : '—') }}
+  unread task {{ unreadMessagesCount === 1 ? 'comment' : 'comments' }}
+</p>
+@let inboxQueryParams = viewAsStaff ? {viewAsUnitRoleId: viewAsStaff.id, students: 'mine'} : null;
+@let inboxCards =
+  [
+    {
+      preset: null,
+      label: 'Awaiting feedback',
+      icon: 'thumb_up_off_alt',
+      count: awaitingFeedbackCount,
+    },
+    {
+      preset: 'feedback_overdue',
+      label: 'Feedback overdue',
+      icon: 'schedule',
+      count: feedbackOverdueCount,
+    },
+  ];
+<div class="mx-auto my-7 flex max-w-70 flex-wrap justify-center gap-5 sm:max-w-none">
+  @for (card of inboxCards; track card.label) {
+    <a
+      class="group flex w-full rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
+      [queryParams]="inboxQueryParams"
+      [routerLink]="['../tasks/inbox']"
+      [state]="card.preset ? {dashboardInboxPreset: card.preset} : undefined"
+    >
+      <f-dashboard-count-card
+        [count]="card.count ?? (loading ? null : 'Unavailable')"
+        [icon]="card.icon"
+        [label]="card.label"
+      />
+    </a>
+  }
+</div>
+@if (queues.length) {
+  <div class="mx-auto my-7 flex max-w-70 flex-wrap justify-center gap-5 sm:max-w-none">
+    @for (queue of queues; track queue.path) {
+      <a
+        class="group flex w-full rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
+        [routerLink]="['../tasks', queue.path]"
+      >
+        <f-dashboard-count-card [count]="queue.count" [icon]="queue.icon" [label]="queue.title" />
+      </a>
+    }
+  </div>
+}
+@if (summaryRoleId) {
+  <f-latest-weekly-summary [unitId]="unit.id" [unitRoleId]="summaryRoleId" />
+}
+@if (showTimesheet) {
+  <f-weekly-timesheet [unit]="unit" [userId]="viewAsStaff?.user?.id ?? undefined" />
+}

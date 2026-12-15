@@ -38,6 +38,7 @@ import {StudentsListComponent} from './units/states/students-list/students-list.
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
 import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
 import {StaffTutorialTimetableComponent} from './units/states/tutorial-timetable/staff-tutorial-timetable.component';
+import {UnitDashboardComponent} from './units/states/unit-dashboard/unit-dashboard.component';
 import {TaskViewerStateComponent} from './units/task-viewer/task-viewer-state.component';
 import {resolveUnitCodeContent} from './units/unit-code-content.guard';
 import {UnitRootStateComponent} from './units/unit-root-state.component';
@@ -239,7 +240,16 @@ export const routes: Routes = [
           unit: resolveUnit,
         },
         children: [
-          {path: '', pathMatch: 'full', redirectTo: 'tasks/inbox'},
+          {path: '', pathMatch: 'full', redirectTo: 'dashboard'},
+          {
+            path: 'dashboard',
+            component: UnitDashboardComponent,
+            canActivate: [roleWhitelistGuard],
+            data: {
+              task: 'Dashboard',
+              roleWhitelist: ['Admin', 'Auditor', 'Tutor', 'Convenor'],
+            },
+          },
           {
             path: 'analytics',
             component: UnitAnalyticsComponent,
