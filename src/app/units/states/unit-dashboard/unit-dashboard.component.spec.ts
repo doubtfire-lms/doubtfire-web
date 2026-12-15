@@ -104,12 +104,18 @@ describe('UnitDashboardComponent', () => {
   });
 
   it.each([
-    {kind: 'assigned', assigned: true},
-    {kind: 'synthetic', assigned: false},
+    {role: 'Convenor', assigned: true},
+    {role: 'Convenor', assigned: false},
+    {role: 'Admin', assigned: false},
   ])(
-    'lets a $kind convenor view a tutor’s dashboard and inbox links, then return to their own',
-    async ({assigned}) => {
-      const page = openDashboard('Convenor', assigned);
+    'lets $role (assigned: $assigned) view a tutor’s dashboard and return to their overview',
+    async ({role, assigned}) => {
+      const page = openDashboard(role, assigned);
+      expect(page.querySelector('f-ta-workload-overview')).not.toBeNull();
+      expect(page.querySelector('f-task-turnaround')).not.toBeNull();
+      expect(page.textContent).toContain('Moderator');
+      expect(page.textContent).toContain('Overflow tasks');
+      expect(page.querySelector('a[href$="/tasks/overflow"]')).toBeNull();
       const selector = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatSelectHarness);
       expect(await selector.getValueText()).toBe('Myself');
       await selector.open();
@@ -135,7 +141,7 @@ describe('UnitDashboardComponent', () => {
 
       await selector.clickOptions({text: 'Myself'});
       expect(await selector.getValueText()).toBe('Myself');
-      expect(page.querySelector('button[aria-pressed="true"]')?.textContent).toContain('Convenor');
+      expect(page.querySelector('button[aria-pressed="true"]')?.textContent).toContain(role);
       expect(page.querySelector('f-convenor')).not.toBeNull();
       expect(page.textContent).toContain('Your roles');
       expect(page.querySelector('a[href*="viewAsUnitRoleId"]')).toBeNull();
@@ -168,13 +174,26 @@ describe('UnitDashboardComponent', () => {
     ).toContain('viewAsUnitRoleId=7');
   });
 
+  it('opens the admin overview and retains the tutor view for an admin assigned as a tutor', () => {
+    TestBed.inject(UserService).currentUser.systemRole = 'Admin';
+    const page = openDashboard('Tutor');
+
+    expect(page.querySelector('f-convenor')).not.toBeNull();
+    expect(page.querySelector('button[aria-pressed="true"]')?.textContent).toContain('Admin');
+    const tutor = page.querySelector<HTMLButtonElement>('button[aria-pressed="false"]');
+    expect(tutor.textContent).toContain('Tutor');
+    tutor.click();
+    fixture.detectChanges();
+    expect(page.querySelector('f-weekly-timesheet')).not.toBeNull();
+  });
+
   it.each([
     ['Tutor', true],
-    ['Admin', false],
     ['Auditor', false],
   ] as const)('hides staff selection for %s (assigned: %s)', (role, assigned) => {
     const page = openDashboard(role, assigned);
     expect(page.querySelector('mat-select')).toBeNull();
+    expect(page.querySelector('f-convenor')).toBeNull();
     expect(page.querySelector('a[href*="viewAsUnitRoleId"]')).toBeNull();
   });
 

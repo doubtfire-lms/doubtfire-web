@@ -4,7 +4,7 @@ import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatSelectModule} from '@angular/material/select';
 import {ActivatedRoute} from '@angular/router';
 import {map} from 'rxjs';
-import {Unit, UnitRole} from 'src/app/api/models/doubtfire-model';
+import {Unit, UnitRole, UserService} from 'src/app/api/models/doubtfire-model';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
 import {ConvenorComponent} from './convenor/convenor.component';
 import {DashboardQueue} from './dashboard-queue';
@@ -23,12 +23,15 @@ import {TutorComponent} from './tutor/tutor.component';
 })
 export class UnitDashboardComponent {
   protected selectedStaff: UnitRole | null = null;
-
-  protected activeView: 'Convenor' | 'Tutor' | null = null;
+  protected tutorView = false;
 
   protected selectStaff(staff: UnitRole | null): void {
     this.selectedStaff = staff;
-    this.activeView = null;
+    this.tutorView = false;
+  }
+
+  protected hasOverview(role?: string): boolean {
+    return role === 'Admin' || role === 'Convenor';
   }
 
   protected teachesTutorials(unit: Unit, staff?: UnitRole): boolean {
@@ -47,19 +50,19 @@ export class UnitDashboardComponent {
       const entity = this.globalStateService.currentViewAndEntitySubject$.value?.entity;
       const role = entity instanceof UnitRole && entity.unit.id === unit.id ? entity : null;
       const staffRole = role && unit.staff.find((staff) => staff.id === role.id);
+      const unitRole = this.userService.currentUser?.systemRole === 'Admin' ? 'Admin' : role?.role;
 
       return {
         unit,
-        unitRole: role?.role,
+        unitRole,
         staffRole,
-        otherStaff:
-          role?.role === 'Convenor'
-            ? unit.staff
-                .filter((staff) => staff.id !== role.id)
-                .sort((a, b) => a.user.name.localeCompare(b.user.name))
-            : [],
-        queues: this.dashboardQueues(unit, role),
-        showTimesheet: !!staffRole && role.role === 'Tutor',
+        otherStaff: this.hasOverview(unitRole)
+          ? unit.staff
+              .filter((staff) => staff.id !== role?.id)
+              .sort((a, b) => a.user.name.localeCompare(b.user.name))
+          : [],
+        queues: this.dashboardQueues(unit, role, unitRole),
+        showTimesheet: !!staffRole && unitRole === 'Tutor',
       };
     }),
   );
@@ -67,12 +70,20 @@ export class UnitDashboardComponent {
   constructor(
     private route: ActivatedRoute,
     private globalStateService: GlobalStateService,
+    private userService: UserService,
   ) {}
 
-  protected dashboardQueues(unit: Unit, role: UnitRole | null): DashboardQueue[] {
+  protected dashboardQueues(
+    unit: Unit,
+    role: UnitRole | null,
+    dashboardRole = role?.role,
+  ): DashboardQueue[] {
     const queues: DashboardQueue[] = [];
 
-    if (role?.role === 'Convenor' || (role?.id && unit.staff.some((s) => s.mentorId === role.id))) {
+    if (
+      this.hasOverview(dashboardRole) ||
+      (role?.id && unit.staff.some((s) => s.mentorId === role.id))
+    ) {
       queues.push({
         path: 'moderation',
         title: 'Moderation queue',
