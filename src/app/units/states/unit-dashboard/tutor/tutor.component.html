@@ -51,10 +51,11 @@
     </strong>
   </p>
 }
-<f-open-inbox-button
-  [unreadMessagesCount]="unreadMessagesCount ?? (loading ? null : 'Unavailable')"
-  [viewAsUnitRoleId]="viewAsStaff?.id ?? undefined"
-/>
+<p class="my-6 flex items-center justify-center gap-2">
+  <mat-icon aria-hidden="true">mail_outline</mat-icon>
+  {{ unreadMessagesCount ?? (loading ? '...' : '—') }}
+  unread {{ unreadMessagesCount === 1 ? 'message' : 'messages' }}
+</p>
 <f-latest-weekly-summary [unitId]="unit.id" [viewAsUnitRoleId]="viewAsStaff?.id ?? undefined" />
 @if (showTimesheet) {
   <f-weekly-timesheet [unit]="unit" [userId]="viewAsStaff?.user?.id ?? undefined" />

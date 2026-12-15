@@ -53,21 +53,17 @@ describe('ConvenorComponent', () => {
     fixture.detectChanges();
 
     const dashboard: HTMLElement = fixture.nativeElement;
-    const feedback = dashboard.querySelector('a:has(f-dashboard-count-card)');
+    const feedback = dashboard.querySelector('a[href*="/tasks/inbox"]');
     expect(feedback?.textContent).toMatch(/Awaiting feedback\s*4/);
-    expect(feedback?.getAttribute('href')).toBe(
-      dashboard.querySelector('f-open-inbox-button a')?.getAttribute('href'),
-    );
+    expect(dashboard.querySelectorAll('a[href*="/tasks/inbox"]')).toHaveLength(1);
+    expect(feedback?.getAttribute('href')).toContain('students=all');
     const moderation = dashboard.querySelector(
       'a[href$="/tasks/moderation"] f-dashboard-count-card',
     );
     const overflow = dashboard.querySelector('a[href$="/tasks/overflow"] f-dashboard-count-card');
     expect(moderation?.textContent).toMatch(/Moderation queue\s*2/);
     expect(overflow?.textContent).toMatch(/Overflow tasks\s*3/);
-    expect(dashboard.querySelector('f-open-inbox-button')?.textContent).not.toContain('unread');
-    expect(dashboard.querySelector('f-open-inbox-button a[href]')?.textContent).toContain(
-      'Open inbox',
-    );
+    expect(dashboard.textContent).not.toContain('unread');
     expect(dashboard.querySelectorAll('f-dashboard-count-card mat-card')).toHaveLength(3);
     expect(dashboard.querySelector('f-latest-weekly-summary mat-card')).toBeNull();
     expect(dashboard.querySelector('f-ta-workload-overview mat-card')).not.toBeNull();
@@ -87,7 +83,7 @@ describe('ConvenorComponent', () => {
     fixture.detectChanges();
 
     expect(inbox).toHaveBeenCalledWith(fixture.componentInstance.unit, undefined, true, 7);
-    const link = fixture.nativeElement.querySelector('a:has(f-dashboard-count-card)');
+    const link = fixture.nativeElement.querySelector('a[href*="/tasks/inbox"]');
     expect(link.getAttribute('href')).toContain('viewAsUnitRoleId=7');
     expect(link.getAttribute('href')).toContain('students=mine');
   });

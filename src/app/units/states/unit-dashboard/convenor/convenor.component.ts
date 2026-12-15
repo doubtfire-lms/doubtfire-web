@@ -5,7 +5,6 @@ import {Observable, catchError, combineLatest, map, of, startWith, switchMap} fr
 import {ProjectService, TaskService, Unit} from 'src/app/api/models/doubtfire-model';
 import {DashboardCountCardComponent} from '../dashboard-count-card.component';
 import {LatestWeeklySummaryComponent} from '../latest-weekly-summary.component';
-import {OpenInboxButtonComponent} from '../open-inbox-button.component';
 import {OrphanedStudentsComponent} from './orphaned-students.component';
 import {TaWorkloadOverviewComponent} from './ta-workload-overview.component';
 import {TaskTurnaroundComponent} from './task-turnaround.component';
@@ -18,7 +17,6 @@ type WorkloadCount = number | 'Unavailable' | null;
     AsyncPipe,
     DashboardCountCardComponent,
     LatestWeeklySummaryComponent,
-    OpenInboxButtonComponent,
     OrphanedStudentsComponent,
     RouterLink,
     TaWorkloadOverviewComponent,

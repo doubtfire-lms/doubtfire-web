@@ -86,7 +86,7 @@ describe('UnitDashboardComponent', () => {
     expect(page.querySelector('f-latest-weekly-summary mat-card')).not.toBeNull();
     expect(page.textContent).toContain('... unread messages');
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Loading weekly summary');
-    expect(page.querySelector('f-open-inbox-button a[href]')?.textContent).toContain('Open inbox');
+    expect(page.querySelectorAll('f-tutor-dashboard a[href*="/tasks/inbox"]')).toHaveLength(3);
   });
 
   it('opens the default inbox for Awaiting feedback and keeps the other card filters', () => {
@@ -126,7 +126,7 @@ describe('UnitDashboardComponent', () => {
       expect(page.textContent).toContain('Overflow tutor');
       expect(page.querySelector('f-convenor')).toBeNull();
       const inboxLinks = page.querySelectorAll<HTMLAnchorElement>('f-tutor-dashboard a[href]');
-      expect(inboxLinks).toHaveLength(4);
+      expect(inboxLinks).toHaveLength(3);
       for (const link of inboxLinks) {
         const params = new URL(link.href).searchParams;
         expect(params.get('viewAsUnitRoleId')).toBe('7');
@@ -163,9 +163,9 @@ describe('UnitDashboardComponent', () => {
     roleButton('Convenor').click();
     fixture.detectChanges();
     expect(page.querySelector('f-convenor')).not.toBeNull();
-    expect(page.querySelector('f-open-inbox-button a')?.getAttribute('href')).toContain(
-      'viewAsUnitRoleId=7',
-    );
+    expect(
+      page.querySelector('f-convenor a[href*="/tasks/inbox"]')?.getAttribute('href'),
+    ).toContain('viewAsUnitRoleId=7');
   });
 
   it.each([
