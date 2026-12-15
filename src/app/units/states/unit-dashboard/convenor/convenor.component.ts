@@ -1,5 +1,6 @@
 import {AsyncPipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, Input, OnChanges, inject} from '@angular/core';
+import {RouterLink} from '@angular/router';
 import {Observable, catchError, combineLatest, map, of, startWith, switchMap} from 'rxjs';
 import {ProjectService, TaskService, Unit} from 'src/app/api/models/doubtfire-model';
 import {DashboardCountCardComponent} from '../dashboard-count-card.component';
@@ -19,6 +20,7 @@ type WorkloadCount = number | 'Unavailable' | null;
     LatestWeeklySummaryComponent,
     OpenInboxButtonComponent,
     OrphanedStudentsComponent,
+    RouterLink,
     TaWorkloadOverviewComponent,
     TaskTurnaroundComponent,
   ],
@@ -34,13 +36,17 @@ export class ConvenorComponent implements OnChanges {
   private readonly projectService = inject(ProjectService);
   private readonly taskService = inject(TaskService);
 
-  protected readonly cards = [
-    {key: 'feedback', title: 'Ready for feedback', icon: 'thumb_up_off_alt'},
+  protected readonly queueCards = [
     {key: 'moderation', title: 'Moderation queue', icon: 'rate_review'},
     {key: 'overflow', title: 'Overflow tasks', icon: 'more_time'},
   ] as const;
 
   protected workload$: ReturnType<ConvenorComponent['loadWorkload']>;
+
+  // The inbox limits "View as" to the selected staff member's students.
+  protected get myStudentsOnly(): boolean {
+    return this.viewAsUnitRoleId != null;
+  }
 
   ngOnChanges(): void {
     this.workload$ = this.loadWorkload(this.unit);
@@ -54,17 +60,8 @@ export class ConvenorComponent implements OnChanges {
           students: of(students),
           feedback: this.loadCount(
             this.taskService
-              .queryTasksForTaskInbox(unit, undefined, false, this.viewAsUnitRoleId)
-              .pipe(
-                map(
-                  (tasks) =>
-                    new Set(
-                      tasks
-                        .filter((task) => task.status === 'ready_for_feedback')
-                        .map((task) => task.id),
-                    ).size,
-                ),
-              ),
+              .queryTasksForTaskInbox(unit, undefined, this.myStudentsOnly, this.viewAsUnitRoleId)
+              .pipe(map((tasks) => new Set(tasks.map((task) => task.id)).size)),
           ),
           moderation: this.loadCount(
             this.taskService.queryTasksForMentorModeration(unit).pipe(map((tasks) => tasks.length)),

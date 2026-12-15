@@ -22,7 +22,10 @@ describe('ConvenorComponent', () => {
         provideRouter([]),
         {
           provide: NotificationService,
-          useValue: {getNotifications: () => of({items: [], total: 0, perPage: 20})},
+          useValue: {
+            getNotifications: () => of({items: [], total: 0, perPage: 20}),
+            getStaffWeeklySummary: () => of(null),
+          },
         },
         {provide: ProjectService, useValue: {loadStudents: () => of([])}},
         {
@@ -33,6 +36,8 @@ describe('ConvenorComponent', () => {
                 {id: 1, status: 'ready_for_feedback'},
                 {id: 1, status: 'ready_for_feedback'},
                 {id: 2, status: 'need_help'},
+                {id: 3, status: 'discuss', numNewComments: 1},
+                {id: 4, status: 'complete', pinned: true},
               ]),
             queryTasksForMentorModeration: () => of([{id: 3}, {id: 4}]),
             getOverflowAvailableToClaimCount,
@@ -48,7 +53,11 @@ describe('ConvenorComponent', () => {
     fixture.detectChanges();
 
     const dashboard: HTMLElement = fixture.nativeElement;
-    expect(dashboard.textContent).toMatch(/Ready for feedback\s*1/);
+    const feedback = dashboard.querySelector('a:has(f-dashboard-count-card)');
+    expect(feedback?.textContent).toMatch(/Awaiting feedback\s*4/);
+    expect(feedback?.getAttribute('href')).toBe(
+      dashboard.querySelector('f-open-inbox-button a')?.getAttribute('href'),
+    );
     expect(dashboard.textContent).toMatch(/Moderation queue\s*2/);
     expect(dashboard.querySelector('f-open-inbox-button')?.textContent).not.toContain('unread');
     expect(dashboard.textContent).toMatch(/Overflow tasks\s*3/);
@@ -66,5 +75,16 @@ describe('ConvenorComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toMatch(/Overflow tasks\s*0/);
+  });
+
+  it('counts and opens the selected staff member’s inbox when viewing as another convenor', () => {
+    const inbox = vi.spyOn(TestBed.inject(TaskService), 'queryTasksForTaskInbox');
+    fixture.componentRef.setInput('viewAsUnitRoleId', 7);
+    fixture.detectChanges();
+
+    expect(inbox).toHaveBeenCalledWith(fixture.componentInstance.unit, undefined, true, 7);
+    const link = fixture.nativeElement.querySelector('a:has(f-dashboard-count-card)');
+    expect(link.getAttribute('href')).toContain('viewAsUnitRoleId=7');
+    expect(link.getAttribute('href')).toContain('students=mine');
   });
 });

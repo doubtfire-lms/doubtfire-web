@@ -2,10 +2,10 @@
 @let inboxCards =
   [
     {
-      preset: 'ready_for_feedback',
-      label: 'Ready for feedback',
+      preset: null,
+      label: 'Awaiting feedback',
       icon: 'thumb_up_off_alt',
-      count: readyForFeedbackCount,
+      count: awaitingFeedbackCount,
     },
     {preset: 'need_help', label: 'Needs help', icon: 'help_outline', count: needsHelpCount},
     {
@@ -16,12 +16,12 @@
     },
   ];
 <div class="mx-auto my-7 flex max-w-70 flex-wrap justify-center gap-5 sm:max-w-none">
-  @for (card of inboxCards; track card.preset) {
+  @for (card of inboxCards; track card.label) {
     <a
       class="group flex w-full rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
       [queryParams]="inboxQueryParams"
       [routerLink]="['../tasks/inbox']"
-      [state]="{dashboardInboxPreset: card.preset}"
+      [state]="card.preset ? {dashboardInboxPreset: card.preset} : undefined"
     >
       <f-dashboard-count-card
         [count]="card.count ?? (loading ? null : 'Unavailable')"

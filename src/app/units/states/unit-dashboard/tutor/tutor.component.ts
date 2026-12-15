@@ -62,7 +62,7 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
   private readonly destroy$: Subject<void> = new Subject();
 
   public loading = true;
-  public readyForFeedbackCount: number | null = null;
+  public awaitingFeedbackCount: number | null = null;
   public needsHelpCount: number | null = null;
   public feedbackOverdueCount: number | null = null;
   public oldestSubmissionAgeDays: number | null = null;
@@ -88,7 +88,7 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
       .pipe(
         switchMap(({unit, queues, viewAsUnitRoleId}) => {
           this.loading = true;
-          this.readyForFeedbackCount = null;
+          this.awaitingFeedbackCount = null;
           this.needsHelpCount = null;
           this.feedbackOverdueCount = null;
           this.oldestSubmissionAgeDays = null;
@@ -140,7 +140,7 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   private calculateMetrics(tasks: Task[]): void {
-    let readyForFeedback = 0;
+    const inboxTaskIds: Set<number> = new Set();
     let needsHelp = 0;
     let feedbackOverdue = 0;
     let unreadMessages = 0;
@@ -149,21 +149,18 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
     const now = Date.now();
 
     tasks.forEach((task) => {
-      if (task.status === 'ready_for_feedback') {
-        readyForFeedback++;
+      inboxTaskIds.add(task.id);
+      if (task.status === 'ready_for_feedback' && task.submissionDate) {
+        // Match the inbox's feedback age, including teaching-break pauses.
+        const ageDays = task.daysSinceSubmission(now);
+        if (ageDays >= task.unit.feedbackOverflowThresholdDays) {
+          feedbackOverdue++;
+        }
 
-        if (task.submissionDate) {
-          // Match the inbox's feedback age, including teaching-break pauses.
-          const ageDays = task.daysSinceSubmission(now);
-          if (ageDays >= task.unit.feedbackOverflowThresholdDays) {
-            feedbackOverdue++;
-          }
-
-          const submissionTime = task.submissionDate.getTime();
-          if (submissionTime < oldestSubmissionTime) {
-            oldestSubmissionTime = submissionTime;
-            oldestSubmissionAgeDays = ageDays;
-          }
+        const submissionTime = task.submissionDate.getTime();
+        if (submissionTime < oldestSubmissionTime) {
+          oldestSubmissionTime = submissionTime;
+          oldestSubmissionAgeDays = ageDays;
         }
       }
 
@@ -174,7 +171,7 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
       unreadMessages += task.numNewComments ?? 0;
     });
 
-    this.readyForFeedbackCount = readyForFeedback;
+    this.awaitingFeedbackCount = inboxTaskIds.size;
     this.needsHelpCount = needsHelp;
     this.feedbackOverdueCount = feedbackOverdue;
     this.oldestSubmissionAgeDays = oldestSubmissionAgeDays;

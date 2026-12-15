@@ -2,7 +2,8 @@ import {beforeEach, describe, expect, it} from 'vitest';
 import {TestbedHarnessEnvironment} from '@angular/cdk/testing/testbed';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {MatSelectHarness} from '@angular/material/select/testing';
-import {ActivatedRoute, provideRouter} from '@angular/router';
+import {By} from '@angular/platform-browser';
+import {ActivatedRoute, RouterLink, provideRouter} from '@angular/router';
 import {BehaviorSubject, NEVER, of} from 'rxjs';
 import {
   ProjectService,
@@ -77,7 +78,7 @@ describe('UnitDashboardComponent', () => {
     const page = openDashboard('Tutor');
 
     expect(page.querySelector('button[aria-pressed="true"]')?.textContent).toContain('Tutor');
-    expect(page.textContent).toContain('Ready for feedback');
+    expect(page.textContent).toContain('Awaiting feedback');
     expect(page.textContent).toContain('Needs help');
     expect(page.textContent).toContain('Feedback overdue');
     expect(page.querySelectorAll('f-tutor-dashboard a[href] mat-card')).toHaveLength(3);
@@ -86,6 +87,20 @@ describe('UnitDashboardComponent', () => {
     expect(page.textContent).toContain('... unread messages');
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Loading weekly summary');
     expect(page.querySelector('f-open-inbox-button a[href]')?.textContent).toContain('Open inbox');
+  });
+
+  it('opens the default inbox for Awaiting feedback and keeps the other card filters', () => {
+    openDashboard('Tutor');
+    const links = fixture.debugElement
+      .queryAll(By.css('f-tutor-dashboard a:has(f-dashboard-count-card)'))
+      .map((element) => element.injector.get(RouterLink));
+
+    expect(links[0].urlTree.toString()).toMatch(/\/tasks\/inbox$/);
+    expect(links.map((link) => link.state)).toEqual([
+      undefined,
+      {dashboardInboxPreset: 'need_help'},
+      {dashboardInboxPreset: 'feedback_overdue'},
+    ]);
   });
 
   it.each([

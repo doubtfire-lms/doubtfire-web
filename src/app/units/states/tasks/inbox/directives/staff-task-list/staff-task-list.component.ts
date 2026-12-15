@@ -321,7 +321,6 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
 
     // Apply the card's selection after defaults and before the first task fetch.
     switch (this.dashboardInboxPreset) {
-      case 'ready_for_feedback':
       case 'need_help':
         this.viewPreferences.statuses = [this.dashboardInboxPreset];
         break;
