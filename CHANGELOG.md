@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-6](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-5...v11.2.0-6) (2026-12-15)
+
+
+### Features
+
+* add tutorial stream category selection and colour-coded badges ([#1893](https://github.com/b0ink/doubtfire-deploy/issues/1893)) ([4cd883c](https://github.com/b0ink/doubtfire-deploy/commit/4cd883c788f92418de046d99fa1565cc1e18cc2c))
+* display task details and task sheets in separate tabs ([#1892](https://github.com/b0ink/doubtfire-deploy/issues/1892)) ([39a1b6a](https://github.com/b0ink/doubtfire-deploy/commit/39a1b6af806a60cffb72139c03eed95166e113b8))
+
 ## [11.2.0-5](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-4...v11.2.0-5) (2026-12-14)
 
 
