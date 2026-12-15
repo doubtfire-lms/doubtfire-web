@@ -8,9 +8,9 @@ import {MatDialog} from '@angular/material/dialog';
 import {MatMenuModule} from '@angular/material/menu';
 import {MatTableModule} from '@angular/material/table';
 import {MatTabsModule} from '@angular/material/tabs';
-import {RouterLink, provideRouter} from '@angular/router';
+import {NavigationEnd, Router, RouterLink, provideRouter} from '@angular/router';
 import {RouterTestingHarness} from '@angular/router/testing';
-import {of} from 'rxjs';
+import {filter, firstValueFrom, of} from 'rxjs';
 import {LearningOutcome, TaskDefinition, Unit} from 'src/app/api/models/doubtfire-model';
 import {TaskPrerequisite} from 'src/app/api/models/task-prerequisite';
 import {UnitContentLink} from 'src/app/api/models/unit-content-link';
@@ -103,6 +103,15 @@ describe('Staff task viewer', () => {
     return render();
   }
 
+  async function navigateByClick(element: HTMLElement) {
+    const navigation = firstValueFrom(
+      TestBed.inject(Router).events.pipe(filter((event) => event instanceof NavigationEnd)),
+    );
+    element.click();
+    await navigation;
+    return render();
+  }
+
   it('shows the task description, prerequisites, outcomes and uploads without student data', async () => {
     const link = new TaskPrerequisite({
       taskDefinitionId: 2,
@@ -186,13 +195,13 @@ describe('Staff task viewer', () => {
     const page = await render();
     page.querySelectorAll<HTMLElement>('[role="tab"]')[1].click();
     await render();
-    page.querySelector<HTMLElement>('[aria-label="Back to task list"]').click();
-    const list = await render();
-    const tasks = list.querySelectorAll<HTMLElement>('mat-list-item');
-    Array.from(tasks)
-      .find((task) => task.textContent.includes('Draw a map'))
-      .click();
-    const next = await render();
+    const list = await navigateByClick(
+      page.querySelector<HTMLElement>('[aria-label="Back to task list"]'),
+    );
+    const tasks = Array.from(list.querySelectorAll<HTMLElement>('mat-list-item'));
+    const next = await navigateByClick(
+      tasks.find((task) => task.textContent.includes('Draw a map')),
+    );
     expect(next.querySelector('main')?.textContent).toContain('Draw a map');
     expect(next.querySelector('f-task-sheet-view')?.textContent).toContain(
       'No task sheet available',
