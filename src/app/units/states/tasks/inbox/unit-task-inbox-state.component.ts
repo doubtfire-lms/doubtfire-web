@@ -1,3 +1,4 @@
+import {Location} from '@angular/common';
 import {ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit} from '@angular/core';
 import {ActivatedRoute, Router} from '@angular/router';
 import {
@@ -26,9 +27,11 @@ import {Task} from 'src/app/api/models/task';
 import {TaskService} from 'src/app/api/services/task.service';
 import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
 import {GlobalStateService, ViewType} from 'src/app/projects/states/index/global-state.service';
+import {DashboardInboxService} from '../../unit-dashboard/dashboard-inbox.service';
 
 export type UnitTaskViewType = 'inbox' | 'explorer' | 'moderation' | 'overflow';
 export type UnitTaskRouteMode = 'inbox' | 'definition' | 'moderation' | 'overflow';
+export type DashboardInboxPreset = 'feedback_overdue';
 
 export interface TaskKey {
   studentId: string | number;
@@ -73,6 +76,7 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
   public unitRole: UnitRole;
   public studentsLoaded = false;
   public filters: Partial<TaskFilters> = {};
+  public dashboardInboxPreset: DashboardInboxPreset | null = null;
 
   public get inboxLoading(): boolean {
     return !(this.unit && this.unitRole && this.studentsLoaded);
@@ -101,6 +105,7 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
 
   constructor(
     private taskService: TaskService,
+    private dashboardInbox: DashboardInboxService,
     private globalStateService: GlobalStateService,
     private userService: UserService,
     private unitService: UnitService,
@@ -108,6 +113,7 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
     private route: ActivatedRoute,
     private router: Router,
     private selectedTaskService: SelectedTaskService,
+    private location: Location,
   ) {}
 
   ngOnInit(): void {
@@ -115,6 +121,12 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
     this.clearSelectedTask();
 
     this.routeMode = this.route.snapshot.data.routeMode ?? this.routeMode;
+    // Capture the preset before unit/student requests finish and navigation ends.
+    const state = this.router.currentNavigation()?.extras.state ?? this.location.getState();
+    const preset = (state as {dashboardInboxPreset?: unknown})?.dashboardInboxPreset;
+    if (this.routeMode === 'inbox' && preset === 'feedback_overdue') {
+      this.dashboardInboxPreset = preset;
+    }
     this.configureRouteMode();
     this.setTaskKeyFromRoute();
 
@@ -201,7 +213,9 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
         return this.taskService.queryTasksForOverflow.bind(this.taskService);
       case 'inbox':
       default:
-        return this.taskService.queryTasksForTaskInbox.bind(this.taskService);
+        return (unit, taskDef, mine, viewAsUnitRoleId) =>
+          this.dashboardInbox.take(unit, mine, viewAsUnitRoleId) ??
+          this.taskService.queryTasksForTaskInbox(unit, taskDef, mine, viewAsUnitRoleId);
     }
   }
 
@@ -268,6 +282,10 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
 
   private getFilterOverrides(unit: Unit): Partial<TaskFilters> {
     const selectedStudents = this.route.snapshot.queryParamMap.get('students');
+
+    if (this.routeMode === 'inbox' && this.dashboardInboxPreset) {
+      return {tutorialIdSelected: 'mine'};
+    }
 
     switch (this.routeMode) {
       case 'definition':

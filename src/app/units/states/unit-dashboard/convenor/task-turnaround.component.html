@@ -1,0 +1,117 @@
+<mat-card
+  appearance="outlined"
+  aria-labelledby="task-turnaround-heading"
+  class="mt-8 text-left"
+  role="region"
+>
+  <mat-card-header>
+    <h2 id="task-turnaround-heading" mat-card-title>Task turnaround</h2>
+  </mat-card-header>
+  <mat-card-content>
+    @if (report$ | async; as report) {
+      <div
+        aria-label="Task turnaround by task definition"
+        class="mt-4 h-120 overflow-auto"
+        role="region"
+        [attr.tabindex]="report.status === 'ready' && report.rows.length ? 0 : null"
+      >
+        @if (report.status === 'error') {
+          <p class="m-0 grid h-full place-items-center text-center text-sm" role="alert">
+            Could not load task turnaround.
+          </p>
+        } @else if (report.status === 'ready' && !report.rows.length) {
+          <p class="m-0 grid h-full place-items-center text-center text-sm text-slate-600">
+            No task turnaround data yet.
+          </p>
+        } @else {
+          @if (report.status === 'loading') {
+            <p class="sr-only" role="status">Loading task turnaround…</p>
+          }
+          <table
+            class="w-full border-collapse text-sm whitespace-nowrap tabular-nums"
+            [attr.aria-busy]="report.status === 'loading'"
+          >
+            <thead class="sticky top-0 z-10 bg-white">
+              <tr class="h-8 border-b border-slate-300">
+                <th class="min-w-60 px-2" scope="col">Task</th>
+                <th class="w-1/5 px-2 text-right" scope="col">Avg feedback wait</th>
+                <th class="w-3/10 px-2 text-right" scope="col">Avg estimated marking time</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (report.status === 'loading') {
+                @for (
+                  nameWidth of ['65%', '40%', '55%', '75%', '50%', '60%', '45%', '70%'];
+                  track nameWidth
+                ) {
+                  <tr aria-hidden="true" class="h-14 border-b border-slate-200">
+                    <td class="px-2">
+                      <div class="flex items-center gap-3">
+                        <ngx-skeleton-loader
+                          class="flex shrink-0"
+                          [theme]="{
+                            width: '2.5rem',
+                            height: '2.5rem',
+                            'border-radius': '0.375rem',
+                            margin: '0',
+                          }"
+                        />
+                        <ngx-skeleton-loader
+                          class="flex flex-1"
+                          [theme]="{
+                            width: nameWidth,
+                            height: '0.75rem',
+                            'border-radius': '999px',
+                            margin: '0',
+                          }"
+                        />
+                      </div>
+                    </td>
+                    @for (width of ['5rem', '3rem']; track width) {
+                      <td class="px-2 text-right">
+                        <ngx-skeleton-loader
+                          [theme]="{
+                            width: width,
+                            height: '0.75rem',
+                            'border-radius': '999px',
+                            margin: '0',
+                          }"
+                        />
+                      </td>
+                    }
+                  </tr>
+                }
+              } @else {
+                @for (row of report.rows; track row.task_definition_id) {
+                  <tr class="h-14 border-b border-slate-200">
+                    <th class="px-2 py-1.5 font-normal" scope="row">
+                      <div class="flex items-center gap-3">
+                        <f-task-badge
+                          class="shrink-0"
+                          [abbreviationText]="row.abbreviation"
+                          [title]="row.abbreviation"
+                        />
+                        <span class="wrap-anywhere whitespace-normal">{{ row.name }}</span>
+                      </div>
+                    </th>
+                    <td class="px-2 text-right">
+                      {{ duration(row.feedback_wait.average_seconds) }}
+                    </td>
+                    <td class="px-2 text-right">
+                      @let seconds = row.estimated_marking_time.average_seconds;
+                      @if (seconds !== null) {
+                        {{ seconds / 60 | number: '1.0-1' }} min
+                      } @else {
+                        —
+                      }
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        }
+      </div>
+    }
+  </mat-card-content>
+</mat-card>

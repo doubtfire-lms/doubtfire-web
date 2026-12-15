@@ -1,0 +1,35 @@
+@if (workload$ | async; as workload) {
+  <div class="mx-auto my-7 flex max-w-70 flex-wrap justify-center gap-5 sm:max-w-none">
+    <a
+      class="group flex w-full rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
+      routerLink="../tasks/inbox"
+      [queryParams]="{viewAsUnitRoleId, students: myStudentsOnly ? 'mine' : 'all'}"
+    >
+      <f-dashboard-count-card
+        icon="thumb_up_off_alt"
+        label="Awaiting feedback"
+        [count]="workload.counts.feedback"
+      />
+    </a>
+    @for (card of queueCards; track card.key) {
+      @let canOpenQueue = card.key !== 'overflow' || canMarkOverflowTasks;
+      <a
+        class="flex w-full rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
+        [class.group]="canOpenQueue"
+        [routerLink]="canOpenQueue ? ['../tasks', card.key] : null"
+      >
+        <f-dashboard-count-card
+          [count]="workload.counts[card.key]"
+          [icon]="card.icon"
+          [label]="card.title"
+        />
+      </a>
+    }
+  </div>
+  @if (summaryRoleId) {
+    <f-latest-weekly-summary [unitId]="unit.id" [unitRoleId]="summaryRoleId" />
+  }
+  <f-ta-workload-overview [unit]="unit" />
+  <f-task-turnaround [unit]="unit" />
+  <f-orphaned-students [streams]="unit.tutorialStreams" [students]="workload.students" />
+}
