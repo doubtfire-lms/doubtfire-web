@@ -72,12 +72,15 @@ export interface GradeDefinition {
 
 interface TaskTurnaroundReport {
   unit_id: number;
-  task_definitions: {
-    task_definition_id: number;
-    abbreviation: string;
-    feedback_wait: {average_seconds: number | null; assessed_attempt_count: number};
-    estimated_marking_time: {average_seconds: number | null; measured_attempt_count: number};
-  }[];
+  // A cold report returns 202 with null rows until Sidekiq finishes.
+  task_definitions:
+    | {
+        task_definition_id: number;
+        abbreviation: string;
+        feedback_wait: {average_seconds: number | null; assessed_attempt_count: number};
+        estimated_marking_time: {average_seconds: number | null; measured_attempt_count: number};
+      }[]
+    | null;
 }
 
 export class Unit extends Entity {

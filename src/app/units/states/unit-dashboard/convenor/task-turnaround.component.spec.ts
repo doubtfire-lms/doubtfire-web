@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {Subject, of} from 'rxjs';
 import {TaskTurnaroundComponent} from './task-turnaround.component';
@@ -11,6 +11,10 @@ describe('TaskTurnaroundComponent', () => {
     await TestBed.configureTestingModule({imports: [TaskTurnaroundComponent]}).compileComponents();
     fixture = TestBed.createComponent(TaskTurnaroundComponent);
     page = fixture.nativeElement;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   function task(id: number, wait: number | null, marking: number | null) {
@@ -89,6 +93,48 @@ describe('TaskTurnaroundComponent', () => {
     show([task(1, null, null)]);
     expect(page.textContent).toContain('No task turnaround data yet.');
     expect(page.querySelector('table')).toBeNull();
+  });
+
+  it('keeps the skeleton while the cache is populated and stops requesting after success', () => {
+    vi.useFakeTimers();
+    const getTaskTurnaround = vi
+      .fn()
+      .mockReturnValueOnce(of({task_definitions: null}))
+      .mockReturnValue(of({task_definitions: [task(1, 60, 30)]}));
+    fixture.componentRef.setInput('unit', {getTaskTurnaround});
+    fixture.detectChanges();
+    expect(page.querySelector('[role="status"]')).not.toBeNull();
+    vi.advanceTimersByTime(2000);
+    fixture.detectChanges();
+    expect(page.querySelector('tbody th')?.textContent).toContain('P1');
+    vi.advanceTimersByTime(10_000);
+    expect(getTaskTurnaround).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels pending requests when switching units and treats an empty report as final', () => {
+    vi.useFakeTimers();
+    const pending = vi.fn(() => of({task_definitions: null}));
+    fixture.componentRef.setInput('unit', {getTaskTurnaround: pending});
+    fixture.detectChanges();
+    const ready = vi.fn(() => of({task_definitions: []}));
+    fixture.componentRef.setInput('unit', {getTaskTurnaround: ready});
+    fixture.detectChanges();
+    vi.advanceTimersByTime(5000);
+    expect(pending).toHaveBeenCalledOnce();
+    expect(ready).toHaveBeenCalledOnce();
+    expect(page.textContent).toContain('No task turnaround data yet.');
+  });
+
+  it('stops polling and shows an error when a report never becomes ready', () => {
+    vi.useFakeTimers();
+    const getTaskTurnaround = vi.fn(() => of({task_definitions: null}));
+    fixture.componentRef.setInput('unit', {getTaskTurnaround});
+    fixture.detectChanges();
+    vi.advanceTimersByTime(60_000);
+    fixture.detectChanges();
+    expect(page.querySelector('[role="alert"]')).not.toBeNull();
+    vi.advanceTimersByTime(10_000);
+    expect(getTaskTurnaround).toHaveBeenCalledTimes(31);
   });
 
   it('shows loading and request failure separately', () => {

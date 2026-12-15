@@ -27,6 +27,7 @@ import {Task} from 'src/app/api/models/task';
 import {TaskService} from 'src/app/api/services/task.service';
 import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
 import {GlobalStateService, ViewType} from 'src/app/projects/states/index/global-state.service';
+import {DashboardInboxService} from '../../unit-dashboard/dashboard-inbox.service';
 
 export type UnitTaskViewType = 'inbox' | 'explorer' | 'moderation' | 'overflow';
 export type UnitTaskRouteMode = 'inbox' | 'definition' | 'moderation' | 'overflow';
@@ -104,6 +105,7 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
 
   constructor(
     private taskService: TaskService,
+    private dashboardInbox: DashboardInboxService,
     private globalStateService: GlobalStateService,
     private userService: UserService,
     private unitService: UnitService,
@@ -211,7 +213,9 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
         return this.taskService.queryTasksForOverflow.bind(this.taskService);
       case 'inbox':
       default:
-        return this.taskService.queryTasksForTaskInbox.bind(this.taskService);
+        return (unit, taskDef, mine, viewAsUnitRoleId) =>
+          this.dashboardInbox.take(unit, mine, viewAsUnitRoleId) ??
+          this.taskService.queryTasksForTaskInbox(unit, taskDef, mine, viewAsUnitRoleId);
     }
   }
 

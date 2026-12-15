@@ -4,6 +4,7 @@ import {RouterLink} from '@angular/router';
 import {Observable, catchError, combineLatest, map, of, startWith, switchMap} from 'rxjs';
 import {ProjectService, TaskService, Unit} from 'src/app/api/models/doubtfire-model';
 import {DashboardCountCardComponent} from '../dashboard-count-card.component';
+import {DashboardInboxService} from '../dashboard-inbox.service';
 import {LatestWeeklySummaryComponent} from '../latest-weekly-summary.component';
 import {OrphanedStudentsComponent} from './orphaned-students.component';
 import {TaWorkloadOverviewComponent} from './ta-workload-overview.component';
@@ -35,6 +36,7 @@ export class ConvenorComponent implements OnChanges {
 
   private readonly projectService = inject(ProjectService);
   private readonly taskService = inject(TaskService);
+  private readonly dashboardInbox = inject(DashboardInboxService);
 
   protected readonly queueCards = [
     {key: 'moderation', title: 'Moderation queue', icon: 'rate_review'},
@@ -59,8 +61,8 @@ export class ConvenorComponent implements OnChanges {
         combineLatest({
           students: of(students),
           feedback: this.loadCount(
-            this.taskService
-              .queryTasksForTaskInbox(unit, undefined, this.myStudentsOnly, this.viewAsUnitRoleId)
+            this.dashboardInbox
+              .load(unit, this.myStudentsOnly, this.viewAsUnitRoleId)
               .pipe(map((tasks) => new Set(tasks.map((task) => task.id)).size)),
           ),
           moderation: this.loadCount(

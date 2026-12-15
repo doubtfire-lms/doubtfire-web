@@ -2,7 +2,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideRouter} from '@angular/router';
 import {of} from 'rxjs';
-import {ProjectService, TaskService, Unit} from 'src/app/api/models/doubtfire-model';
+import {ProjectService, TaskService, Unit, UserService} from 'src/app/api/models/doubtfire-model';
 import {NotificationService} from 'src/app/api/services/notification.service';
 import {ConvenorComponent} from './convenor.component';
 
@@ -20,6 +20,7 @@ describe('ConvenorComponent', () => {
       imports: [ConvenorComponent],
       providers: [
         provideRouter([]),
+        {provide: UserService, useValue: {currentUser: {id: 10}}},
         {provide: NotificationService, useValue: {getStaffWeeklySummary: () => of(null)}},
         {provide: ProjectService, useValue: {loadStudents: () => of([])}},
         {

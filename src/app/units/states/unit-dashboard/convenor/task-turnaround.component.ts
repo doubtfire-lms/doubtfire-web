@@ -2,7 +2,7 @@ import {NgxSkeletonLoaderComponent} from 'ngx-skeleton-loader';
 import {AsyncPipe, DecimalPipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, Input, OnChanges} from '@angular/core';
 import {MatCardModule} from '@angular/material/card';
-import {ReplaySubject, catchError, map, of, startWith, switchMap} from 'rxjs';
+import {ReplaySubject, catchError, defer, first, map, of, repeat, startWith, switchMap} from 'rxjs';
 import {Unit} from 'src/app/api/models/doubtfire-model';
 
 const taskCodeOrder = new Intl.Collator('en', {numeric: true, sensitivity: 'base'});
@@ -20,10 +20,15 @@ export class TaskTurnaroundComponent implements OnChanges {
 
   protected readonly report$ = this.units$.pipe(
     switchMap((unit) =>
-      unit.getTaskTurnaround().pipe(
-        map(({task_definitions}) => ({
+      defer(() => unit.getTaskTurnaround()).pipe(
+        // Stop on the first completed report, including an empty one. A stalled
+        // worker falls through to the error state after a minute of polling.
+        repeat({delay: 2000, count: 31}),
+        map(({task_definitions}) => task_definitions),
+        first((rows) => rows !== null),
+        map((definitions) => ({
           status: 'ready' as const,
-          rows: task_definitions
+          rows: definitions
             .filter(
               (row) =>
                 row.feedback_wait.average_seconds !== null ||

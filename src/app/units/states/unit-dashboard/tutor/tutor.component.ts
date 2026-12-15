@@ -30,6 +30,7 @@ import {
 } from 'src/app/api/models/doubtfire-model';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DashboardCountCardComponent} from '../dashboard-count-card.component';
+import {DashboardInboxService} from '../dashboard-inbox.service';
 import {DashboardQueue} from '../dashboard-queue';
 import {LatestWeeklySummaryComponent} from '../latest-weekly-summary.component';
 import {WeeklyTimesheetComponent} from './weekly-timesheet.component';
@@ -73,6 +74,7 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
   constructor(
     private projectService: ProjectService,
     private taskService: TaskService,
+    private dashboardInbox: DashboardInboxService,
     private alertService: AlertService,
   ) {}
 
@@ -99,15 +101,13 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
           // TaskService maps queue and inbox tasks to projects in the unit's student cache.
           return this.projectService.loadStudents(unit).pipe(
             switchMap(() => {
-              const inbox$ = this.taskService
-                .queryTasksForTaskInbox(unit, undefined, true, viewAsUnitRoleId)
-                .pipe(
-                  tap((tasks) => this.calculateMetrics(tasks)),
-                  catchError(() => {
-                    this.alertService.error('Error loading tutor dashboard.', 6000);
-                    return EMPTY;
-                  }),
-                );
+              const inbox$ = this.dashboardInbox.load(unit, true, viewAsUnitRoleId).pipe(
+                tap((tasks) => this.calculateMetrics(tasks)),
+                catchError(() => {
+                  this.alertService.error('Error loading tutor dashboard.', 6000);
+                  return EMPTY;
+                }),
+              );
               const queues$ = this.queues.map((queue) => {
                 const tasks$ =
                   queue.path === 'moderation'
