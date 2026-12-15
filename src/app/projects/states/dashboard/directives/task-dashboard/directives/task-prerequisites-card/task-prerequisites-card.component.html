@@ -1,8 +1,4 @@
-<mat-card
-  appearance="outlined"
-  class="p-4"
-  [hidden]="!taskDefinition.taskPrerequisitesCache.currentValues.length"
->
+<mat-card appearance="outlined" class="p-4" [hidden]="task && !task.hasPrerequisiteTasks()">
   <div class="flex w-full items-center justify-between">
     <mat-card-title class="f-card-title">Prerequisite Tasks</mat-card-title>
     <mat-icon>pending_actions</mat-icon>

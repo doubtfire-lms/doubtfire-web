@@ -130,9 +130,10 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   public resetViewPreferences(): void {
-    this.viewPreferences = this.project
-      ? {...DEFAULT_VIEW_PREFERENCES}
-      : {...this.viewPreferences, sortBy: 'default', sortDirection: 'asc'};
+    if (!this.project) {
+      return this.setSortBy('default');
+    }
+    this.viewPreferences = {...DEFAULT_VIEW_PREFERENCES};
     this.persistViewPreferences();
     this.applyFilters();
   }

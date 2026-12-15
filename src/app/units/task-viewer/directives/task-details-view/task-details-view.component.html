@@ -1,20 +1,17 @@
 <div class="mx-auto flex w-full max-w-5xl flex-col gap-3">
   @if (taskDef.learningOutcomesCache.currentValues.length) {
-    <f-task-ilos-card
-      iloContextType="TaskDefinition"
-      [staffView]="true"
-      [taskDef]="taskDef"
-    ></f-task-ilos-card>
+    <f-task-ilos-card iloContextType="TaskDefinition" [staffView]="true" [taskDef]="taskDef" />
   }
 
-  <f-task-description-card [taskDef]="taskDef" [unit]="unit"></f-task-description-card>
+  <f-task-description-card [taskDef]="taskDef" [unit]="unit" />
 
   @if (taskDef.taskPrerequisitesCache.currentValues.length) {
-    <f-task-prerequisites-card [taskDefinition]="taskDef"></f-task-prerequisites-card>
+    <f-task-prerequisites-card [taskDefinition]="taskDef" />
   }
 
   @let settings = assessmentSettings;
-  @if (taskDef.assessmentEnabled || settings.length || taskDef.uploadRequirements?.length) {
+  @let files = taskDef.uploadRequirements;
+  @if (taskDef.assessmentEnabled || settings.length || files?.length) {
     <mat-card appearance="outlined" class="p-4">
       <div class="flex flex-wrap items-center gap-2">
         <mat-card-title class="f-card-title">Upload Requirements</mat-card-title>
@@ -29,12 +26,8 @@
           }
         </ul>
       }
-      @if (taskDef.uploadRequirements?.length) {
-        <f-submission-file-upload
-          class="mt-2"
-          [files]="taskDef.uploadRequirements"
-          [readOnly]="true"
-        ></f-submission-file-upload>
+      @if (files?.length) {
+        <f-submission-file-upload class="mt-2" [files]="files" [readOnly]="true" />
       }
     </mat-card>
   }

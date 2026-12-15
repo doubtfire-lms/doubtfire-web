@@ -4,11 +4,7 @@
     [contentRoute]="taskDef.contentLink.route"
     [contentSiteId]="taskDef.contentLink.unitContentSiteId"
     [unit]="taskDef.unit"
-  ></f-unit-content-viewer>
+  />
 } @else if (taskDef.hasTaskSheet) {
-  <f-pdf-viewer
-    class="block size-full"
-    [pdfUrl]="taskDef.getTaskPDFUrl()"
-    [startPage]="1"
-  ></f-pdf-viewer>
+  <f-pdf-viewer class="block size-full" [pdfUrl]="taskDef.getTaskPDFUrl()" [startPage]="1" />
 }

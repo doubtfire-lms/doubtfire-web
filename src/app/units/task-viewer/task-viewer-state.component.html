@@ -9,7 +9,7 @@
       mode="all-tasks"
       [selectedTaskDefinition$]="selectedTaskDefinition$"
       [taskDefinitions]="unit.taskDefinitions"
-    ></f-unit-task-list>
+    />
   </aside>
 
   @if (selectedTaskDef(); as taskDef) {
@@ -40,21 +40,18 @@
         ></mat-tab>
       </mat-tab-group>
 
-      @switch (selectedTab()) {
-        @case (0) {
-          <f-task-details-view
-            class="min-h-0 flex-1 overflow-auto p-3"
-            [taskDef]="taskDef"
-            [unit]="unit"
-          ></f-task-details-view>
-        }
-        @case (1) {
-          <f-task-sheet-view
-            class="min-h-0 flex-1 overflow-auto"
-            [ngClass]="{'mx-[25px] mt-3 mb-[25px]': taskDef.hasContentLink}"
-            [taskDef]="taskDef"
-          ></f-task-sheet-view>
-        }
+      @if (selectedTab() === 0) {
+        <f-task-details-view
+          class="min-h-0 flex-1 overflow-auto p-3"
+          [taskDef]="taskDef"
+          [unit]="unit"
+        />
+      } @else {
+        <f-task-sheet-view
+          class="min-h-0 flex-1 overflow-auto"
+          [ngClass]="{'mx-[25px] mt-3 mb-[25px]': taskDef.hasContentLink}"
+          [taskDef]="taskDef"
+        />
       }
     </main>
   } @else {

@@ -11,8 +11,7 @@ import {TaskDefinition, Unit} from 'src/app/api/models/doubtfire-model';
   standalone: false,
 })
 export class TaskViewerStateComponent {
-  private readonly route = inject(ActivatedRoute);
-  readonly unit: Unit = this.route.parent.snapshot.data.unit;
+  readonly unit: Unit = inject(ActivatedRoute).parent.snapshot.data.unit;
 
   // The task list keeps this selection in sync with the task abbreviation in the URL.
   readonly selectedTaskDefinition$: BehaviorSubject<TaskDefinition | null> = new BehaviorSubject(
