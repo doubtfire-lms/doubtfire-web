@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-7](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-6...v11.2.0-7) (2026-12-15)
+
+
+### Bug Fixes
+
+* keep the task sheet tab open when switching tasks ([939e118](https://github.com/b0ink/doubtfire-deploy/commit/939e1180de780f8af7fff3b9ab34f287775bb74c))
+
 ## [11.2.0-6](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-5...v11.2.0-6) (2026-12-15)
 
 
