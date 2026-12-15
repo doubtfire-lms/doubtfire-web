@@ -26,7 +26,7 @@ NODE
 FROM base AS dependencies
 COPY --from=manifests /doubtfire-web/package*.json ./
 RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
-  npm ci --force --include=optional
+  npm ci --ignore-scripts --force --include=optional
 
 ### STAGE 1: Build ###
 FROM dependencies AS build
