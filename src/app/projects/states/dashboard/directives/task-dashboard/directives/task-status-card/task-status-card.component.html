@@ -3,7 +3,7 @@
     <mat-form-field class="px-4 pt-4" appearance="outline">
       <mat-select
         [value]="task?.status"
-        (selectionChange)="triggerTransition($event.value)"
+        (selectionChange)="triggerTransition($event)"
         [disabled]="task?.blockedByPrerequisiteTasks() && !isTutor"
       >
         <mat-select-trigger>

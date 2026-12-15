@@ -1,4 +1,5 @@
 import {AfterViewInit, Component, Input, OnChanges, SimpleChanges} from '@angular/core';
+import {MatSelectChange} from '@angular/material/select';
 import {UIRouter} from '@uirouter/core';
 import * as _ from 'lodash';
 import {Task} from 'src/app/api/models/task';
@@ -88,7 +89,12 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit {
     return this.task.status === 'assess_in_portfolio';
   }
 
-  triggerTransition(trigger: TaskStatusEnum): void {
+  triggerTransition(change: MatSelectChange): void {
+    const trigger: TaskStatusEnum = change.value;
+
+    // Keep the current selection until the server confirms the new task status.
+    change.source.value = this.task.status;
+
     if (trigger === 'complete' && !this.task.canMarkComplete) {
       return;
     }
