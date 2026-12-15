@@ -29,9 +29,9 @@ import {AlertService} from 'src/app/common/services/alert.service';
 export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, OnDestroy {
   @Input() taskDefinition: TaskDefinition;
   @Input() staffView: boolean;
-  @Input() task: Task;
+  @Input() task?: Task;
 
-  displayedColumns: string[] = ['task-definition', 'minimum-required-state', 'actions'];
+  displayedColumns: string[];
 
   private prereqSub?: Subscription;
   private fetchSub?: Subscription;
@@ -88,6 +88,11 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    this.displayedColumns =
+      this.staffView || this.task
+        ? ['task-definition', 'minimum-required-state', 'actions']
+        : ['task-definition', 'actions'];
+
     if (
       changes.taskDefinition &&
       changes.taskDefinition.previousValue?.id !== changes.taskDefinition.currentValue?.id
