@@ -12,6 +12,7 @@ import {GradeDefinition} from 'src/app/api/models/unit';
 import {UnitContentLink} from 'src/app/api/models/unit-content-link';
 import {ProjectService} from 'src/app/api/services/project.service';
 import {UserService} from 'src/app/api/services/user.service';
+import {EditProfileDialogService} from 'src/app/common/modals/edit-profile-dialog/edit-profile-dialog.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {GradeService} from 'src/app/common/services/grade.service';
 import {UnitContentViewerComponent} from '../../../content/unit-content-viewer.component';
@@ -44,6 +45,7 @@ export class ProgressDashboardComponent implements OnInit {
     private alertService: AlertService,
     private userService: UserService,
     private dialog: MatDialog,
+    private editProfileDialogService: EditProfileDialogService,
   ) {}
 
   ngOnInit(): void {
@@ -61,6 +63,28 @@ export class ProgressDashboardComponent implements OnInit {
     const currentUser = this.userService.currentUser;
 
     return !!role && role !== 'Student' && this.project?.student?.id !== currentUser?.id;
+  }
+
+  /**
+   * Convenors (of this unit) and admins can open the student's profile from the header.
+   * Everyone else just sees the name as plain text.
+   */
+  public get canEditStudentProfile(): boolean {
+    const unitRole = this.project?.unit?.myRole;
+
+    return (
+      unitRole === 'Convenor' ||
+      unitRole === 'Admin' ||
+      this.userService.currentUser?.systemRole === 'Admin'
+    );
+  }
+
+  public openStudentProfile(): void {
+    if (!this.canEditStudentProfile || !this.project?.student) {
+      return;
+    }
+
+    this.editProfileDialogService.openDialog(this.project.student, 'edit');
   }
 
   public get targetGradeDefinitions(): GradeDefinition[] {

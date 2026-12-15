@@ -4,7 +4,7 @@
       <div class="min-w-0 flex-1">
         <div>{{ engagement.engagementType }} Engagement</div>
         <p class="mt-1 text-sm font-normal text-gray-500">
-          Added by {{ engagement.user?.firstName }} {{ engagement.user?.lastName }}
+          Added by {{ engagement.user?.name }}
           <span class="mx-1">·</span>
           <span matTooltipPosition="above" [matTooltip]="engagement.occurredAt | localizedDateTime">
             {{ engagement.occurredAt | humanizedDate }}
@@ -58,7 +58,7 @@
             <mat-card-title class="flex min-w-0 items-center">
               <user-icon class="mr-2" [size]="25" [user]="engagement.user"></user-icon>
               <span class="truncate">
-                {{ engagement.user?.firstName }} {{ engagement.user?.lastName }}
+                {{ engagement.user?.name }}
               </span>
             </mat-card-title>
             <div class="flex shrink-0 items-center">
@@ -143,10 +143,7 @@
                 <mat-icon class="mr-2">reply</mat-icon>
                 <div class="flex flex-col">
                   @if (comment.replyTo) {
-                    <span class="font-medium">
-                      Replying to {{ comment.replyTo.user?.preferredName }}
-                      {{ comment.replyTo.user?.lastName }}
-                    </span>
+                    <span class="font-medium"> Replying to {{ comment.replyTo.user?.name }} </span>
                     <span class="text-xs text-gray-600">{{ comment.replyTo.comment }}</span>
                   } @else {
                     <span class="text-xs text-gray-400 italic">Replying to: Deleted comment</span>
@@ -197,7 +194,7 @@
             <div class="flex justify-between">
               <mat-card-title class="flex items-center">
                 <user-icon style="margin-right: 8px" [size]="25" [user]="comment.user"></user-icon>
-                {{ comment.user?.firstName }} {{ comment.user?.lastName }}
+                {{ comment.user?.name }}
               </mat-card-title>
               <div class="flex items-center">
                 <mat-card-subtitle
@@ -265,8 +262,7 @@
               <mat-icon class="mr-2 shrink-0">reply</mat-icon>
               <div class="min-w-0">
                 <span class="block font-medium">
-                  Replying to {{ replyingToComment.user?.preferredName }}
-                  {{ replyingToComment.user?.lastName }}
+                  Replying to {{ replyingToComment.user?.name }}
                 </span>
                 <span class="block truncate text-xs text-gray-600">
                   {{ replyingToComment.comment }}

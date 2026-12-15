@@ -57,7 +57,7 @@
           <div class="flex justify-between">
             <mat-card-title class="flex items-center">
               <user-icon style="margin-right: 8px" [size]="25" [user]="note.user"></user-icon>
-              {{ note.user?.firstName }} {{ note.user?.lastName }}</mat-card-title
+              {{ note.user?.name }}</mat-card-title
             >
             <div class="flex items-center">
               <mat-card-subtitle
@@ -147,9 +147,7 @@
           <mat-icon class="mt-0.5 mr-2">reply</mat-icon>
           <div class="flex flex-col">
             <span class="font-medium">
-              Replying to {{ replyingToNote.user.firstName }} {{ replyingToNote.user.lastName }} ({{
-                replyingToNote.user.nickname
-              }})
+              Replying to {{ replyingToNote.user.name }} ({{ replyingToNote.user.nickname }})
             </span>
             <span class="text-xs text-gray-600">{{ replyingToNote.note }}</span>
           </div>

@@ -51,11 +51,19 @@ export class User extends Entity {
   }
 
   public get name(): string {
-    const fn = (this.firstName ?? '').slice(0, 11).trim();
+    const clean = (value?: string | null): string => (value ?? '').trim();
+
+    // "-" is a placeholder for a blank name (e.g. from imports).
+    // Prefer the nickname, fall back to the first name, and if both are
+    // placeholders show just the surname.
+    const preferred = [clean(this.nickname), clean(this.firstName)].find(
+      (n) => n !== '' && n !== '-',
+    );
+
+    const fn = (preferred ?? '').slice(0, 11).trim();
     const sn = (this.lastName ?? '').slice(0, 11).trim();
-    const nn =
-      this.nickname && this.nickname.trim() ? ` (${this.nickname.trim().slice(0, 11).trim()})` : '';
-    return `${fn} ${sn}${nn}`.trim();
+
+    return `${fn} ${sn}`.trim();
   }
 
   public get preferredName(): string {

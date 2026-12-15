@@ -15,7 +15,7 @@
           ></a>
 
           <div>
-            <h1>{{ user?.firstName }}</h1>
+            <h1>{{ user?.preferredName }}</h1>
             Set up your {{ externalName.value }} profile
           </div>
         </div>
@@ -58,7 +58,7 @@
             name="first"
             required
             [disabled]="!canEditIdentityFields"
-            [(ngModel)]="user.firstName"
+            [(ngModel)]="user.preferredName"
           />
         </mat-form-field>
 
