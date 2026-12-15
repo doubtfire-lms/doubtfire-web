@@ -52,6 +52,29 @@ describe('TaskTurnaroundComponent', () => {
     ]);
   });
 
+  it('replaces five skeleton rows with the report in the same fixed-height region', () => {
+    const request = new Subject();
+    fixture.componentRef.setInput('unit', {getTaskTurnaround: () => request});
+    fixture.detectChanges();
+
+    const selector = '[aria-label="Task turnaround by task definition"]';
+    const region = page.querySelector<HTMLElement>(selector);
+    expect(region.classList.contains('h-60')).toBe(true);
+    expect(region.hasAttribute('tabindex')).toBe(false);
+    expect(region.querySelector('table')?.getAttribute('aria-busy')).toBe('true');
+    expect(region.querySelectorAll('tbody tr[aria-hidden="true"]')).toHaveLength(5);
+    expect(region.querySelectorAll('ngx-skeleton-loader')).toHaveLength(15);
+
+    request.next({task_definitions: [task(1, 60, 30)]});
+    fixture.detectChanges();
+
+    expect(page.querySelector(selector)).toBe(region);
+    expect(region.tabIndex).toBe(0);
+    expect(region.querySelector('table')?.getAttribute('aria-busy')).toBe('false');
+    expect(region.querySelector('ngx-skeleton-loader')).toBeNull();
+    expect(region.querySelector('tbody th')?.textContent).toContain('P1');
+  });
+
   it('keeps tasks beyond the fifth in the keyboard-accessible scroll region', () => {
     show(Array.from({length: 8}, (_, i) => task(i + 1, 60, 30)));
     const region = page.querySelector<HTMLElement>(
@@ -76,5 +99,6 @@ describe('TaskTurnaroundComponent', () => {
     request.error(new Error('unavailable'));
     fixture.detectChanges();
     expect(page.querySelector('[role="alert"]')).not.toBeNull();
+    expect(page.querySelector('ngx-skeleton-loader')).toBeNull();
   });
 });

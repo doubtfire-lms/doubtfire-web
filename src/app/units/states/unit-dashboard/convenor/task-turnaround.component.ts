@@ -1,3 +1,4 @@
+import {NgxSkeletonLoaderComponent} from 'ngx-skeleton-loader';
 import {AsyncPipe, DecimalPipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, Input, OnChanges} from '@angular/core';
 import {MatCardModule} from '@angular/material/card';
@@ -8,7 +9,7 @@ const taskCodeOrder = new Intl.Collator('en', {numeric: true, sensitivity: 'base
 
 @Component({
   selector: 'f-task-turnaround',
-  imports: [AsyncPipe, DecimalPipe, MatCardModule],
+  imports: [AsyncPipe, DecimalPipe, MatCardModule, NgxSkeletonLoaderComponent],
   templateUrl: './task-turnaround.component.html',
   host: {class: 'block'},
   changeDetection: ChangeDetectionStrategy.OnPush,

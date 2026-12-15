@@ -9,54 +9,75 @@
   </mat-card-header>
   <mat-card-content>
     @if (report$ | async; as report) {
-      @switch (report.status) {
-        @case ('loading') {
-          <p class="mt-4 text-sm" role="status">Loading task turnaround…</p>
-        }
-        @case ('error') {
-          <p class="mt-4 text-sm" role="alert">Could not load task turnaround.</p>
-        }
-        @case ('ready') {
-          @if (report.rows.length) {
-            <div
-              aria-label="Task turnaround by task definition"
-              class="mt-4 max-h-60 overflow-auto"
-              role="region"
-              tabindex="0"
-            >
-              <table class="w-full border-collapse text-sm whitespace-nowrap tabular-nums">
-                <thead class="sticky top-0 bg-white">
-                  <tr class="h-10 border-b border-slate-300">
-                    <th class="px-2" scope="col">Task</th>
-                    <th class="px-2 text-right" scope="col">Avg feedback wait</th>
-                    <th class="px-2 text-right" scope="col">Avg estimated marking time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of report.rows; track row.task_definition_id) {
-                    <tr class="h-10 border-b border-slate-200">
-                      <th class="px-2 font-normal" scope="row">{{ row.abbreviation }}</th>
-                      <td class="px-2 text-right">
-                        {{ duration(row.feedback_wait.average_seconds) }}
-                      </td>
-                      <td class="px-2 text-right">
-                        @let seconds = row.estimated_marking_time.average_seconds;
-                        @if (seconds !== null) {
-                          {{ seconds / 60 | number: '1.0-1' }} min
-                        } @else {
-                          —
-                        }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          } @else {
-            <p class="mt-4 text-sm">No task turnaround data yet.</p>
+      <div
+        aria-label="Task turnaround by task definition"
+        class="mt-4 h-60 overflow-auto"
+        role="region"
+        [attr.tabindex]="report.status === 'ready' && report.rows.length ? 0 : null"
+      >
+        @if (report.status === 'error') {
+          <p class="m-0 grid h-full place-items-center text-center text-sm" role="alert">
+            Could not load task turnaround.
+          </p>
+        } @else if (report.status === 'ready' && !report.rows.length) {
+          <p class="m-0 grid h-full place-items-center text-center text-sm text-slate-600">
+            No task turnaround data yet.
+          </p>
+        } @else {
+          @if (report.status === 'loading') {
+            <p class="sr-only" role="status">Loading task turnaround…</p>
           }
+          <table
+            class="w-full border-collapse text-sm whitespace-nowrap tabular-nums"
+            [attr.aria-busy]="report.status === 'loading'"
+          >
+            <thead class="sticky top-0 z-10 bg-white">
+              <tr class="h-10 border-b border-slate-300">
+                <th class="px-2" scope="col">Task</th>
+                <th class="w-1/3 px-2 text-right" scope="col">Avg feedback wait</th>
+                <th class="w-2/5 px-2 text-right" scope="col">Avg estimated marking time</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (report.status === 'loading') {
+                @for (codeWidth of ['2rem', '3rem', '2.5rem', '3.5rem', '2rem']; track $index) {
+                  <tr aria-hidden="true" class="h-10 border-b border-slate-200">
+                    @for (width of [codeWidth, '5rem', '3rem']; track $index) {
+                      <td class="px-2 text-right first:text-left">
+                        <ngx-skeleton-loader
+                          [theme]="{
+                            width: width,
+                            height: '0.75rem',
+                            'border-radius': '999px',
+                            margin: '0',
+                          }"
+                        />
+                      </td>
+                    }
+                  </tr>
+                }
+              } @else {
+                @for (row of report.rows; track row.task_definition_id) {
+                  <tr class="h-10 border-b border-slate-200">
+                    <th class="px-2 font-normal" scope="row">{{ row.abbreviation }}</th>
+                    <td class="px-2 text-right">
+                      {{ duration(row.feedback_wait.average_seconds) }}
+                    </td>
+                    <td class="px-2 text-right">
+                      @let seconds = row.estimated_marking_time.average_seconds;
+                      @if (seconds !== null) {
+                        {{ seconds / 60 | number: '1.0-1' }} min
+                      } @else {
+                        —
+                      }
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
         }
-      }
+      </div>
     }
   </mat-card-content>
 </mat-card>
