@@ -29,9 +29,9 @@ export class UserSkillsComponent {
           return of({ownProfile, progress: null, error: 'You do not have access to these skills.'});
         }
         return this.competencies.userProgress(userId).pipe(
-          map(({userName, units}) => ({
+          map(({userName, units, totals}) => ({
             ownProfile,
-            progress: {userName, ...userSkillOverview(units)},
+            progress: {userName, ...userSkillOverview(units, totals)},
             error: '',
           })),
           startWith({ownProfile, progress: null, error: ''}),

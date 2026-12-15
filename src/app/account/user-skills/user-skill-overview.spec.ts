@@ -66,4 +66,14 @@ describe('userSkillOverview', () => {
   it('has no rows or columns without evidence', () => {
     expect(userSkillOverview([])).toEqual({rows: [], columns: []});
   });
+
+  it('shows a shared award in both teaching units and counts it once overall', () => {
+    const award = {level: level(1, 2), submitted: 1, endorsed: 1};
+    const {rows, columns} = userSkillOverview(
+      [offering(1, [award]), offering(2, [award])],
+      [award],
+    );
+    expect(rows.map((row) => row.stamps.get(1)?.[0].state)).toEqual(['endorsed', 'endorsed']);
+    expect(columns[0].summary?.meter.overall).toMatchObject({submitted: 1, endorsed: 1});
+  });
 });

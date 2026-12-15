@@ -74,6 +74,8 @@ export class ProjectService extends CachedEntityService<Project> {
       },
       'enrolled',
       'targetGrade',
+      'requiredModuleTasks',
+      'moduleTaskPlacements',
       'submittedGrade',
       'portfolioFiles',
       'compilePortfolio',
@@ -210,9 +212,13 @@ export class ProjectService extends CachedEntityService<Project> {
         toEntityOp: (data: object, key: string, project: Project) => {
           // create tasks from json
           data['tasks']?.forEach((taskData) => {
-            project.taskCache.getOrCreate(taskData['id'], this.taskService, taskData, {
+            const task = project.taskCache.getOrCreate(taskData['id'], this.taskService, taskData, {
               constructorParams: project,
             });
+            if (task.definition && task.isModuleTask) {
+              // A project refresh can supply a linked task while its placeholder is still cached.
+              project.taskCache.delete(task.definition.abbreviation);
+            }
           });
 
           project.unit.setupTasksForStudent(project);

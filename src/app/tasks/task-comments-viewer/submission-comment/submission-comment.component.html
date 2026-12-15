@@ -18,7 +18,7 @@
         <br />
         <strong> reason:</strong> {{ comment.text }}
       </p>
-      @if (isNotStudent && task.submissionsNotOpen) {
+      @if (isNotStudent && comment.belongsToCurrentTeachingTask && task.submissionsNotOpen) {
         <div class="flex flex-row items-center justify-evenly">
           <button
             color="primary"

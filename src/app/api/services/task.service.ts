@@ -38,6 +38,7 @@ export class TaskService extends CachedEntityService<Task> {
 
     this.mapping.addKeys(
       'id',
+      'moduleTaskId',
       {
         keys: 'projectId',
         toEntityOp: (data: object, jsonKey: string, task: Task) => {
@@ -131,6 +132,36 @@ export class TaskService extends CachedEntityService<Task> {
 
   public createInstanceFrom(_json: object, other?: Project): Task {
     return new Task(other);
+  }
+
+  public openModuleTask(project: Project, definition: TaskDefinition): Observable<Task> {
+    return this.create(
+      {projectId: project.id, taskDefId: definition.id},
+      {
+        endpointFormat: `${this.endpointFormat}/module_task`,
+        cache: project.taskCache,
+        entity: project.taskCache.get(definition.abbreviation),
+        constructorParams: project,
+        body: {},
+      },
+    ).pipe(
+      tap({
+        // The response is now cached by task ID, so retire the temporary key.
+        next: () => project.taskCache.delete(definition.abbreviation),
+        error: () => this.alertService.error('Could not open the module task.', 6000),
+      }),
+    );
+  }
+
+  public fetchProjectTask(project: Project, taskDefinitionId: number): Observable<Task> {
+    return this.fetch(
+      {projectId: project.id, taskDefinitionId},
+      {
+        endpointFormat: this.refreshTaskEndpoint,
+        cache: project.taskCache,
+        constructorParams: project,
+      },
+    );
   }
 
   public queryTasksForTaskInbox(

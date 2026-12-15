@@ -116,6 +116,7 @@ export class UnitService extends CachedEntityService<Unit> {
         },
       },
       'active',
+      'learningModule',
       'myRole',
       {
         keys: 'unitRole',
@@ -176,20 +177,21 @@ export class UnitService extends CachedEntityService<Unit> {
       {
         keys: 'startDate',
         toEntityFn: (data, key, _entity, _params?) => {
-          return new Date(data[key]);
+          return data[key] ? new Date(data[key]) : undefined;
         },
         toJsonFn: MappingFunctions.mapDayToJson,
       },
       {
         keys: 'endDate',
         toEntityFn: (data, key, _entity, _params?) => {
-          return new Date(data[key]);
+          return data[key] ? new Date(data[key]) : undefined;
         },
         toJsonFn: MappingFunctions.mapDayToJson,
       },
       {
         keys: 'lastTeachingDate',
-        toEntityFn: MappingFunctions.mapDateToDay,
+        toEntityFn: (data, key, entity) =>
+          data[key] ? MappingFunctions.mapDateToDay(data, key, entity) : undefined,
         toJsonFn: MappingFunctions.mapDayToJson,
       },
       'currentUnitWeek',

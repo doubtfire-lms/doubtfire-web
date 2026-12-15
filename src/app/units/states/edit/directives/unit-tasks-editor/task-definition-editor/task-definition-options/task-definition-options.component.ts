@@ -12,6 +12,7 @@ import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal
 })
 export class TaskDefinitionOptionsComponent {
   @Input() taskDefinition: TaskDefinition;
+  @Input() readOnly = false;
   constructor(private confirmationModal: ConfirmationModalService) {}
 
   public get unit(): Unit {

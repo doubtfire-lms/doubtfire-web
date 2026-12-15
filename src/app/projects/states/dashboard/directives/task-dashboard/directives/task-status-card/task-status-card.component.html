@@ -1,5 +1,10 @@
 <mat-card appearance="outlined">
-  @if (triggers?.length > 0) {
+  @if (task?.moduleProgressReadOnly) {
+    <mat-card-title class="flex items-center gap-2 p-3">
+      <status-icon [status]="task.status"></status-icon>
+      <span>{{ task.statusLabel() }}</span>
+    </mat-card-title>
+  } @else if (triggers?.length > 0) {
     <mat-form-field appearance="outline" class="px-2.5 pt-2.5">
       <mat-select
         [disabled]="
@@ -20,7 +25,10 @@
           </span>
         </mat-select-trigger>
         @for (trigger of triggers; track trigger) {
-          <mat-option [value]="trigger.status">
+          <mat-option
+            [disabled]="isAutomaticPortfolioStatus(trigger.status)"
+            [value]="trigger.status"
+          >
             <div class="flex items-center">
               <status-icon [showTooltip]="false" [status]="trigger.status"></status-icon>
               <h5 class="m-0 ml-2">{{ trigger.label }}</h5>
@@ -30,29 +38,25 @@
       </mat-select>
     </mat-form-field>
   }
-  @if (triggers?.length < 0) {
-    <mat-card-title>
-      <span style="display: inline-flex">
-        <status-icon
-          style="margin-right: 10px"
-          [status]="$safeNavigationMigration(task?.status)"
-        ></status-icon>
-        <h5>{{ task?.statusLabel() }}</h5>
-      </span>
-    </mat-card-title>
-  }
 
   <mat-card-content>
     @if (isTutor && task?.skillClaims?.length) {
       <f-skill-claim-review class="mb-2 block" [task]="task"></f-skill-claim-review>
     }
-    @if (task?.definition.staffManagedTask && !canManageStaffTask) {
+    @if (task?.historicalModuleTask) {
+      <p>This status and skill evidence reflect the last active enrolment in this unit.</p>
+    } @else if (task?.definition.staffManagedTask && !canManageStaffTask) {
       <p>
         Only teaching staff can submit this task or change its status. You don't need to submit
         anything.
       </p>
     } @else {
-      <p>{{ task?.statusHelp().reason }} {{ task?.statusHelp().action }}</p>
+      <p>
+        {{ task?.statusHelp().reason }}
+        @if (!task?.moduleProgressReadOnly) {
+          {{ task?.statusHelp().action }}
+        }
+      </p>
       @if (!isTutor && task?.submissionsNotOpen) {
         <p>
           Submissions open on {{ task.definition.submissionOpensOn | date: 'mediumDate' }}. You can
@@ -67,6 +71,12 @@
     }
   </mat-card-content>
 
+  @if (!task?.moduleProgressReadOnly) {
+    <ng-container [ngTemplateOutlet]="submissionActions" />
+  }
+</mat-card>
+
+<ng-template #submissionActions>
   <mat-card-actions class="w-full justify-between">
     <div class="space-x-1">
       <button
@@ -122,4 +132,4 @@
       </mat-menu>
     </div>
   </mat-card-actions>
-</mat-card>
+</ng-template>

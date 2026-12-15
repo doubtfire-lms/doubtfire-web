@@ -36,30 +36,35 @@ function skillColumn(counts: Map<number, UnitSkillEvidence>): SkillColumn {
   };
 }
 
-export function userSkillOverview(units: UnitSkillProgress[]): {
+export function userSkillOverview(
+  units: UnitSkillProgress[],
+  totals?: UnitSkillEvidence[],
+): {
   rows: SkillRow[];
   columns: SkillColumn[];
 } {
-  // Skills can recur across courses and offerings. Keep the rows separate and combine each level once.
+  // A shared task can appear in several rows. Only the API can count it once across units.
   const skills: Map<number, Map<number, UnitSkillEvidence>> = new Map();
+  for (const {level, submitted, endorsed} of totals ?? units.flatMap((unit) => unit.evidence)) {
+    const levels = skills.get(level.skillId) ?? new Map<number, UnitSkillEvidence>();
+    const previous = levels.get(level.id);
+    levels.set(level.id, {
+      level,
+      submitted: (previous?.submitted ?? 0) + submitted,
+      endorsed: (previous?.endorsed ?? 0) + endorsed,
+    });
+    skills.set(level.skillId, levels);
+  }
+
   const rows = units.map((unit) => {
     const stamps: Map<number, SkillStamp[]> = new Map();
     for (const entry of [...unit.evidence].sort(byRank)) {
-      const {level, submitted, endorsed} = entry;
+      const {level, endorsed} = entry;
       addSkillStamp(stamps, {
         level,
         state: endorsed ? 'endorsed' : 'submitted',
         detail: evidenceLabel(entry),
       });
-
-      const levels = skills.get(level.skillId) ?? new Map<number, UnitSkillEvidence>();
-      const previous = levels.get(level.id);
-      levels.set(level.id, {
-        level,
-        submitted: (previous?.submitted ?? 0) + submitted,
-        endorsed: (previous?.endorsed ?? 0) + endorsed,
-      });
-      skills.set(level.skillId, levels);
     }
     return {
       id: unit.projectId,

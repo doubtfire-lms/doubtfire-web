@@ -16,7 +16,10 @@ export class TaskSubmissionCardComponent {
   @Input() isTutor = false;
 
   public get canManageSubmission(): boolean {
-    return !this.task?.definition.staffManagedTask || this.isTutor;
+    return (
+      !this.task?.moduleProgressReadOnly &&
+      (!this.task?.definition.staffManagedTask || this.isTutor)
+    );
   }
 
   public get canRegeneratePdf(): boolean {

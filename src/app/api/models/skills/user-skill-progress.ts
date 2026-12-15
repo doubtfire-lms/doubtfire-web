@@ -18,5 +18,6 @@ export interface UnitSkillProgress {
 
 export interface UserSkillProgress {
   userName: string;
+  totals?: UnitSkillEvidence[];
   units: UnitSkillProgress[];
 }

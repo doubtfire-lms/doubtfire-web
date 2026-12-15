@@ -49,6 +49,72 @@ describe('TaskDefinitionSkillsComponent', () => {
     fixture.detectChanges();
   }
 
+  it('saves mappings on the learning module and leaves student claims to teaching units', () => {
+    fixture.componentRef.setInput('taskDefinition', {id: 1, unit: {id: 7, learningModule: true}});
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('f-skill-level-picker')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('f-setting-toggle')).toBeNull();
+    component.editor.selectedLevels[2] = second.id;
+    component.saveMappings();
+    expect(saveTaskMappings).toHaveBeenCalledWith(7, 1, [11, 22]);
+  });
+
+  it('shows inherited levels without a picker and lets the teaching unit enable claims', async () => {
+    const service = TestBed.inject(CompetencyService);
+    const frameworks = vi.spyOn(service, 'frameworks');
+    const suggestions = vi.spyOn(service, 'suggestions');
+    const task = {
+      id: 3,
+      moduleTaskDefinitionId: 1,
+      unit: {id: 42},
+      uploadRequirements: [{key: 'file0', name: 'Kite sketch', type: 'document'}],
+      allowStudentSkillSelection: false,
+    };
+    taskMappings.mockReturnValueOnce(
+      of([
+        Object.assign(new SkillLevel(), {
+          id: 11,
+          skillCode: 'GLIDE',
+          skillName: 'Kite tuning',
+          name: 'Level 2 - Assist',
+        }),
+      ]),
+    );
+    fixture.componentRef.setInput('taskDefinition', task);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(taskMappings).toHaveBeenCalledWith(42, 3);
+    expect(frameworks).not.toHaveBeenCalled();
+    expect(suggestions).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('f-skill-level-picker')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Kite tuning');
+    expect(fixture.nativeElement.textContent).toContain('Level 2 - Assist');
+    fixture.nativeElement.querySelector('f-setting-toggle [role="switch"]').click();
+    await fixture.whenStable();
+    expect(task.allowStudentSkillSelection).toBe(true);
+    component.saveMappings();
+    expect(saveTaskMappings).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unmapped import read-only and restores the picker for a unit task', () => {
+    taskMappings.mockReturnValueOnce(of([]));
+    fixture.componentRef.setInput('taskDefinition', {
+      id: 3,
+      moduleTaskDefinitionId: 1,
+      unit: {id: 42},
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(
+      'No skills have been assigned in the learning module',
+    );
+    expect(fixture.nativeElement.querySelector('f-skill-level-picker')).toBeNull();
+
+    select(1);
+    expect(fixture.nativeElement.querySelector('f-skill-level-picker')).toBeTruthy();
+  });
+
   it('updates the draft when student skill selection is toggled without saving', async () => {
     const task = {
       id: 1,

@@ -1,8 +1,11 @@
-import {ChangeDetectionStrategy, Component, OnInit} from '@angular/core';
-import {MatDialogRef} from '@angular/material/dialog';
+import {ChangeDetectionStrategy, Component, OnInit, inject} from '@angular/core';
+import {MAT_DIALOG_DATA, MatDialogRef} from '@angular/material/dialog';
+import {Router} from '@angular/router';
 import {TeachingPeriod} from 'src/app/api/models/teaching-period';
 import {TeachingPeriodService} from 'src/app/api/services/teaching-period.service';
+import {UnitRoleService} from 'src/app/api/services/unit-role.service';
 import {UnitService} from 'src/app/api/services/unit.service';
+import {UserService} from 'src/app/api/services/user.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 
 @Component({
@@ -15,10 +18,15 @@ export class CreateNewUnitModalContentComponent implements OnInit {
   constructor(
     private dialogRef: MatDialogRef<CreateNewUnitModalContentComponent>,
     private unitService: UnitService,
+    private unitRoleService: UnitRoleService,
     private teachingPeriodsService: TeachingPeriodService,
     private alerts: AlertService,
+    private userService: UserService,
+    private router: Router,
   ) {}
+  readonly learningModule = inject<{kind: 'unit' | 'module'}>(MAT_DIALOG_DATA).kind === 'module';
   showDates = false;
+
   startDate: Date;
   endDate: Date;
   lastTeachingDate: Date;
@@ -26,9 +34,11 @@ export class CreateNewUnitModalContentComponent implements OnInit {
   teachingPeriods: TeachingPeriod[];
 
   ngOnInit(): void {
-    this.teachingPeriodsService.fetchAll().subscribe((teachingPeriods) => {
-      this.teachingPeriods = teachingPeriods;
-    });
+    if (!this.learningModule) {
+      this.teachingPeriodsService.fetchAll().subscribe((teachingPeriods) => {
+        this.teachingPeriods = teachingPeriods;
+      });
+    }
   }
 
   public createUnit(unit: {
@@ -38,7 +48,9 @@ export class CreateNewUnitModalContentComponent implements OnInit {
   }): void {
     let newUnit;
 
-    if (this.selectedTeachingPeriod === null) {
+    if (this.learningModule) {
+      newUnit = {code: unit.unitCode, name: unit.unitName, learning_module: true};
+    } else if (this.selectedTeachingPeriod === null) {
       newUnit = {
         code: unit.unitCode,
         name: unit.unitName,
@@ -60,8 +72,19 @@ export class CreateNewUnitModalContentComponent implements OnInit {
       })
       .subscribe({
         next: (unit) => {
-          this.alerts.success(`Unit ${unit.code} - ${unit.name} has been created.`);
+          this.alerts.success(
+            `${unit.learningModule ? 'Module' : 'Unit'} ${unit.code} - ${unit.name} has been created.`,
+          );
           this.dialogRef.close(unit);
+          if (unit.learningModule) {
+            const ownRole = unit.staffCache.currentValues.find(
+              (role) => role.user?.id === this.userService.currentUser.id,
+            );
+            if (ownRole) {
+              this.unitRoleService.cache.add(ownRole);
+            }
+            void this.router.navigate(['/units', unit.id, 'admin', 'tasks']);
+          }
         },
         error: (error) => {
           this.alerts.error(`Unit Creation Failed: ${error}`);

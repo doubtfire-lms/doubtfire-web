@@ -271,7 +271,7 @@
         mat-icon-button
         matTooltip="Submission Options"
         matTooltipPosition="above"
-        [disabled]="!selectedTask"
+        [disabled]="!selectedTask || selectedTask.historicalModuleTask"
         [matMenuTriggerFor]="aboveMenu"
       >
         <mat-icon class="small-icon">more_vert</mat-icon>
@@ -312,12 +312,14 @@
           <mat-icon aria-label="Mark task as discussed" matListItemIcon>group</mat-icon>
           Mark Discussed in Class
         </button>
-        <button mat-menu-item (click)="selectedTask?.updateTaskStatus('assess_in_portfolio')">
-          <mat-icon aria-label="Switch to Assess in Portfolio" matListItemIcon
-            >folder_open</mat-icon
-          >
-          Mark as Assess in Portfolio
-        </button>
+        @if (!selectedTask?.isModuleTask) {
+          <button mat-menu-item (click)="selectedTask?.updateTaskStatus('assess_in_portfolio')">
+            <mat-icon aria-label="Switch to Assess in Portfolio" matListItemIcon
+              >folder_open</mat-icon
+            >
+            Mark as Assess in Portfolio
+          </button>
+        }
         @if (!selectedTask?.hasPdf && selectedTask?.status === 'ready_for_feedback') {
           <button mat-menu-item (click)="selectedTask?.updateTaskStatus('not_started')">
             <mat-icon aria-label="Return to Not Started" matListItemIcon>pause</mat-icon>
