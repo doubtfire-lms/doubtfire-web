@@ -67,6 +67,7 @@ export interface UnitTimetableTutorial {
   tutorName: string | null;
   startAt: string | null;
   endAt: string | null;
+  tutorAccessibleFrom?: string | null;
   highlighted: boolean;
   tutorialStream?: string | null;
   numStudents?: number;
@@ -75,6 +76,20 @@ export interface UnitTimetableTutorial {
 
 const HIGHLIGHTED_COLOUR = {primary: '#1d4ed8', secondary: '#dbeafe'};
 const MUTED_COLOUR = {primary: '#4b5563', secondary: '#f3f4f6'};
+
+function duringWindow(start?: Date, end?: Date): Observable<boolean> {
+  if (!start || !end) {
+    return of(false);
+  }
+
+  return timer(0, 1000).pipe(
+    map(() => {
+      const now = Date.now();
+      return start.getTime() <= now && now < end.getTime();
+    }),
+    distinctUntilChanged(),
+  );
+}
 
 interface ScheduledTutorial {
   unitId: number;
@@ -242,6 +257,7 @@ export class TutorialTimetableComponent {
         Number(b.highlighted) - Number(a.highlighted) ||
         a.abbreviation.localeCompare(b.abbreviation),
     );
+    const tutorAccessibleFrom = tutorials[0]?.tutorAccessibleFrom;
     const dialogRef = this.dialog.open(this.tutorialDetails(), {
       data: {
         tutorials,
@@ -251,16 +267,11 @@ export class TutorialTimetableComponent {
         start,
         end,
         endFormat: start && end && isSameDay(start, end) ? 'h:mm a' : 'EEEE d MMM, h:mm a',
-        inSession$:
-          start && end
-            ? timer(0, 1000).pipe(
-                map(() => {
-                  const now = Date.now();
-                  return start.getTime() <= now && now < end.getTime();
-                }),
-                distinctUntilChanged(),
-              )
-            : of(false),
+        inSession$: duringWindow(start, end),
+        canEnterRoom$: duringWindow(
+          tutorAccessibleFrom ? new Date(tutorAccessibleFrom) : undefined,
+          end,
+        ),
         close: (): void => dialogRef.close(),
       },
     });
