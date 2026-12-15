@@ -86,6 +86,8 @@ const INVALID_FILE_MESSAGE_MS = 5000;
 })
 export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestroy {
   @Input() files: FileUploadSpec;
+  /** Show only the file requirements, without loading or accepting submissions. */
+  @Input() readOnly = false;
   @Input() url: string;
   @Input() payload?: unknown;
   /** Address of the last submission's files, if the archive is available. */
@@ -130,6 +132,10 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
 
   ngOnInit(): void {
     this.createRows(this.files);
+    if (this.readOnly) {
+      return;
+    }
+
     this.uploadReady.emit(this.startUpload.bind(this));
     this.emitReadyState();
 
@@ -145,12 +151,14 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['files'] && !changes['files'].firstChange) {
       this.createRows(changes['files'].currentValue);
-      this.emitReadyState();
+      if (!this.readOnly) {
+        this.emitReadyState();
+      }
     }
 
     // Submission details may arrive after the modal opens.
     const previousFiles = changes['previousFilesUrl'];
-    if (previousFiles && !previousFiles.firstChange && this.previousFilesUrl) {
+    if (!this.readOnly && previousFiles && !previousFiles.firstChange && this.previousFilesUrl) {
       void this.loadPreviousFiles(this.previousFilesUrl);
     }
   }
@@ -169,6 +177,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
 
   public get isReady(): boolean {
     return (
+      !this.readOnly &&
       this.rows.length > 0 &&
       this.rows.every((row) => row.file) &&
       !this.loadingPreviousFiles &&
