@@ -61,8 +61,8 @@ describe('OrphanedStudentsComponent', () => {
     ]);
 
     expect(Array.from(page.querySelectorAll('li p'), (p) => p.textContent.trim())).toEqual([
-      '2 students do not have a tutor in the Main Feedback stream.',
-      '1 student does not have a tutor in the Review stream.',
+      '2 students have no assigned marker in the Main Feedback stream.',
+      '1 student has no assigned marker in the Review stream.',
     ]);
     expect(page.textContent).not.toMatch(/Alex|Sam/);
   });
@@ -70,22 +70,25 @@ describe('OrphanedStudentsComponent', () => {
   it.each([
     {name: 'Main Feedback', list: /^\s*Alex\s*s2\s*Sam\s*s1\s*$/},
     {name: 'Review', list: /^\s*Sam\s*s1\s*$/},
-  ])('opens an alphabetical list of students missing a tutor in $name', async ({name, list}) => {
-    render([project(1, 'Sam'), project(2, 'Alex', tutorial(review))]);
-    page
-      .querySelector<HTMLButtonElement>(
-        `button[aria-label="View students without a tutor in the ${name} stream"]`,
-      )
-      .click();
+  ])(
+    'opens an alphabetical list of students without an assigned marker in $name',
+    async ({name, list}) => {
+      render([project(1, 'Sam'), project(2, 'Alex', tutorial(review))]);
+      page
+        .querySelector<HTMLButtonElement>(
+          `button[aria-label="View students without an assigned marker in the ${name} stream"]`,
+        )
+        .click();
 
-    const dialog =
-      await TestbedHarnessEnvironment.documentRootLoader(fixture).getHarness(MatDialogHarness);
-    expect(await dialog.getTitleText()).toBe(`Students without a tutor in ${name}`);
-    expect(await dialog.getContentText()).toMatch(list);
-    await dialog.close();
-  });
+      const dialog =
+        await TestbedHarnessEnvironment.documentRootLoader(fixture).getHarness(MatDialogHarness);
+      expect(await dialog.getTitleText()).toBe(`Students without an assigned marker in ${name}`);
+      expect(await dialog.getContentText()).toMatch(list);
+      await dialog.close();
+    },
+  );
 
-  it('treats a tutorial without a stream as covering all feedback streams when it has a tutor', () => {
+  it('treats a tutorial without a stream as covering all feedback streams when it has a marker', () => {
     render([project(1, 'Alex', tutorial(null))]);
     expect(page.querySelector('mat-card')).toBeNull();
 

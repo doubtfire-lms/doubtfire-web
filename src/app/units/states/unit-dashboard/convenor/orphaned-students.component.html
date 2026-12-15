@@ -8,6 +8,9 @@
   >
     <mat-card-header>
       <h2 id="orphaned-students-heading" mat-card-title>Orphaned students</h2>
+      <mat-card-subtitle>
+        Check tutorial enrolments and marker assignments to avoid delays in task feedback.
+      </mat-card-subtitle>
     </mat-card-header>
     <mat-card-content>
       <ul class="m-0 mt-2 list-none divide-y divide-slate-200 p-0">
@@ -15,20 +18,22 @@
           @let count = row.students.length;
           <li class="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0">
             <p class="m-0 text-sm">
-              {{ count === 1 ? '1 student does' : count + ' students do' }} not have a tutor in the
-              <strong class="font-medium">{{ row.stream.name }}</strong> stream.
+              {{ count === 1 ? '1 student has' : count + ' students have' }} no assigned marker in
+              the <strong class="font-medium">{{ row.stream.name }}</strong> stream.
             </p>
             <button
               aria-haspopup="dialog"
               mat-stroked-button
               type="button"
-              [attr.aria-label]="'View students without a tutor in the ' + row.stream.name + ' stream'"
+              [attr.aria-label]="
+                'View students without an assigned marker in the ' + row.stream.name + ' stream'
+              "
               (click)="dialog.open(studentList, {width: '32rem'})"
             >
               View students
             </button>
             <ng-template #studentList>
-              <h2 mat-dialog-title>Students without a tutor in {{ row.stream.name }}</h2>
+              <h2 mat-dialog-title>Students without an assigned marker in {{ row.stream.name }}</h2>
               <mat-dialog-content>
                 <ul class="m-0 list-none divide-y divide-slate-200 p-0">
                   @for (project of row.students; track project.id) {
