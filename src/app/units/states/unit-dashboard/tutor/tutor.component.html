@@ -18,7 +18,7 @@
 <div class="mx-auto my-7 flex max-w-70 flex-wrap justify-center gap-5 sm:max-w-none">
   @for (card of inboxCards; track card.preset) {
     <a
-      class="group flex w-full no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
+      class="group flex w-full rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
       [queryParams]="inboxQueryParams"
       [routerLink]="['../tasks/inbox']"
       [state]="{dashboardInboxPreset: card.preset}"
@@ -35,7 +35,7 @@
   <div class="mx-auto my-7 flex max-w-70 flex-wrap justify-center gap-5 sm:max-w-none">
     @for (queue of queues; track queue.path) {
       <a
-        class="group flex w-full no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
+        class="group flex w-full rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
         [routerLink]="['../tasks', queue.path]"
       >
         <f-dashboard-count-card [count]="queue.count" [icon]="queue.icon" [label]="queue.title" />

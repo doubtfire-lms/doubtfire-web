@@ -1,21 +1,13 @@
 <mat-card
   appearance="outlined"
-  class="min-h-32 w-full items-center justify-between gap-3 text-center"
+  class="min-h-32 w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white p-5 text-center text-slate-800 group-hover:border-formatif-blue group-hover:bg-blue-50"
 >
-  <mat-card-header>
-    <h2 mat-card-title>
-      <mat-icon aria-hidden="true" class="text-formatif-blue">{{ icon() }}</mat-icon>
-      <span class="mt-2 block group-hover:underline">{{ label() }}</span>
-    </h2>
-  </mat-card-header>
-  <mat-card-content>
-    @let value = count();
-    @if (value === null || value === 'Unavailable') {
-      <span class="flex min-h-11 items-center text-sm">{{ value ?? 'Loading…' }}</span>
-    } @else {
-      <span class="block min-h-11 text-[44px] leading-none font-medium tabular-nums">{{
-        value
-      }}</span>
-    }
-  </mat-card-content>
+  <mat-icon aria-hidden="true" class="text-formatif-blue">{{ icon() }}</mat-icon>
+  <h2 class="m-0 text-lg font-medium">{{ label() }}</h2>
+  @let value = count();
+  @if (value === null || value === 'Unavailable') {
+    <span class="flex min-h-11 items-center text-sm">{{ value ?? 'Loading…' }}</span>
+  } @else {
+    <span class="min-h-11 text-[44px] leading-none font-medium tabular-nums">{{ value }}</span>
+  }
 </mat-card>
