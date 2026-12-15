@@ -53,6 +53,7 @@
     @if (view === 'Convenor') {
       <f-convenor
         id="convenor-dashboard"
+        [canMarkOverflowTasks]="!!dashboard.staffRole?.canMarkOverflowTasks"
         [unit]="dashboard.unit"
         [viewAsUnitRoleId]="selectedStaff?.id ?? undefined"
       />

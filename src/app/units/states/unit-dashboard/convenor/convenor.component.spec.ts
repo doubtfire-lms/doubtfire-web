@@ -47,6 +47,7 @@ describe('ConvenorComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(ConvenorComponent);
     fixture.componentRef.setInput('unit', unit);
+    fixture.componentRef.setInput('canMarkOverflowTasks', true);
   });
 
   it('links each workload card to its inbox or queue', () => {
@@ -68,6 +69,16 @@ describe('ConvenorComponent', () => {
     expect(dashboard.querySelector('f-latest-weekly-summary mat-card')).toBeNull();
     expect(dashboard.querySelector('f-ta-workload-overview mat-card')).not.toBeNull();
     expect(dashboard.querySelector('f-task-turnaround mat-card')).not.toBeNull();
+  });
+
+  it('shows the overflow count without a queue link when the viewer cannot mark overflow tasks', () => {
+    fixture.componentRef.setInput('canMarkOverflowTasks', false);
+    fixture.detectChanges();
+
+    const dashboard: HTMLElement = fixture.nativeElement;
+    expect(dashboard.textContent).toMatch(/Overflow tasks\s*3/);
+    expect(dashboard.querySelector('a[href$="/tasks/overflow"]')).toBeNull();
+    expect(dashboard.querySelector('a[href$="/tasks/moderation"]')).not.toBeNull();
   });
 
   it('shows zero when no overflow tasks are available to claim', () => {

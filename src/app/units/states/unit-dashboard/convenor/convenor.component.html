@@ -12,9 +12,11 @@
       />
     </a>
     @for (card of queueCards; track card.key) {
+      @let canOpenQueue = card.key !== 'overflow' || canMarkOverflowTasks;
       <a
-        class="group flex w-full rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
-        [routerLink]="['../tasks', card.key]"
+        class="flex w-full rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
+        [class.group]="canOpenQueue"
+        [routerLink]="canOpenQueue ? ['../tasks', card.key] : null"
       >
         <f-dashboard-count-card
           [count]="workload.counts[card.key]"

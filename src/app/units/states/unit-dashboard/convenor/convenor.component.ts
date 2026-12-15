@@ -29,6 +29,7 @@ type WorkloadCount = number | 'Unavailable' | null;
 })
 export class ConvenorComponent implements OnChanges {
   @Input({required: true}) unit: Unit;
+  @Input({required: true}) canMarkOverflowTasks: boolean;
   @Input() viewAsUnitRoleId?: number;
 
   private readonly projectService = inject(ProjectService);
