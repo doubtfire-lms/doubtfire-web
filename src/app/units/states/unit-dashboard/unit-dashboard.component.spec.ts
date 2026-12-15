@@ -88,16 +88,16 @@ describe('UnitDashboardComponent', () => {
 
     expect(page.querySelector('button[aria-pressed="true"]')?.textContent).toContain('Tutor');
     expect(page.textContent).toContain('Awaiting feedback');
-    expect(page.textContent).toContain('Needs help');
+    expect(page.textContent).not.toContain('Needs help');
     expect(page.textContent).toContain('Feedback overdue');
-    expect(page.querySelectorAll('f-tutor-dashboard a[href] mat-card')).toHaveLength(3);
+    expect(page.querySelectorAll('f-tutor-dashboard a[href] mat-card')).toHaveLength(2);
     expect(page.querySelector('f-weekly-timesheet mat-card')).not.toBeNull();
     expect(getStaffWeeklySummary).toHaveBeenCalledExactlyOnceWith(1, 1);
     expect(page.querySelector('f-latest-weekly-summary mat-card')).not.toBeNull();
     expect(page.textContent).toContain('... unread messages');
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Loading weekly summary');
     expect(page.querySelectorAll('f-tutor-dashboard a[href$="/units/1/tasks/inbox"]')).toHaveLength(
-      3,
+      2,
     );
   });
 
@@ -110,7 +110,7 @@ describe('UnitDashboardComponent', () => {
     ).toMatch(/Moderation queue\s*2/);
   });
 
-  it('opens the default inbox for Awaiting feedback and keeps the other card filters', async () => {
+  it('opens the default inbox for Awaiting feedback and filters Feedback overdue', async () => {
     await openDashboard('Tutor');
     const links = harness.routeDebugElement
       .queryAll(By.css('f-tutor-dashboard a:has(f-dashboard-count-card)'))
@@ -119,7 +119,6 @@ describe('UnitDashboardComponent', () => {
     expect(links[0].urlTree.toString()).toBe('/units/1/tasks/inbox');
     expect(links.map((link) => link.state)).toEqual([
       undefined,
-      {dashboardInboxPreset: 'need_help'},
       {dashboardInboxPreset: 'feedback_overdue'},
     ]);
   });
@@ -162,7 +161,7 @@ describe('UnitDashboardComponent', () => {
       expect(page.textContent).toContain('Overflow tutor');
       expect(page.querySelector('f-convenor')).toBeNull();
       const inboxLinks = page.querySelectorAll<HTMLAnchorElement>('f-tutor-dashboard a[href]');
-      expect(inboxLinks).toHaveLength(3);
+      expect(inboxLinks).toHaveLength(2);
       for (const link of inboxLinks) {
         const params = new URL(link.href).searchParams;
         expect(params.get('viewAsUnitRoleId')).toBe('7');

@@ -319,13 +319,8 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
     this.viewAsUnitRoleId = requestedRole?.id ?? null;
 
     // Apply the card's selection after defaults and before the first task fetch.
-    switch (this.dashboardInboxPreset) {
-      case 'need_help':
-        this.viewPreferences.statuses = [this.dashboardInboxPreset];
-        break;
-      case 'feedback_overdue':
-        this.viewPreferences.filters.feedbackOverdue = true;
-        break;
+    if (this.dashboardInboxPreset === 'feedback_overdue') {
+      this.viewPreferences.filters.feedbackOverdue = true;
     }
 
     // Does the current user have any tutorials?

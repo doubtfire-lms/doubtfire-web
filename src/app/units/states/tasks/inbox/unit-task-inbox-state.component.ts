@@ -31,7 +31,7 @@ import {DashboardInboxService} from '../../unit-dashboard/dashboard-inbox.servic
 
 export type UnitTaskViewType = 'inbox' | 'explorer' | 'moderation' | 'overflow';
 export type UnitTaskRouteMode = 'inbox' | 'definition' | 'moderation' | 'overflow';
-export type DashboardInboxPreset = 'need_help' | 'feedback_overdue';
+export type DashboardInboxPreset = 'feedback_overdue';
 
 export interface TaskKey {
   studentId: string | number;
@@ -124,7 +124,7 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
     // Capture the preset before unit/student requests finish and navigation ends.
     const state = this.router.currentNavigation()?.extras.state ?? this.location.getState();
     const preset = (state as {dashboardInboxPreset?: unknown})?.dashboardInboxPreset;
-    if (this.routeMode === 'inbox' && (preset === 'need_help' || preset === 'feedback_overdue')) {
+    if (this.routeMode === 'inbox' && preset === 'feedback_overdue') {
       this.dashboardInboxPreset = preset;
     }
     this.configureRouteMode();

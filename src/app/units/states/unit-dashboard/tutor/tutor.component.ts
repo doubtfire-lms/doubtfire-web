@@ -68,7 +68,6 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
 
   public loading = true;
   public awaitingFeedbackCount: number | null = null;
-  public needsHelpCount: number | null = null;
   public feedbackOverdueCount: number | null = null;
   public oldestSubmissionAgeDays: number | null = null;
   public unreadMessagesCount: number | null = null;
@@ -95,7 +94,6 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
         switchMap(({unit, queues, viewAsUnitRoleId}) => {
           this.loading = true;
           this.awaitingFeedbackCount = null;
-          this.needsHelpCount = null;
           this.feedbackOverdueCount = null;
           this.oldestSubmissionAgeDays = null;
           this.unreadMessagesCount = null;
@@ -155,7 +153,6 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
 
   private calculateMetrics(tasks: Task[]): void {
     const inboxTaskIds: Set<number> = new Set();
-    let needsHelp = 0;
     let feedbackOverdue = 0;
     let unreadMessages = 0;
     let oldestSubmissionTime = Infinity;
@@ -178,15 +175,10 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
         }
       }
 
-      if (task.status === 'need_help') {
-        needsHelp++;
-      }
-
       unreadMessages += task.numNewComments ?? 0;
     });
 
     this.awaitingFeedbackCount = inboxTaskIds.size;
-    this.needsHelpCount = needsHelp;
     this.feedbackOverdueCount = feedbackOverdue;
     this.oldestSubmissionAgeDays = oldestSubmissionAgeDays;
     this.unreadMessagesCount = unreadMessages;
