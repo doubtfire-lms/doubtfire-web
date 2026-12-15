@@ -33,7 +33,10 @@ export class OrphanedStudentsComponent {
         students: enrolled.filter(
           (project) =>
             !project.tutorials.some(
-              (tutorial) => tutorial.tutorialStream?.id === stream.id && tutorial.tutor?.id,
+              // A tutorial without a stream covers every stream in the unit.
+              (tutorial) =>
+                (!tutorial.tutorialStream || tutorial.tutorialStream.id === stream.id) &&
+                tutorial.tutor?.id,
             ),
         ),
       }))
