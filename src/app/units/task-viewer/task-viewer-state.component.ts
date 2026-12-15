@@ -1,6 +1,6 @@
-import {ChangeDetectionStrategy, Component, inject, linkedSignal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, inject, signal} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
-import {ActivatedRoute} from '@angular/router';
+import {ActivatedRoute, Router} from '@angular/router';
 import {BehaviorSubject} from 'rxjs';
 import {TaskDefinition, Unit} from 'src/app/api/models/doubtfire-model';
 
@@ -18,5 +18,10 @@ export class TaskViewerStateComponent {
     null,
   );
   readonly selectedTaskDef = toSignal(this.selectedTaskDefinition$, {requireSync: true});
-  readonly selectedTab = linkedSignal({source: this.selectedTaskDef, computation: () => 0});
+
+  // Going back through the task list on mobile creates a new viewer for each route.
+  readonly selectedTab = signal(
+    inject(Router).currentNavigation()?.extras.state?.['taskSheet'] ? 1 : 0,
+  );
+  readonly navigationState = computed(() => ({taskSheet: this.selectedTab() === 1}));
 }

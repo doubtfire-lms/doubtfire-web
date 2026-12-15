@@ -51,6 +51,7 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   @Input() tasks: readonly Task[];
   @Input() isCollapsed = false;
   @Input() selectionUrlBase: unknown[] | null = null;
+  @Input() selectionState?: Record<string, unknown>;
 
   @HostBinding('class.collapsed')
   public get collapsedHostClass(): boolean {
@@ -253,7 +254,7 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
 
     // Let the route select the task once, after navigation has finished.
     if (urlTree) {
-      this.angularRouter.navigateByUrl(urlTree, {replaceUrl: true});
+      this.angularRouter.navigateByUrl(urlTree, {replaceUrl: true, state: this.selectionState});
     } else {
       this.selectedTaskDefinition$.next(selection);
     }
