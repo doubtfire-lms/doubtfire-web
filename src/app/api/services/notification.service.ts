@@ -12,6 +12,7 @@ import {
   exhaustMap,
   filter,
   fromEvent,
+  map,
   merge,
   switchMap,
   tap,

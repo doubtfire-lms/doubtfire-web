@@ -33,8 +33,8 @@ export class LatestWeeklySummaryComponent implements OnChanges {
     return this.notificationService
       .getNotifications({unitId, kinds: ['weekly_summary'], state: 'all', page})
       .pipe(
-        switchMap(({groups, perPage, total}) => {
-          const summary = groups.find(
+        switchMap(({items, perPage, total}) => {
+          const summary = items.find(
             (group) => group.weeklySummary?.audience === 'staff',
           )?.weeklySummary;
           if (summary || page * perPage >= total) {

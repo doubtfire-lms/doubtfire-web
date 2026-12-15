@@ -22,7 +22,7 @@ describe('ConvenorComponent', () => {
         provideRouter([]),
         {
           provide: NotificationService,
-          useValue: {getNotifications: () => of({groups: [], total: 0, perPage: 20})},
+          useValue: {getNotifications: () => of({items: [], total: 0, perPage: 20})},
         },
         {provide: ProjectService, useValue: {loadStudents: () => of([])}},
         {
