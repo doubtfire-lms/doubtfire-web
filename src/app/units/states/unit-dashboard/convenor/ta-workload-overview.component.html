@@ -83,10 +83,10 @@
                   <tr class="h-10 border-b border-slate-200">
                     <th class="px-2 font-normal" scope="row">{{ row.user.name }}</th>
                     <td class="px-2 text-right">{{ formatDuration(row.minutes) }}</td>
-                    <td class="px-2 text-right">{{ row.students.size }}</td>
+                    <td class="px-2 text-right">{{ row.students }}</td>
                     <td class="px-2 text-right">
-                      @if (row.students.size) {
-                        {{ row.minutes / row.students.size | number: '1.0-1' }} min
+                      @if (row.students) {
+                        {{ row.minutes / row.students | number: '1.0-1' }} min
                       } @else {
                         —
                       }

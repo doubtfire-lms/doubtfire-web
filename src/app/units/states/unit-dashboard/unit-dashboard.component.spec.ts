@@ -53,6 +53,7 @@ describe('UnitDashboardComponent', () => {
 
   function openDashboard(role: string, assigned = true): HTMLElement {
     const unit = Object.assign(new Unit(), {id: 1, getUserMarkingSessions: () => of([])});
+    unit.getTaWorkload = () => of([]);
     unit.getTaskTurnaround = () => of({unit_id: 1, task_definitions: []});
     const viewer = Object.assign(new UnitRole(), {
       unit,

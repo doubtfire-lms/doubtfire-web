@@ -13,7 +13,7 @@ describe('ConvenorComponent', () => {
   beforeEach(async () => {
     getOverflowAvailableToClaimCount.mockClear();
     const unit = Object.assign(new Unit(), {id: 1});
-    vi.spyOn(unit, 'getUserMarkingSessions').mockReturnValue(of([]));
+    vi.spyOn(unit, 'getTaWorkload').mockReturnValue(of([]));
     vi.spyOn(unit, 'getTaskTurnaround').mockReturnValue(of({unit_id: 1, task_definitions: []}));
 
     await TestBed.configureTestingModule({

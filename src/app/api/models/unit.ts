@@ -1,3 +1,4 @@
+import {formatISO} from 'date-fns';
 import {Entity, EntityCache, EntityMapping} from 'ngx-entity-service';
 import {HttpClient, HttpParams} from '@angular/common/http';
 import {
@@ -68,6 +69,12 @@ export interface GradeDefinition {
   value: number;
   label: string;
   abbreviation: string;
+}
+
+interface TaWorkloadRow {
+  user_id: number;
+  minutes: number;
+  students_marked: number;
 }
 
 interface TaskTurnaroundReport {
@@ -854,6 +861,13 @@ export class Unit extends Entity {
   public downloadTutorAssessmentCsv(): Observable<SidekiqJob> {
     return AppInjector.get(HttpClient).get<SidekiqJob>(
       `${AppInjector.get(DoubtfireConstants).API_URL}/csv/units/${this.id}/tutor_assessments`,
+    );
+  }
+
+  public getTaWorkload(monday: Date, timezone: string): Observable<TaWorkloadRow[]> {
+    return AppInjector.get(HttpClient).get<TaWorkloadRow[]>(
+      `${AppInjector.get(DoubtfireConstants).API_URL}/units/${this.id}/ta_workload`,
+      {params: {week_start: formatISO(monday, {representation: 'date'}), timezone}},
     );
   }
 

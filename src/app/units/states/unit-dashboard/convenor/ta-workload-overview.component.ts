@@ -33,21 +33,17 @@ export class TaWorkloadOverviewComponent implements OnChanges {
 
   protected readonly overview$ = this.selection$.pipe(
     switchMap((monday) =>
-      this.unit.getUserMarkingSessions(monday, addDays(monday, 6), User.browserTimezone).pipe(
-        map((sessions) => {
-          const tutors = this.unit.staff.filter(
-            (staff) => staff.role === 'Tutor' && !staff.observerOnly,
-          );
-          const rows = tutors.map(({user}) => ({user, minutes: 0, students: new Set<number>()}));
-          const byUser = new Map(rows.map((row) => [row.user.id, row]));
-          for (const session of sessions) {
-            const row = byUser.get(session.user?.id);
-            if (row && !session.duringTutorial) {
-              row.minutes += session.durationMinutes;
-              session.assessedProjectIds?.forEach((id) => row.students.add(id));
-            }
-          }
-          rows.sort((a, b) => a.user.name.localeCompare(b.user.name));
+      this.unit.getTaWorkload(monday, User.browserTimezone).pipe(
+        map((workload) => {
+          const byUser = new Map(workload.map((row) => [row.user_id, row]));
+          // Use the current roster so TAs without any marking sessions still appear.
+          const rows = this.unit.staff
+            .filter((staff) => staff.role === 'Tutor' && !staff.observerOnly)
+            .map(({user}) => {
+              const totals = byUser.get(user.id);
+              return {user, minutes: totals?.minutes ?? 0, students: totals?.students_marked ?? 0};
+            })
+            .sort((a, b) => a.user.name.localeCompare(b.user.name));
           return {status: 'ready' as const, rows};
         }),
         catchError(() => of({status: 'error' as const})),

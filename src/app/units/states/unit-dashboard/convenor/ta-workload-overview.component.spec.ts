@@ -31,7 +31,7 @@ describe('TaWorkloadOverviewComponent', () => {
 
   it('keeps the same fixed-height region when the skeleton is replaced by TA rows', () => {
     const request = new Subject();
-    fixture.componentRef.setInput('unit', {staff, getUserMarkingSessions: () => request});
+    fixture.componentRef.setInput('unit', {staff, getTaWorkload: () => request});
     fixture.detectChanges();
 
     const region = page.querySelector<HTMLElement>('[aria-label="Weekly TA workload"]');
@@ -54,7 +54,7 @@ describe('TaWorkloadOverviewComponent', () => {
     fixture.componentRef.setInput('unit', {
       staff: [],
       startDate: new Date(2020, 0, 1),
-      getUserMarkingSessions: vi.fn().mockReturnValueOnce(of([])).mockReturnValue(request),
+      getTaWorkload: vi.fn().mockReturnValueOnce(of([])).mockReturnValue(request),
     });
     fixture.detectChanges();
 
@@ -70,14 +70,21 @@ describe('TaWorkloadOverviewComponent', () => {
     expect(region.querySelector('ngx-skeleton-loader')).toBeNull();
   });
 
-  it('counts distinct students across non-tutorial sessions for each TA', () => {
-    const sessions = [
-      {user: alex, durationMinutes: 10, assessedProjectIds: [11]},
-      {user: alex, durationMinutes: 20, assessedProjectIds: [11, 12]},
-      {user: alex, durationMinutes: 60, assessedProjectIds: [13], duringTutorial: true},
-      {user: sam, durationMinutes: 8, assessedProjectIds: [11]},
+  it('matches weekly totals to current TAs and calculates their averages', () => {
+    const workload = [
+      {user_id: sam.id, minutes: 8, students_marked: 1},
+      {user_id: alex.id, minutes: 30, students_marked: 2},
+      {user_id: 3, minutes: 10, students_marked: 2},
+      {user_id: 4, minutes: 15, students_marked: 3},
     ];
-    fixture.componentRef.setInput('unit', {staff, getUserMarkingSessions: () => of(sessions)});
+    fixture.componentRef.setInput('unit', {
+      staff: [
+        ...staff,
+        {role: 'Tutor', user: {id: 3, name: 'Kim'}, observerOnly: true},
+        {role: 'Convenor', user: {id: 4, name: 'Pat'}},
+      ],
+      getTaWorkload: () => of(workload),
+    });
     fixture.detectChanges();
 
     expect(rows()).toEqual([
@@ -87,7 +94,7 @@ describe('TaWorkloadOverviewComponent', () => {
   });
 
   it('shows inactive TAs with zero totals and no average', () => {
-    fixture.componentRef.setInput('unit', {staff, getUserMarkingSessions: () => of([])});
+    fixture.componentRef.setInput('unit', {staff, getTaWorkload: () => of([])});
     fixture.detectChanges();
 
     expect(rows()).toEqual([
@@ -99,11 +106,11 @@ describe('TaWorkloadOverviewComponent', () => {
   it('navigates between the current week and the week containing the unit start', () => {
     vi.useFakeTimers({toFake: ['Date']});
     vi.setSystemTime(new Date(2026, 10, 20, 12));
-    const getUserMarkingSessions = vi.fn(() => of([]));
+    const getTaWorkload = vi.fn(() => of([]));
     fixture.componentRef.setInput('unit', {
       staff,
       startDate: new Date(2026, 10, 11),
-      getUserMarkingSessions,
+      getTaWorkload,
     });
     fixture.detectChanges();
 
@@ -124,10 +131,10 @@ describe('TaWorkloadOverviewComponent', () => {
     fixture.detectChanges();
     expect(dates.textContent.trim()).toBe('16 Nov 2026 – 22 Nov 2026');
     expect(next.disabled).toBe(true);
-    const currentWeek = [new Date(2026, 10, 16), new Date(2026, 10, 22), User.browserTimezone];
-    expect(getUserMarkingSessions.mock.calls).toEqual([
+    const currentWeek = [new Date(2026, 10, 16), User.browserTimezone];
+    expect(getTaWorkload.mock.calls).toEqual([
       currentWeek,
-      [new Date(2026, 10, 9), new Date(2026, 10, 15), User.browserTimezone],
+      [new Date(2026, 10, 9), User.browserTimezone],
       currentWeek,
     ]);
   });
