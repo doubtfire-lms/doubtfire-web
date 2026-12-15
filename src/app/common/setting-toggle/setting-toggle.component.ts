@@ -1,5 +1,5 @@
 import {ChangeDetectionStrategy, Component, input, model, output} from '@angular/core';
-import {MatSlideToggleChange} from '@angular/material/slide-toggle';
+import {MatSlideToggleChange, MatSlideToggleModule} from '@angular/material/slide-toggle';
 
 /**
  * A single on/off setting, rendered as a Material settings row: the setting's
@@ -19,7 +19,8 @@ import {MatSlideToggleChange} from '@angular/material/slide-toggle';
   templateUrl: './setting-toggle.component.html',
   styleUrls: ['./setting-toggle.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  standalone: false,
+  standalone: true,
+  imports: [MatSlideToggleModule],
   host: {class: 'block'},
 })
 export class SettingToggleComponent {

@@ -99,6 +99,7 @@ import {
   TaskCommentComposerComponent,
 } from 'src/app/tasks/task-comment-composer/task-comment-composer.component';
 import {EditProfileComponent} from './account/edit-profile/edit-profile.component';
+import {UserSkillsComponent} from './account/user-skills/user-skills.component';
 import {ActivityTypeListComponent} from './admin/institution-settings/activity-type-list/activity-type-list.component';
 import {CampusListComponent} from './admin/institution-settings/campuses/campus-list/campus-list.component';
 import {InstitutionSettingsComponent} from './admin/institution-settings/institution-settings.component';
@@ -107,6 +108,7 @@ import {StatisticsComponent} from './admin/institution-settings/statistics/stati
 import {TimetableComponent} from './admin/institution-settings/timetable/timetable.component';
 import {CreateNewUnitModalContentComponent} from './admin/modals/create-new-unit-modal/create-new-unit-modal-content.component';
 import {CreateNewUnitModal} from './admin/modals/create-new-unit-modal/create-new-unit-modal.component';
+import {FrameworkEditorComponent} from './admin/states/competencies/framework-editor.component';
 import {
   NewTeachingPeriodDialogComponent,
   TeachingPeriodListComponent,
@@ -245,6 +247,8 @@ import {HttpAuthenticationInterceptor} from './common/services/http-authenticati
 import {HttpErrorInterceptor} from './common/services/http-error.interceptor';
 import {SettingCheckboxComponent} from './common/setting-checkbox/setting-checkbox.component';
 import {SettingToggleComponent} from './common/setting-toggle/setting-toggle.component';
+import {SkillOverviewComponent} from './common/skill-overview/skill-overview.component';
+import {SkillStampComponent} from './common/skill-overview/skill-stamp.component';
 import {StatusIconComponent} from './common/status-icon/status-icon.component';
 import {SubmissionFileStackComponent} from './common/submission-file-stack/submission-file-stack.component';
 import {SubmissionFileUploadComponent} from './common/submission-file-upload/submission-file-upload.component';
@@ -292,6 +296,7 @@ import {TaskOverseerReportComponent} from './projects/states/dashboard/directive
 import {TaskPrerequisitesCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-prerequisites-card/task-prerequisites-card.component';
 import {TaskScormCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-scorm-card/task-scorm-card.component';
 import {TaskSimilarityViewComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-similarity-view/task-similarity-view.component';
+import {TaskSkillsCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-skills-card/task-skills-card.component';
 import {TaskStatusCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-status-card/task-status-card.component';
 import {TaskSubmissionCardComponent} from './projects/states/dashboard/directives/task-dashboard/directives/task-submission-card/task-submission-card.component';
 import {TutorNotesViewComponent} from './projects/states/dashboard/directives/task-dashboard/directives/tutor-notes-view/tutor-notes-view.component';
@@ -313,6 +318,7 @@ import {PortfolioReviewStepComponent} from './projects/states/portfolio/directiv
 import {PortfolioWelcomeStepComponent} from './projects/states/portfolio/directives/portfolio-welcome-step/portfolio-welcome-step.component';
 import {PortfolioStateComponent} from './projects/states/portfolio/portfolio-state.component';
 import {ProjectRootStateComponent} from './projects/states/project-root-state.component';
+import {ProjectSkillsComponent} from './projects/states/skills/project-skills.component';
 import {StaffNotesComponent} from './projects/states/staff-notes/staff-notes.component';
 import {TutorDiscussionComponent} from './projects/states/tutor-discussion/tutor-discussion.component';
 import {TutorNotesComponent} from './projects/states/tutor-notes/tutor-notes.component';
@@ -330,6 +336,8 @@ import {SubmissionRequestDeniedModalComponent} from './tasks/modals/submission-r
 import {SubmissionTypeModalComponent} from './tasks/modals/submission-type-modal/submission-type-modal.component';
 import {UploadSubmissionModalComponent} from './tasks/modals/upload-submission-modal/upload-submission-modal.component';
 import {ProjectTasksListComponent} from './tasks/project-tasks-list/project-tasks-list.component';
+import {SkillClaimReviewComponent} from './tasks/skill-claims/skill-claim-review.component';
+import {StudentSkillClaimsComponent} from './tasks/skill-claims/student-skill-claims.component';
 import {DiscussionPromptComposerComponent} from './tasks/task-comment-composer/discussion-prompt-composer/discussion-prompt-composer.component';
 import {TaskFeedbackTemplatesComponent} from './tasks/task-comment-composer/task-feedback-templates/task-feedback-templates.component';
 import {CommentBubbleActionComponent} from './tasks/task-comments-viewer/comment-bubble-action/comment-bubble-action.component';
@@ -354,6 +362,7 @@ import {ChartDayMarkerDirective} from './units/states/analytics/directives/chart
 import {NormalisedTaskStatusChartComponent} from './units/states/analytics/directives/charts/normalised-task-status-chart/normalised-task-status-chart.component';
 import {StackedAreaStatusChartComponent} from './units/states/analytics/directives/charts/stacked-area-status-chart/stacked-area-status-chart.component';
 import {StackedAreaSubmissionChartComponent} from './units/states/analytics/directives/charts/stacked-area-submission-chart/stacked-area-submission-chart.component';
+import {SankeyGradeOrderDirective} from './units/states/analytics/directives/charts/target-grade-sankey/sankey-grade-order.directive';
 import {TargetGradeSankeyComponent} from './units/states/analytics/directives/charts/target-grade-sankey/target-grade-sankey.component';
 import {TaskStatusSummaryChartsComponent} from './units/states/analytics/directives/charts/task-status-summary-charts/task-status-summary-charts.component';
 import {UnitAnalyticsComponent} from './units/states/analytics/unit-analytics-route.component';
@@ -390,6 +399,7 @@ import {TaskDefinitionOverseerComponent} from './units/states/edit/directives/un
 import {TaskDefinitionPrerequisitesComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-prerequisites/task-definition-prerequisites.component';
 import {TaskDefinitionResourcesComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-resources/task-definition-resources.component';
 import {TaskDefinitionScormComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-scorm/task-definition-scorm.component';
+import {TaskDefinitionSkillsComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-skills.component';
 import {TaskDefinitionSubmissionDateComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-submission-date/task-definition-submission-date.component';
 import {TaskDefinitionUploadComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-upload/task-definition-upload.component';
 import {TaskDefinitionWhoComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-who/task-definition-who.component';
@@ -618,6 +628,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     SignInComponent,
     EditProfileFormComponent,
     EditProfileComponent,
+    UserSkillsComponent,
+    SkillOverviewComponent,
     UserBadgeComponent,
     TaskStatusCardComponent,
     TaskDueCardComponent,
@@ -634,7 +646,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     TiiActionLogComponent,
     FChipComponent,
     SettingCheckboxComponent,
-    SettingToggleComponent,
     UnitCodeComponent,
     NewTeachingPeriodDialogComponent,
     FileViewerComponent,
@@ -649,6 +660,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     FTaskSheetViewComponent,
     UnitRootStateComponent,
     ProjectRootStateComponent,
+    ProjectSkillsComponent,
     UnitContentViewerComponent,
     TaskViewerStateComponent,
     FUsersComponent,
@@ -709,6 +721,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     StackedAreaStatusChartComponent,
     TaskStatusSummaryChartsComponent,
     TargetGradeSankeyComponent,
+    SankeyGradeOrderDirective,
     ChartDayMarkerDirective,
     SubmissionFilesModalComponent,
     TutorNotesComponent,
@@ -875,6 +888,13 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     },
   ],
   imports: [
+    SettingToggleComponent,
+    SkillClaimReviewComponent,
+    SkillStampComponent,
+    TaskSkillsCardComponent,
+    StudentSkillClaimsComponent,
+    TaskDefinitionSkillsComponent,
+    FrameworkEditorComponent,
     FlexLayoutModule,
     BrowserModule,
     BrowserAnimationsModule,

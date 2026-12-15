@@ -1,0 +1,21 @@
+<div class="flex items-center gap-1">
+  <span class="text-sm font-medium">{{ label }} CSV</span>
+  <button
+    mat-icon-button
+    matTooltip="Export CSV"
+    type="button"
+    [attr.aria-label]="'Export ' + label + ' CSV'"
+    (click)="download()"
+  >
+    <mat-icon>download</mat-icon>
+  </button>
+  <button
+    mat-icon-button
+    matTooltip="Import CSV"
+    type="button"
+    [attr.aria-label]="'Import ' + label + ' CSV'"
+    (click)="upload()"
+  >
+    <mat-icon>upload_file</mat-icon>
+  </button>
+</div>

@@ -1,43 +1,76 @@
 <mat-card appearance="outlined" class="p-4">
-  <mat-card-header>
-    <mat-card-title>Target grade changes</mat-card-title>
-    <mat-card-subtitle>
-      Net weekly change in how many students picked each target grade; individual moves are
-      estimated. Filtered by campus only.
-    </mat-card-subtitle>
-  </mat-card-header>
+  <div class="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between">
+    <mat-card-header class="text-pretty">
+      <mat-card-title>Target grade changes</mat-card-title>
+      <mat-card-subtitle>
+        Compares each student's target grade in the last snapshot of each week. Only students
+        present in both snapshots are counted. Filtered by campus only.
+      </mat-card-subtitle>
+    </mat-card-header>
+    @if (hasChartData) {
+      <div
+        class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 self-center lg:shrink-0"
+      >
+        <span class="text-sm font-medium text-slate-700" id="target-grade-layout-label">
+          Layout
+        </span>
+        <mat-button-toggle-group
+          aria-labelledby="target-grade-layout-label"
+          [value]="layout"
+          (change)="setLayout($event.value)"
+        >
+          <mat-button-toggle
+            matTooltip="Show grades from lowest to highest every week."
+            value="grade"
+          >
+            Fixed
+          </mat-button-toggle>
+          <mat-button-toggle
+            matTooltip="Reorder grades each week to reduce line crossings."
+            value="auto"
+          >
+            Automatic
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
+    }
+  </div>
 
   @if (hasChartData) {
-    <div class="px-3 pt-2">
-      <div class="flex justify-between pt-6">
-        @for (week of weeks; track week) {
-          <div class="text-xs">{{ week }}</div>
-        }
-      </div>
-      <div class="h-150">
-        <ng-charts-sankey
-          [animations]="false"
-          [gradient]="false"
-          [labelFormatting]="formatNodeLabel"
-          [results]="data"
-          [scheme]="$any(colorScheme)"
-          [showLabels]="true"
-          [tooltipDisabled]="false"
-          [truncateLabels]="false"
-        >
-          <ng-template #tooltipTemplate let-model="model">
-            <div>{{ formatTooltip(model) }}</div>
-            <div>{{ model.value }} students</div>
-            @if (model.source) {
-              <div>{{ formatTooltipPercentage(model) }}</div>
-            }
-          </ng-template>
-        </ng-charts-sankey>
+    <div class="overflow-x-auto px-3 pt-2">
+      <div [style.min-width.px]="minChartWidth">
+        <div class="flex justify-between pt-6">
+          @for (week of weeks; track week) {
+            <div class="flex w-10 justify-center text-xs whitespace-nowrap">{{ week }}</div>
+          }
+        </div>
+        <div class="h-150">
+          <ng-charts-sankey
+            [animations]="false"
+            [customColors]="nodeColor"
+            [fSankeyGradeOrder]="gradeOrder"
+            [gradient]="true"
+            [labelFormatting]="formatNodeLabel"
+            [orderByGrade]="layout === 'grade'"
+            [results]="data"
+            [showLabels]="true"
+            [tooltipDisabled]="false"
+            [truncateLabels]="false"
+          >
+            <ng-template #tooltipTemplate let-model="model">
+              <div>{{ formatTooltip(model) }}</div>
+              <div>{{ model.value }} {{ model.value === 1 ? 'student' : 'students' }}</div>
+              @if (model.source) {
+                <div>{{ formatTooltipPercentage(model) }}</div>
+              }
+            </ng-template>
+          </ng-charts-sankey>
+        </div>
       </div>
     </div>
   } @else if (snapshots.length) {
     <div class="flex h-40 items-center justify-center text-slate-600">
-      Needs at least two weeks of snapshots.
+      A comparison needs students with a recorded target grade in two weekly snapshots.
     </div>
   } @else {
     <div class="flex h-125 items-center justify-center">

@@ -8,7 +8,7 @@
   <div class="main-container flex w-full flex-row items-start justify-center">
     <div class="main flex w-full flex-col items-start justify-start">
       <!-- avatar -->
-      <div class="mb-[25px] flex w-full flex-row items-center justify-between">
+      <div class="mb-[25px] flex w-full flex-row flex-wrap items-center justify-between gap-2">
         <div class="flex flex-row items-center justify-between">
           <a class="ml-5" href="https://gravatar.com/connect/?source=_signup/" target="_blank">
             <user-icon style="margin-right: 25px" [size]="80" [user]="user"></user-icon
@@ -19,6 +19,16 @@
             Set up your {{ externalName.value }} profile
           </div>
         </div>
+        @if (mode === 'edit' && user.id && (isCurrentUser || data?.showUnitMemberships)) {
+          <a
+            mat-stroked-button
+            [routerLink]="['/users', user.id, 'skills']"
+            (click)="closeProfileDialog()"
+          >
+            <mat-icon class="size-[18px]! text-[18px]!">school</mat-icon>
+            View skills
+          </a>
+        }
       </div>
 
       <div fxFlexFill fxLayout="row">

@@ -791,6 +791,9 @@ export class TaskCommentComposerComponent implements AfterViewInit, DoCheck, OnC
 
   showFeedbackPicker() {
     this.showFeedbackTemplatePicker = !this.showFeedbackTemplatePicker;
+    if (this.showFeedbackTemplatePicker) {
+      this.commentsViewer.loadFeedbackTemplates();
+    }
     this.commentsViewer.scrollDown();
   }
 

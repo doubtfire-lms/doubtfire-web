@@ -6,6 +6,7 @@ export class TutorialStream extends Entity {
   name: string;
   abbreviation: string;
   activityType: string;
+  category: 'unclassified' | 'timetable' | 'feedback';
 
   public override get key(): string {
     return this.abbreviation;

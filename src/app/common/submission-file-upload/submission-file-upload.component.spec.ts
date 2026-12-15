@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {HttpClient, provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {SimpleChange} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {MatDialog} from '@angular/material/dialog';
 import {BehaviorSubject} from 'rxjs';
@@ -311,6 +312,21 @@ describe('SubmissionFileUploadComponent', () => {
     // JSZip schedules its work on timers, so building and reading zips needs real ones.
     beforeEach(() => {
       vi.useRealTimers();
+    });
+
+    it('loads the archive when submission details arrive after opening', async () => {
+      const internals = component as unknown as ComponentInternals;
+      const download = vi
+        .spyOn(internals, 'downloadArchive')
+        .mockResolvedValue(await lastSubmissionZip());
+      component.previousFilesUrl = PREVIOUS_FILES_URL;
+      component.ngOnChanges({
+        previousFilesUrl: new SimpleChange(undefined, PREVIOUS_FILES_URL, false),
+      });
+      await settle();
+
+      expect(download).toHaveBeenCalledExactlyOnceWith(PREVIOUS_FILES_URL);
+      expect(component.selectedCount).toBe(3);
     });
 
     it('fills each row with the matching file from the last submission', async () => {

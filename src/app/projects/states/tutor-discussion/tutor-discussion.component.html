@@ -203,6 +203,12 @@
 
     @if (project) {
       <div class="discussion-actions mt-1">
+        @if (!attendance && selectedTask?.skillClaims?.length) {
+          <f-skill-claim-review
+            class="block text-center"
+            [task]="selectedTask"
+          ></f-skill-claim-review>
+        }
         <div class="my-2 flex w-full items-center justify-center gap-5">
           @if (!attendance && !selectedTask) {
             <button color="primary" mat-raised-button (click)="recordClassDiscussion()">
@@ -240,8 +246,15 @@
                   aria-label="Mark as complete"
                   class="medium-icon-button bg-green-400"
                   mat-fab
-                  matTooltip="Mark as complete"
-                  [disabled]="!canMarkSelectedTaskComplete"
+                  [disabled]="!canMarkSelectedTaskComplete || selectedTask?.needsSkillReview"
+                  [disabledInteractive]="
+                    canMarkSelectedTaskComplete && selectedTask?.needsSkillReview
+                  "
+                  [matTooltip]="
+                    selectedTask?.needsSkillReview
+                      ? 'Review the student-selected skills first'
+                      : 'Mark as complete'
+                  "
                   (click)="setSelectedTaskStatus('complete')"
                 >
                   <mat-icon>done</mat-icon>

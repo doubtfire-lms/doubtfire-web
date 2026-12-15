@@ -1,0 +1,35 @@
+@let level = stamp().level;
+@let state = stamp().state;
+@let signedOff = state === 'endorsed' || state === 'verified';
+<button
+  class="skill-evidence-stamp relative flex cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+  type="button"
+  [attr.aria-label]="label()"
+  [class.bg-blue-50]="state === 'submitted'"
+  [class.bg-green-50]="signedOff"
+  [class.bg-white]="state === 'mapped'"
+  [class.size-16]="compact()"
+  [class.size-24]="!compact()"
+  [class.skill-evidence-stamp--endorsed]="signedOff"
+  [class.skill-evidence-stamp--mapped]="state === 'mapped'"
+  [class.skill-evidence-stamp--submitted]="state === 'submitted'"
+  [matTooltip]="label()"
+  (click)="open()"
+>
+  <span
+    aria-hidden="true"
+    class="absolute font-black"
+    [class.text-3xl]="compact()"
+    [class.text-5xl]="!compact()"
+    [class.text-blue-300]="state === 'submitted'"
+    [class.text-gray-200]="state === 'mapped'"
+    [class.text-green-300]="signedOff"
+    >{{ level.rank }}</span
+  >
+  <span
+    class="relative font-extrabold text-gray-800"
+    [class.text-sm]="!compact()"
+    [class.text-xs]="compact()"
+    >{{ level.skillCode }}</span
+  >
+</button>

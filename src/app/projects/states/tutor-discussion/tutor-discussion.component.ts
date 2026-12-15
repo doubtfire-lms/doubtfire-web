@@ -461,6 +461,9 @@ export class TutorDiscussionComponent implements AfterViewInit, OnDestroy {
 
   public selectTask(task: Task): void {
     this.selectedTask = task;
+    if (task?.definition?.allowStudentSkillSelection || task?.skillClaims?.length) {
+      task.getSubmissionDetails().subscribe();
+    }
   }
 
   private refreshTaskComments(task: Task): void {

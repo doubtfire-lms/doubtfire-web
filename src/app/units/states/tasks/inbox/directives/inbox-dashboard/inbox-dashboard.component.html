@@ -70,6 +70,29 @@
       </mat-menu>
     </div>
 
+    @if (task.skillClaims?.length) {
+      <div
+        class="m-2 flex max-h-56 shrink-0 items-start gap-2 overflow-auto rounded-lg border border-solid border-indigo-200 bg-indigo-50 px-4 py-3"
+      >
+        <details class="min-w-0 flex-1" open>
+          <summary class="cursor-pointer text-sm font-semibold text-indigo-900">
+            Student-selected skills ({{ task.skillClaims.length }})
+          </summary>
+          @for (claim of task.skillClaims; track claim.id) {
+            <div class="mt-2 text-sm">
+              <strong>{{ claim.code }} {{ claim.rank }} · {{ claim.name }}</strong>
+              @if (task.claimNeedsReview(claim)) {
+                <span class="ml-2 font-medium text-indigo-800">Review required</span>
+              } @else {
+                <span class="ml-2 font-medium text-green-800">Signed off</span>
+              }
+              <p class="m-0 mt-1 wrap-anywhere whitespace-pre-wrap">{{ claim.justification }}</p>
+            </div>
+          }
+        </details>
+        <f-skill-claim-review [task]="task"></f-skill-claim-review>
+      </div>
+    }
     <div class="min-h-0 flex-1 overflow-hidden">
       @switch (currentTab) {
         @case (InboxDashboardTab.submission) {

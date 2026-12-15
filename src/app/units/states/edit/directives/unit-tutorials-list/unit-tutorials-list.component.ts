@@ -2,7 +2,7 @@ import {HttpErrorResponse} from '@angular/common/http';
 import {ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit} from '@angular/core';
 import {Sort} from '@angular/material/sort';
 import {MatTableDataSource} from '@angular/material/table';
-import {Subscription} from 'rxjs';
+import {Subscription, finalize} from 'rxjs';
 import {
   Tutorial,
   TutorialStream,
@@ -42,14 +42,9 @@ export class UnitTutorialsListComponent
   tutorials: Tutorial[] = [];
   dataSource: MatTableDataSource<Tutorial> = new MatTableDataSource();
 
-  public editingStream: boolean = false;
+  public streamDraft: Pick<TutorialStream, 'name' | 'abbreviation' | 'category'> | null = null;
+  public savingStream = false;
   private subscriptions: Subscription[] = [];
-
-  /**
-   * The original stream abbreviation is required to update the stream - as it may change but is used in the url.
-   */
-  private origStreamAbbr: string;
-  private origName: string;
 
   constructor(
     private tutorialStreamService: TutorialStreamService,
@@ -62,11 +57,6 @@ export class UnitTutorialsListComponent
   }
 
   ngOnInit(): void {
-    if (this.stream) {
-      this.origStreamAbbr = this.stream.abbreviation;
-      this.origName = this.stream.name;
-    }
-
     this.filterTutorials();
 
     this.subscriptions.push(
@@ -86,29 +76,39 @@ export class UnitTutorialsListComponent
     this.dataSource.data = this.tutorials;
   }
 
+  public editStream(): void {
+    const {name, abbreviation, category} = this.stream;
+    this.streamDraft = {name, abbreviation, category};
+  }
+
   public saveStream(): void {
+    if (!this.streamDraft || this.savingStream) {
+      return;
+    }
+
+    const {abbreviation} = this.stream;
+    const cache = this.unit.tutorialStreamsCache;
+    const body = Object.fromEntries(
+      Object.entries(this.streamDraft).filter(([key, value]) => this.stream[key] !== value),
+    );
+
+    this.savingStream = true;
     this.tutorialStreamService
-      .update({abbreviation: this.origStreamAbbr, unit_id: this.unit.id}, {entity: this.stream})
+      .update({abbreviation, unit_id: this.unit.id}, {entity: this.stream, body, cache})
+      .pipe(finalize(() => (this.savingStream = false)))
       .subscribe({
         next: (stream: TutorialStream) => {
-          this.stream = stream;
-          this.origStreamAbbr = stream.abbreviation;
-          this.origName = stream.name;
-          this.editingStream = false;
+          // The service caches the saved stream under its new abbreviation.
+          if (stream.abbreviation !== abbreviation) {
+            cache.delete(abbreviation);
+          }
+          this.streamDraft = null;
           this.alerts.success('Stream updated successfully', 2000);
         },
         error: (error: HttpErrorResponse) => {
           this.alerts.error('Something went wrong - ' + JSON.stringify(error.error), 6000);
         },
       });
-  }
-
-  public setEditStream(value: boolean): void {
-    if (!value) {
-      this.stream.abbreviation = this.origStreamAbbr;
-      this.stream.name = this.origName;
-    }
-    this.editingStream = value;
   }
 
   public newTutorial(): void {
