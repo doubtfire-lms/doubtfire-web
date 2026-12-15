@@ -1,8 +1,10 @@
 import {SankeyComponent} from '@glitchtip/ng-charts';
 import {describe, expect, it} from 'vitest';
 import {TestBed} from '@angular/core/testing';
+import {MatButtonToggleModule} from '@angular/material/button-toggle';
 import {MatCardModule} from '@angular/material/card';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
+import {MatTooltipModule} from '@angular/material/tooltip';
 import {By} from '@angular/platform-browser';
 import {Unit} from 'src/app/api/models/unit';
 import {SankeyGradeOrderDirective} from './sankey-grade-order.directive';
@@ -14,6 +16,7 @@ function chart(): TargetGradeSankeyComponent {
     weekNumber: () => 1,
     gradeValues: [0, 1],
     gradeLabel: (grade: number) => ['P', 'C'][grade],
+    gradeAbbreviation: (grade: number) => ['P', 'C'][grade],
   } as unknown as Unit;
   component.snapshots = [
     {
@@ -40,18 +43,29 @@ function chart(): TargetGradeSankeyComponent {
 }
 
 describe('TargetGradeSankeyComponent', () => {
-  it('keeps each week in numeric grade order even when every student switches grades', async () => {
+  async function createFixture() {
     await TestBed.configureTestingModule({
-      imports: [MatCardModule, MatProgressSpinnerModule, SankeyComponent],
+      imports: [
+        MatButtonToggleModule,
+        MatCardModule,
+        MatProgressSpinnerModule,
+        MatTooltipModule,
+        SankeyComponent,
+      ],
       declarations: [TargetGradeSankeyComponent, SankeyGradeOrderDirective],
     }).compileComponents();
-    const fixture = TestBed.createComponent(TargetGradeSankeyComponent);
+    return TestBed.createComponent(TargetGradeSankeyComponent);
+  }
+
+  it('switches between fixed and automatic layouts without changing the flows', async () => {
+    const fixture = await createFixture();
     const {snapshots} = chart();
     snapshots[1].target_grade_transitions.all = {0: {10: 5}, 4: {0: 5}, 10: {4: 5}};
     fixture.componentRef.setInput('unit', {
       weekNumber: () => 1,
       gradeValues: [10, 0, 4],
       gradeLabel: (grade: number) => ({0: 'Pass', 4: 'Credit', 10: 'High Distinction'})[grade],
+      gradeAbbreviation: (grade: number) => ({0: 'P', 4: 'C', 10: 'HD'})[grade],
     });
     fixture.componentRef.setInput('snapshots', snapshots);
     fixture.detectChanges();
@@ -59,11 +73,71 @@ describe('TargetGradeSankeyComponent', () => {
     const sankey: SankeyComponent = fixture.debugElement.query(
       By.directive(SankeyComponent),
     ).componentInstance;
-    for (const week of ['Week 1', 'Week 2']) {
-      const column = sankey.nodeRects
+    const labels = (week: string) =>
+      sankey.nodeRects
         .filter((rect) => rect.originalLabel.startsWith(`${week}|`))
-        .sort((a, b) => a.y - b.y);
-      expect(column.map((rect) => rect.label)).toEqual(['Pass', 'Credit', 'High Distinction']);
+        .sort((a, b) => a.y - b.y)
+        .map((rect) => rect.label);
+    const gradeOrder = ['Pass', 'Credit', 'High Distinction'];
+    const flows = sankey.linkPaths.map((link) => link.data);
+    expect(labels('Week 1')).toEqual(gradeOrder);
+    expect(labels('Week 2')).toEqual(gradeOrder);
+
+    const [ordered, automatic] = fixture.debugElement.queryAll(By.css('mat-button-toggle button'));
+    automatic.nativeElement.click();
+    fixture.detectChanges();
+    expect(labels('Week 1')).not.toEqual(labels('Week 2'));
+    expect(sankey.linkPaths.map((link) => link.data)).toEqual(flows);
+
+    ordered.nativeElement.click();
+    fixture.detectChanges();
+    expect(labels('Week 1')).toEqual(gradeOrder);
+    expect(labels('Week 2')).toEqual(gradeOrder);
+  });
+
+  it('uses filled ribbons and compact grade names for a full semester in both layouts', async () => {
+    const fixture = await createFixture();
+    const {snapshots} = chart();
+    fixture.componentRef.setInput('unit', {
+      weekNumber: () => 1,
+      gradeValues: [0, 4],
+      gradeLabel: (grade: number) => (grade === 0 ? 'Pass' : 'High Distinction'),
+      gradeAbbreviation: (grade: number) => (grade === 0 ? 'P' : 'HD'),
+    });
+    fixture.componentRef.setInput('snapshots', [
+      snapshots[0],
+      ...Array.from({length: 15}, (_, index) => ({
+        ...snapshots[1],
+        snapshot_timestamp: String(index + 2),
+        target_grade_transitions: {
+          from_timestamp: String(index + 1),
+          from_week: index,
+          to_week: index + 1,
+          all: {0: {0: 1, 4: 200}, 4: {0: 200}},
+          campuses: {},
+        },
+      })),
+    ]);
+    fixture.detectChanges();
+
+    for (const layout of ['grade', 'auto'] as const) {
+      fixture.componentInstance.setLayout(layout);
+      fixture.detectChanges();
+      const root: HTMLElement = fixture.nativeElement;
+      const labels = Array.from(root.querySelectorAll('.sankey .label'), (label) =>
+        label.textContent.trim(),
+      );
+      expect(new Set(labels)).toEqual(new Set(['P', 'HD']));
+      expect(fixture.componentInstance.formatTooltip({name: 'Week 15|High Distinction'})).toBe(
+        'High Distinction (Week 15)',
+      );
+      const paths = root.querySelectorAll('.sankey .link path');
+      expect(paths).toHaveLength(45);
+      for (const path of paths) {
+        expect(path.getAttribute('d')).toMatch(/Z$/);
+        expect(path.getAttribute('stroke-width')).toBe('0');
+        expect(path.getAttribute('fill')).toBe(path.getAttribute('stroke'));
+      }
     }
   });
 
@@ -73,6 +147,7 @@ describe('TargetGradeSankeyComponent', () => {
       weekNumber: () => 1,
       gradeValues: [10, 1, 0, 4, 7],
       gradeLabel: (grade: number) => ({0: 'P', 1: 'C', 4: 'Merit', 7: 'D', 10: 'HD'})[grade],
+      gradeAbbreviation: (grade: number) => ({0: 'P', 1: 'C', 4: 'M', 7: 'D', 10: 'HD'})[grade],
     } as unknown as Unit;
     component.ngOnChanges();
 
