@@ -26,7 +26,9 @@
       </a>
     }
   </div>
-  <f-latest-weekly-summary [unitId]="unit.id" [viewAsUnitRoleId]="viewAsUnitRoleId" />
+  @if (summaryRoleId) {
+    <f-latest-weekly-summary [unitId]="unit.id" [unitRoleId]="summaryRoleId" />
+  }
   <f-ta-workload-overview [unit]="unit" />
   <f-task-turnaround [unit]="unit" />
   <f-orphaned-students [streams]="unit.tutorialStreams" [students]="workload.students" />

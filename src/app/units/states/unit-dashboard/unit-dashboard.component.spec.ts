@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {TestbedHarnessEnvironment} from '@angular/cdk/testing/testbed';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {MatSelectHarness} from '@angular/material/select/testing';
@@ -22,8 +22,10 @@ describe('UnitDashboardComponent', () => {
   let fixture: ComponentFixture<UnitDashboardComponent>;
   let routeData: BehaviorSubject<{unit?: Unit}>;
   let currentView: BehaviorSubject<{entity: UnitRole} | null>;
+  const getStaffWeeklySummary = vi.fn(() => NEVER);
 
   beforeEach(async () => {
+    getStaffWeeklySummary.mockClear();
     routeData = new BehaviorSubject<{unit?: Unit}>({});
     currentView = new BehaviorSubject<{entity: UnitRole} | null>(null);
 
@@ -35,10 +37,7 @@ describe('UnitDashboardComponent', () => {
         {provide: ProjectService, useValue: {loadStudents: () => NEVER}},
         {provide: TaskService, useValue: {getOverflowAvailableToClaimCount: () => NEVER}},
         {provide: UserService, useValue: {currentUser: {id: 10}}},
-        {
-          provide: NotificationService,
-          useValue: {getNotifications: () => NEVER, getStaffWeeklySummary: () => NEVER},
-        },
+        {provide: NotificationService, useValue: {getStaffWeeklySummary}},
         {provide: AlertService, useValue: {}},
         {provide: GlobalStateService, useValue: {currentViewAndEntitySubject$: currentView}},
       ],
@@ -83,6 +82,7 @@ describe('UnitDashboardComponent', () => {
     expect(page.textContent).toContain('Feedback overdue');
     expect(page.querySelectorAll('f-tutor-dashboard a[href] mat-card')).toHaveLength(3);
     expect(page.querySelector('f-weekly-timesheet mat-card')).not.toBeNull();
+    expect(getStaffWeeklySummary).toHaveBeenCalledExactlyOnceWith(1, 1);
     expect(page.querySelector('f-latest-weekly-summary mat-card')).not.toBeNull();
     expect(page.textContent).toContain('... unread messages');
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Loading weekly summary');
@@ -111,6 +111,12 @@ describe('UnitDashboardComponent', () => {
     'lets $role (assigned: $assigned) view a tutor’s dashboard and return to their overview',
     async ({role, assigned}) => {
       const page = openDashboard(role, assigned);
+      if (assigned) {
+        expect(getStaffWeeklySummary).toHaveBeenCalledExactlyOnceWith(1, 1);
+      } else {
+        expect(getStaffWeeklySummary).not.toHaveBeenCalled();
+        expect(page.querySelector('f-latest-weekly-summary')).toBeNull();
+      }
       expect(page.querySelector('f-ta-workload-overview')).not.toBeNull();
       expect(page.querySelector('f-task-turnaround')).not.toBeNull();
       expect(page.textContent).toContain('Moderator');
@@ -127,6 +133,7 @@ describe('UnitDashboardComponent', () => {
       await options[1].click();
 
       expect(await selector.getValueText()).toBe('Sam Wu');
+      expect(getStaffWeeklySummary).toHaveBeenLastCalledWith(1, 7);
       expect(page.querySelector('button[aria-pressed="true"]')?.textContent).toContain('Tutor');
       expect(page.textContent).toContain('Sam Wu’s roles');
       expect(page.textContent).toContain('Overflow tutor');
@@ -141,6 +148,12 @@ describe('UnitDashboardComponent', () => {
 
       await selector.clickOptions({text: 'Myself'});
       expect(await selector.getValueText()).toBe('Myself');
+      if (assigned) {
+        expect(getStaffWeeklySummary).toHaveBeenLastCalledWith(1, 1);
+      } else {
+        expect(getStaffWeeklySummary).toHaveBeenCalledTimes(1);
+        expect(page.querySelector('f-latest-weekly-summary')).toBeNull();
+      }
       expect(page.querySelector('button[aria-pressed="true"]')?.textContent).toContain(role);
       expect(page.querySelector('f-convenor')).not.toBeNull();
       expect(page.textContent).toContain('Your roles');

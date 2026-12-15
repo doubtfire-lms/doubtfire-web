@@ -55,6 +55,7 @@
       <f-convenor
         id="convenor-dashboard"
         [canMarkOverflowTasks]="!!dashboard.staffRole?.canMarkOverflowTasks"
+        [summaryRoleId]="staffRole?.id ?? undefined"
         [unit]="dashboard.unit"
         [viewAsUnitRoleId]="selectedStaff?.id ?? undefined"
       />
@@ -65,6 +66,7 @@
         [showTimesheet]="
           canSwitchViews || (selectedStaff ? primaryRole === 'Tutor' : dashboard.showTimesheet)
         "
+        [summaryRoleId]="staffRole?.id ?? undefined"
         [unit]="dashboard.unit"
         [viewAsStaff]="selectedStaff ?? undefined"
       />

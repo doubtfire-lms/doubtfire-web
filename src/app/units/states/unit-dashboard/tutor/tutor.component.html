@@ -56,7 +56,9 @@
   {{ unreadMessagesCount ?? (loading ? '...' : '—') }}
   unread {{ unreadMessagesCount === 1 ? 'message' : 'messages' }}
 </p>
-<f-latest-weekly-summary [unitId]="unit.id" [viewAsUnitRoleId]="viewAsStaff?.id ?? undefined" />
+@if (summaryRoleId) {
+  <f-latest-weekly-summary [unitId]="unit.id" [unitRoleId]="summaryRoleId" />
+}
 @if (showTimesheet) {
   <f-weekly-timesheet [unit]="unit" [userId]="viewAsStaff?.user?.id ?? undefined" />
 }

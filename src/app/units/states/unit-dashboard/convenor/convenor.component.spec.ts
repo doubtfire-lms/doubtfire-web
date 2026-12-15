@@ -20,13 +20,7 @@ describe('ConvenorComponent', () => {
       imports: [ConvenorComponent],
       providers: [
         provideRouter([]),
-        {
-          provide: NotificationService,
-          useValue: {
-            getNotifications: () => of({items: [], total: 0, perPage: 20}),
-            getStaffWeeklySummary: () => of(null),
-          },
-        },
+        {provide: NotificationService, useValue: {getStaffWeeklySummary: () => of(null)}},
         {provide: ProjectService, useValue: {loadStudents: () => of([])}},
         {
           provide: TaskService,
@@ -48,6 +42,7 @@ describe('ConvenorComponent', () => {
     fixture = TestBed.createComponent(ConvenorComponent);
     fixture.componentRef.setInput('unit', unit);
     fixture.componentRef.setInput('canMarkOverflowTasks', true);
+    fixture.componentRef.setInput('summaryRoleId', 1);
   });
 
   it('links each workload card to its inbox or queue', () => {

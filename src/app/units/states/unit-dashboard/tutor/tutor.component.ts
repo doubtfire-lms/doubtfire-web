@@ -52,6 +52,7 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
   @Input({required: true}) dashboardQueues: readonly DashboardQueue[];
   @Input({required: true}) showTimesheet: boolean;
 
+  @Input() summaryRoleId?: number;
   @Input() viewAsStaff?: UnitRole;
 
   private readonly context$: ReplaySubject<{
