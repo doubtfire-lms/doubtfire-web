@@ -105,12 +105,22 @@
         <div class="my-2 text-xs font-bold tracking-normal text-gray-500 uppercase">Show</div>
         <div class="mb-3 flex flex-col gap-3">
           @if (canViewInboxAs) {
-            <f-staff-view-as-selector
-              label="View inbox as"
-              [staff]="viewAsOptions"
-              [value]="viewAsUnitRoleId"
-              (valueChange)="viewAsUnitRoleId = $event; viewAsChanged()"
-            />
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>View inbox as</mat-label>
+              <mat-select
+                name="viewAs"
+                [canSelectNullableOptions]="true"
+                [(ngModel)]="viewAsUnitRoleId"
+                (selectionChange)="viewAsChanged()"
+              >
+                <mat-option [value]="null">Myself</mat-option>
+                @for (role of viewAsOptions; track role.id) {
+                  <mat-option [value]="role.id">
+                    <span class="truncate">{{ role.user?.name }}</span>
+                  </mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
           }
 
           <mat-form-field appearance="outline" subscriptSizing="dynamic">

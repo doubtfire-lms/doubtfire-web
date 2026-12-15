@@ -41,7 +41,6 @@ import {SidekiqProgressModalService} from 'src/app/common/modals/sidekiq-progres
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
-import {StaffViewAsId, VIEW_AS_SELF} from 'src/app/units/staff-view-as-selector.component';
 import {InboxFallbackSnackbarComponent} from '../../inbox-fallback-snackbar.component';
 import type {DashboardInboxPreset} from '../../unit-task-inbox-state.component';
 import {BatchFeedbackWorkflowDialogComponent} from './batch-feedback-workflow-dialog/batch-feedback-workflow-dialog.component';
@@ -179,7 +178,7 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
   }[] = [];
 
   viewAsOptions: UnitRole[] = [];
-  viewAsUnitRoleId: StaffViewAsId = VIEW_AS_SELF;
+  viewAsUnitRoleId: number | null = null;
 
   tasks: Task[] = null;
 
@@ -317,7 +316,7 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
     const requestedRole = this.unit.staff.find(
       (staff) => staff.id === requestedRoleId && staff.id !== this.unitRole.id,
     );
-    this.viewAsUnitRoleId = requestedRole?.id ?? VIEW_AS_SELF;
+    this.viewAsUnitRoleId = requestedRole?.id ?? null;
 
     // Apply the card's selection after defaults and before the first task fetch.
     switch (this.dashboardInboxPreset) {
@@ -446,11 +445,11 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   public get isViewingAsOther(): boolean {
-    return this.viewAsUnitRoleId !== VIEW_AS_SELF;
+    return this.viewAsUnitRoleId !== null;
   }
 
   private get viewAsUnitRole(): UnitRole | undefined {
-    if (this.viewAsUnitRoleId === VIEW_AS_SELF) {
+    if (this.viewAsUnitRoleId === null) {
       return undefined;
     }
     return this.unit.staff.find((ur) => ur.id === this.viewAsUnitRoleId);
