@@ -811,7 +811,9 @@ export class StaffTaskListComponent implements OnInit, OnChanges, OnDestroy {
           this.applyFilters();
           this.loading = false;
 
-          this.fetchedAllTasks = !fetchMyStudentsOnly && !this.isTaskDefMode;
+          // Moderation always returns the full authorised queue, even with "Mine" selected.
+          this.fetchedAllTasks =
+            this.viewType === 'moderation' || (!fetchMyStudentsOnly && !this.isTaskDefMode);
 
           if (
             this.viewType === 'inbox' &&

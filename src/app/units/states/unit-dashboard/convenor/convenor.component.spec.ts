@@ -34,7 +34,7 @@ describe('ConvenorComponent', () => {
                 {id: 3, status: 'discuss', numNewComments: 1},
                 {id: 4, status: 'complete', pinned: true},
               ]),
-            queryTasksForMentorModeration: () => of([{id: 3}, {id: 4}]),
+            getModerationCount: () => of(2),
             getOverflowAvailableToClaimCount,
           },
         },

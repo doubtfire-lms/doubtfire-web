@@ -214,6 +214,26 @@ describe('StaffTaskListComponent', () => {
     expect(source).toHaveBeenLastCalledWith(component.unit, undefined, true, 7, false);
   });
 
+  it('filters the loaded moderation queue locally even when starting on Mine', () => {
+    const source = vi.fn(() => of([]));
+    component.unit = {id: 1} as never;
+    component.viewType = 'moderation';
+    component.filters = {tutorialIdSelected: 'mine'};
+    component.taskData = {
+      source,
+      selectedTask: null,
+      taskKey: null,
+      onSelectedTaskChange: () => {},
+      taskDefMode: false,
+    };
+
+    component.refreshTasks();
+    component.unitRoleIdChanged();
+    expect(source).toHaveBeenCalledOnce();
+    component.refreshTasks();
+    expect(source).toHaveBeenCalledTimes(2);
+  });
+
   it('shows every unit escalation to convenors while keeping routine moderation scoped', () => {
     const ownRoutine = Object.assign(buildTask(), {
       moderationType: 'random_sample',

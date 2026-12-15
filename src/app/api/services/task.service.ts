@@ -27,14 +27,14 @@ export class TaskService extends CachedEntityService<Task> {
   private readonly taskOverflowEndpoint = '/units/:id:/tasks/overflow';
   private readonly refreshTaskEndpoint = 'projects/:projectId:/refresh_tasks/:taskDefinitionId:';
 
-  private readonly overflowHttpClient: HttpClient;
+  private readonly queueHttpClient: HttpClient;
 
   constructor(
     httpClient: HttpClient,
     private alertService: AlertService,
   ) {
     super(httpClient, API_URL);
-    this.overflowHttpClient = httpClient;
+    this.queueHttpClient = httpClient;
 
     this.mapping.addKeys(
       'id',
@@ -203,8 +203,16 @@ export class TaskService extends CachedEntityService<Task> {
     );
   }
 
+  public getModerationCount(unit: Unit): Observable<number> {
+    return this.queueHttpClient
+      .get<{count: number}>(`${API_URL}/units/${unit.id}/tasks/moderation`, {
+        params: {count_only: true},
+      })
+      .pipe(map(({count}) => count));
+  }
+
   public getOverflowAvailableToClaimCount(unit: Unit): Observable<number> {
-    return this.overflowHttpClient
+    return this.queueHttpClient
       .get<{available_to_claim_count: number}>(`${API_URL}/units/${unit.id}/stats/overflow_queue`)
       .pipe(map((stats) => stats.available_to_claim_count));
   }

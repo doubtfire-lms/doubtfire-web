@@ -10,6 +10,7 @@ import {MatIconModule} from '@angular/material/icon';
 import {RouterLink} from '@angular/router';
 import {
   EMPTY,
+  Observable,
   ReplaySubject,
   Subject,
   catchError,
@@ -34,6 +35,8 @@ import {DashboardInboxService} from '../dashboard-inbox.service';
 import {DashboardQueue} from '../dashboard-queue';
 import {LatestWeeklySummaryComponent} from '../latest-weekly-summary.component';
 import {WeeklyTimesheetComponent} from './weekly-timesheet.component';
+
+type CountedQueue = DashboardQueue & {count: number | 'Unavailable' | null};
 
 @Component({
   selector: 'f-tutor-dashboard',
@@ -69,7 +72,7 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
   public feedbackOverdueCount: number | null = null;
   public oldestSubmissionAgeDays: number | null = null;
   public unreadMessagesCount: number | null = null;
-  public queues: (DashboardQueue & {count: number | 'Unavailable' | null})[] = [];
+  public queues: CountedQueue[] = [];
 
   constructor(
     private projectService: ProjectService,
@@ -98,8 +101,14 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
           this.unreadMessagesCount = null;
           this.queues = queues.map((queue) => ({...queue, count: null}));
 
-          // TaskService maps queue and inbox tasks to projects in the unit's student cache.
-          return this.projectService.loadStudents(unit).pipe(
+          const moderation = this.queues.find((queue) => queue.path === 'moderation');
+          const overflow = this.queues.find((queue) => queue.path === 'overflow');
+          const moderation$ = moderation
+            ? this.loadQueueCount(moderation, this.taskService.getModerationCount(unit))
+            : EMPTY;
+
+          // Only inbox and overflow tasks need the unit's student cache.
+          const studentTasks$ = this.projectService.loadStudents(unit).pipe(
             switchMap(() => {
               const inbox$ = this.dashboardInbox.load(unit, true, viewAsUnitRoleId).pipe(
                 tap((tasks) => this.calculateMetrics(tasks)),
@@ -108,27 +117,24 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
                   return EMPTY;
                 }),
               );
-              const queues$ = this.queues.map((queue) => {
-                const tasks$ =
-                  queue.path === 'moderation'
-                    ? this.taskService.queryTasksForMentorModeration(unit)
-                    : this.taskService.queryTasksForOverflow(unit);
-
-                return tasks$.pipe(
-                  map((tasks) => tasks.length),
-                  catchError(() => of('Unavailable' as const)),
-                  tap((count) => (queue.count = count)),
-                );
-              });
-              return merge(inbox$, ...queues$);
+              if (!overflow) {
+                return inbox$;
+              }
+              const overflowCount$ = this.taskService
+                .queryTasksForOverflow(unit)
+                .pipe(map((tasks) => tasks.length));
+              return merge(inbox$, this.loadQueueCount(overflow, overflowCount$));
             }),
             catchError(() => {
-              this.queues.forEach((queue) => (queue.count = 'Unavailable'));
+              if (overflow) {
+                overflow.count = 'Unavailable';
+              }
               this.alertService.error('Error loading tutor dashboard.', 6000);
               return EMPTY;
             }),
             finalize(() => (this.loading = false)),
           );
+          return merge(moderation$, studentTasks$);
         }),
         takeUntil(this.destroy$),
       )
@@ -138,6 +144,13 @@ export class TutorComponent implements OnChanges, OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  private loadQueueCount(queue: CountedQueue, count$: Observable<number>) {
+    return count$.pipe(
+      catchError(() => of('Unavailable' as const)),
+      tap((count) => (queue.count = count)),
+    );
   }
 
   private calculateMetrics(tasks: Task[]): void {

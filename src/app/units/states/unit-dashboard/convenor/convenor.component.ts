@@ -65,21 +65,17 @@ export class ConvenorComponent implements OnChanges {
               .load(unit, this.myStudentsOnly, this.viewAsUnitRoleId)
               .pipe(map((tasks) => new Set(tasks.map((task) => task.id)).size)),
           ),
-          moderation: this.loadCount(
-            this.taskService.queryTasksForMentorModeration(unit).pipe(map((tasks) => tasks.length)),
-          ),
         }),
       ),
-      catchError(() =>
-        of({feedback: 'Unavailable', moderation: 'Unavailable', students: 'Unavailable'} as const),
-      ),
-      startWith({feedback: null, moderation: null, students: null} as const),
+      catchError(() => of({feedback: 'Unavailable', students: 'Unavailable'} as const)),
+      startWith({feedback: null, students: null} as const),
     );
     return combineLatest({
       inbox: inboxCounts$,
+      moderation: this.loadCount(this.taskService.getModerationCount(unit)),
       overflow: this.loadCount(this.taskService.getOverflowAvailableToClaimCount(unit)),
     }).pipe(
-      map(({inbox: {students, feedback, moderation}, overflow}) => ({
+      map(({inbox: {students, feedback}, moderation, overflow}) => ({
         students,
         counts: {feedback, moderation, overflow},
       })),

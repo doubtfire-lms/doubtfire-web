@@ -35,7 +35,13 @@ describe('UnitDashboardComponent', () => {
         provideRouter([]),
         {provide: ActivatedRoute, useValue: {parent: {data: routeData}}},
         {provide: ProjectService, useValue: {loadStudents: () => NEVER}},
-        {provide: TaskService, useValue: {getOverflowAvailableToClaimCount: () => NEVER}},
+        {
+          provide: TaskService,
+          useValue: {
+            getOverflowAvailableToClaimCount: () => NEVER,
+            getModerationCount: () => of(2),
+          },
+        },
         {provide: UserService, useValue: {currentUser: {id: 10}}},
         {provide: NotificationService, useValue: {getStaffWeeklySummary}},
         {provide: AlertService, useValue: {}},
@@ -87,6 +93,18 @@ describe('UnitDashboardComponent', () => {
     expect(page.textContent).toContain('... unread messages');
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Loading weekly summary');
     expect(page.querySelectorAll('f-tutor-dashboard a[href*="/tasks/inbox"]')).toHaveLength(3);
+  });
+
+  it('shows the mentor moderation count before students have loaded', () => {
+    const page = openDashboard('Tutor');
+    const {unit} = routeData.value;
+    unit.staff.find((role) => role.id === 7).mentorId = 1;
+    routeData.next({unit});
+    fixture.detectChanges();
+
+    expect(
+      page.querySelector('f-tutor-dashboard a[href$="/tasks/moderation"]')?.textContent,
+    ).toMatch(/Moderation queue\s*2/);
   });
 
   it('opens the default inbox for Awaiting feedback and keeps the other card filters', () => {
@@ -216,6 +234,9 @@ describe('UnitDashboardComponent', () => {
     expect(page.querySelector('button[aria-pressed="true"]')?.textContent).toContain('Convenor');
     expect(page.querySelector('f-convenor#convenor-dashboard')).not.toBeNull();
     expect(page.textContent).toContain('Moderator');
+    expect(page.querySelector('a[href$="/tasks/moderation"]')?.textContent).toMatch(
+      /Moderation queue\s*2/,
+    );
     expect(page.querySelectorAll('button[aria-pressed]')).toHaveLength(1);
     expect(page.querySelector('f-tutor-dashboard')).toBeNull();
   });
