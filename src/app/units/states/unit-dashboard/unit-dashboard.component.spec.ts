@@ -94,7 +94,7 @@ describe('UnitDashboardComponent', () => {
     expect(page.querySelector('f-weekly-timesheet mat-card')).not.toBeNull();
     expect(getStaffWeeklySummary).toHaveBeenCalledExactlyOnceWith(1, 1);
     expect(page.querySelector('f-latest-weekly-summary mat-card')).not.toBeNull();
-    expect(page.textContent).toContain('... unread messages');
+    expect(page.textContent).toContain('... unread task comments');
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Loading weekly summary');
     expect(page.querySelectorAll('f-tutor-dashboard a[href$="/units/1/tasks/inbox"]')).toHaveLength(
       2,

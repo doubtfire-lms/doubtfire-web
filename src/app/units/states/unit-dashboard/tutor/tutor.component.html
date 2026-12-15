@@ -53,7 +53,7 @@
 <p class="my-6 flex items-center justify-center gap-2">
   <mat-icon aria-hidden="true">mail_outline</mat-icon>
   {{ unreadMessagesCount ?? (loading ? '...' : '—') }}
-  unread {{ unreadMessagesCount === 1 ? 'message' : 'messages' }}
+  unread task {{ unreadMessagesCount === 1 ? 'comment' : 'comments' }}
 </p>
 @if (summaryRoleId) {
   <f-latest-weekly-summary [unitId]="unit.id" [unitRoleId]="summaryRoleId" />
