@@ -1,4 +1,5 @@
 import {addDays} from 'date-fns';
+import {NgxSkeletonLoaderComponent} from 'ngx-skeleton-loader';
 import {AsyncPipe, DecimalPipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, Input, OnChanges} from '@angular/core';
 import {ReplaySubject, catchError, map, of, startWith, switchMap} from 'rxjs';
@@ -7,7 +8,7 @@ import {formatDuration, mondayOf, weekLabel} from '../timesheet-week';
 
 @Component({
   selector: 'f-ta-workload-overview',
-  imports: [AsyncPipe, DecimalPipe],
+  imports: [AsyncPipe, DecimalPipe, NgxSkeletonLoaderComponent],
   templateUrl: './ta-workload-overview.component.html',
   host: {class: 'block'},
   changeDetection: ChangeDetectionStrategy.OnPush,

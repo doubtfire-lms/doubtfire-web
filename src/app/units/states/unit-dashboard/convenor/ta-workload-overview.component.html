@@ -29,52 +29,73 @@
     </div>
   </header>
   @if (overview$ | async; as overview) {
-    @switch (overview.status) {
-      @case ('loading') {
-        <p class="mt-4 text-sm" role="status">Loading TA workload…</p>
-      }
-      @case ('error') {
-        <p class="mt-4 text-sm" role="alert">Could not load TA workload for this week.</p>
-      }
-      @case ('ready') {
-        @if (overview.rows.length) {
-          <div
-            aria-label="Weekly TA workload"
-            class="mt-4 max-h-60 overflow-auto"
-            role="region"
-            tabindex="0"
-          >
-            <table class="w-full border-collapse text-sm whitespace-nowrap tabular-nums">
-              <thead class="sticky top-0 bg-white">
-                <tr class="h-10 border-b border-slate-300">
-                  <th class="px-2" scope="col">Teaching assistant</th>
-                  <th class="px-2 text-right" scope="col">OnTrack time</th>
-                  <th class="px-2 text-right" scope="col">Students marked</th>
-                  <th class="px-2 text-right" scope="col">Avg time per student</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (row of overview.rows; track row.user.id) {
-                  <tr class="h-10 border-b border-slate-200">
-                    <th class="px-2 font-normal" scope="row">{{ row.user.name }}</th>
-                    <td class="px-2 text-right">{{ formatDuration(row.minutes) }}</td>
-                    <td class="px-2 text-right">{{ row.students.size }}</td>
-                    <td class="px-2 text-right">
-                      @if (row.students.size) {
-                        {{ row.minutes / row.students.size | number: '1.0-1' }} min
-                      } @else {
-                        —
-                      }
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <p class="mt-4 text-sm">No teaching assistants in this unit.</p>
+    <div
+      aria-label="Weekly TA workload"
+      class="mt-4 h-60 overflow-auto"
+      role="region"
+      [attr.tabindex]="overview.status === 'ready' && overview.rows.length ? 0 : null"
+    >
+      @if (overview.status === 'error') {
+        <p class="m-0 grid h-full place-items-center text-center text-sm" role="alert">
+          Could not load TA workload for this week.
+        </p>
+      } @else if (overview.status === 'ready' && !overview.rows.length) {
+        <p class="m-0 grid h-full place-items-center text-center text-sm text-slate-600">
+          No teaching assistants in this unit.
+        </p>
+      } @else {
+        @if (overview.status === 'loading') {
+          <p class="sr-only" role="status">Loading TA workload…</p>
         }
+        <table
+          class="w-full border-collapse text-sm whitespace-nowrap tabular-nums"
+          [attr.aria-busy]="overview.status === 'loading'"
+        >
+          <thead class="sticky top-0 z-10 bg-white">
+            <tr class="h-10 border-b border-slate-300">
+              <th class="px-2" scope="col">Teaching assistant</th>
+              <th class="w-1/5 px-2 text-right" scope="col">OnTrack time</th>
+              <th class="w-1/5 px-2 text-right" scope="col">Students marked</th>
+              <th class="w-1/4 px-2 text-right" scope="col">Avg time per student</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (overview.status === 'loading') {
+              @for (nameWidth of ['6.5rem', '5rem', '7rem', '5.5rem', '6rem']; track nameWidth) {
+                <tr aria-hidden="true" class="h-10 border-b border-slate-200">
+                  @for (width of [nameWidth, '3.5rem', '1.5rem', '3rem']; track $index) {
+                    <td class="px-2 text-right first:text-left">
+                      <ngx-skeleton-loader
+                        [theme]="{
+                          width: width,
+                          height: '0.75rem',
+                          'border-radius': '999px',
+                          margin: '0',
+                        }"
+                      />
+                    </td>
+                  }
+                </tr>
+              }
+            } @else {
+              @for (row of overview.rows; track row.user.id) {
+                <tr class="h-10 border-b border-slate-200">
+                  <th class="px-2 font-normal" scope="row">{{ row.user.name }}</th>
+                  <td class="px-2 text-right">{{ formatDuration(row.minutes) }}</td>
+                  <td class="px-2 text-right">{{ row.students.size }}</td>
+                  <td class="px-2 text-right">
+                    @if (row.students.size) {
+                      {{ row.minutes / row.students.size | number: '1.0-1' }} min
+                    } @else {
+                      —
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
       }
-    }
+    </div>
   }
 </section>

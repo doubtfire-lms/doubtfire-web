@@ -1,6 +1,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {of} from 'rxjs';
+import {Subject, of} from 'rxjs';
 import {User} from 'src/app/api/models/doubtfire-model';
 import {TaWorkloadOverviewComponent} from './ta-workload-overview.component';
 
@@ -28,6 +28,47 @@ describe('TaWorkloadOverviewComponent', () => {
       Array.from(row.querySelectorAll('th, td'), (cell) => cell.textContent.trim()),
     );
   }
+
+  it('keeps the same fixed-height region when the skeleton is replaced by TA rows', () => {
+    const request = new Subject();
+    fixture.componentRef.setInput('unit', {staff, getUserMarkingSessions: () => request});
+    fixture.detectChanges();
+
+    const region = page.querySelector<HTMLElement>('[role="region"]');
+    expect(region.classList.contains('h-60')).toBe(true);
+    expect(region.querySelector('[role="status"]')?.textContent).toContain('Loading TA workload');
+    expect(region.querySelectorAll('tbody tr[aria-hidden="true"]')).toHaveLength(5);
+    expect(region.querySelectorAll('ngx-skeleton-loader')).toHaveLength(20);
+
+    request.next([]);
+    fixture.detectChanges();
+
+    expect(page.querySelector('[role="region"]')).toBe(region);
+    expect(region.tabIndex).toBe(0);
+    expect(region.querySelector('ngx-skeleton-loader')).toBeNull();
+    expect(rows()).toHaveLength(staff.length);
+  });
+
+  it('keeps the workload area in place for an empty unit and a failed week change', () => {
+    const request = new Subject();
+    fixture.componentRef.setInput('unit', {
+      staff: [],
+      startDate: new Date(2020, 0, 1),
+      getUserMarkingSessions: vi.fn().mockReturnValueOnce(of([])).mockReturnValue(request),
+    });
+    fixture.detectChanges();
+
+    const region = page.querySelector('[role="region"]');
+    expect(region.textContent).toContain('No teaching assistants in this unit.');
+    page.querySelector<HTMLButtonElement>('button[aria-label="Previous week"]').click();
+    fixture.detectChanges();
+    expect(region.querySelector('ngx-skeleton-loader')).not.toBeNull();
+
+    request.error(new Error('unavailable'));
+    fixture.detectChanges();
+    expect(region.querySelector('[role="alert"]')).not.toBeNull();
+    expect(region.querySelector('ngx-skeleton-loader')).toBeNull();
+  });
 
   it('counts distinct students across non-tutorial sessions for each TA', () => {
     const sessions = [
