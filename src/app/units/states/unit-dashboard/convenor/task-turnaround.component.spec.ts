@@ -54,7 +54,9 @@ describe('TaskTurnaroundComponent', () => {
 
   it('keeps tasks beyond the fifth in the keyboard-accessible scroll region', () => {
     show(Array.from({length: 8}, (_, i) => task(i + 1, 60, 30)));
-    const region = page.querySelector<HTMLElement>('[role="region"]');
+    const region = page.querySelector<HTMLElement>(
+      '[aria-label="Task turnaround by task definition"]',
+    );
     expect(region.tabIndex).toBe(0);
     expect(region.classList.contains('overflow-auto')).toBe(true);
     expect(region.querySelectorAll('tbody tr')).toHaveLength(8);

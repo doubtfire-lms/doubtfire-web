@@ -39,8 +39,8 @@ describe('OrphanedStudentsComponent', () => {
     {state: 'unavailable', students: 'Unavailable'},
     {state: 'empty', students: []},
     {state: 'fully allocated', students: [{id: 1, enrolled: true, tutorials: [{tutor: {id: 7}}]}]},
-  ])('hides the section when the roster is $state', ({students}) => {
+  ])('hides the card when the roster is $state', ({students}) => {
     render(students);
-    expect(page.querySelector('section')).toBeNull();
+    expect(page.querySelector('mat-card')).toBeNull();
   });
 });

@@ -1,8 +1,10 @@
 import {ChangeDetectionStrategy, Component, computed, input} from '@angular/core';
+import {MatCardModule} from '@angular/material/card';
 import {Project} from 'src/app/api/models/doubtfire-model';
 
 @Component({
   selector: 'f-orphaned-students',
+  imports: [MatCardModule],
   templateUrl: './orphaned-students.component.html',
   host: {class: 'block'},
   changeDetection: ChangeDetectionStrategy.OnPush,

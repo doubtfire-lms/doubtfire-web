@@ -6,7 +6,6 @@ import {
   OnDestroy,
   OnInit,
 } from '@angular/core';
-import {MatIconModule} from '@angular/material/icon';
 import {RouterLink} from '@angular/router';
 import {
   EMPTY,
@@ -29,6 +28,7 @@ import {
   UnitRole,
 } from 'src/app/api/models/doubtfire-model';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {DashboardCountCardComponent} from '../dashboard-count-card.component';
 import {DashboardQueue} from '../dashboard-queue';
 import {LatestWeeklySummaryComponent} from '../latest-weekly-summary.component';
 import {OpenInboxButtonComponent} from '../open-inbox-button.component';
@@ -37,8 +37,8 @@ import {WeeklyTimesheetComponent} from './weekly-timesheet.component';
 @Component({
   selector: 'f-tutor-dashboard',
   imports: [
+    DashboardCountCardComponent,
     LatestWeeklySummaryComponent,
-    MatIconModule,
     OpenInboxButtonComponent,
     RouterLink,
     WeeklyTimesheetComponent,

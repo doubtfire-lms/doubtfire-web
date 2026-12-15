@@ -2,13 +2,23 @@ import {addDays} from 'date-fns';
 import {NgxSkeletonLoaderComponent} from 'ngx-skeleton-loader';
 import {AsyncPipe, DecimalPipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, Input, OnChanges} from '@angular/core';
+import {MatButtonModule} from '@angular/material/button';
+import {MatCardModule} from '@angular/material/card';
+import {MatIconModule} from '@angular/material/icon';
 import {ReplaySubject, catchError, map, of, startWith, switchMap} from 'rxjs';
 import {Unit, User} from 'src/app/api/models/doubtfire-model';
 import {formatDuration, mondayOf, weekLabel} from '../timesheet-week';
 
 @Component({
   selector: 'f-ta-workload-overview',
-  imports: [AsyncPipe, DecimalPipe, NgxSkeletonLoaderComponent],
+  imports: [
+    AsyncPipe,
+    DecimalPipe,
+    MatButtonModule,
+    MatCardModule,
+    MatIconModule,
+    NgxSkeletonLoaderComponent,
+  ],
   templateUrl: './ta-workload-overview.component.html',
   host: {class: 'block'},
   changeDetection: ChangeDetectionStrategy.OnPush,

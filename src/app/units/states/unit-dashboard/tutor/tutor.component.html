@@ -1,74 +1,44 @@
 @let inboxQueryParams = viewAsStaff ? {viewAsUnitRoleId: viewAsStaff.id, students: 'mine'} : null;
+@let inboxCards =
+  [
+    {
+      preset: 'ready_for_feedback',
+      label: 'Ready for feedback',
+      icon: 'thumb_up_off_alt',
+      count: readyForFeedbackCount,
+    },
+    {preset: 'need_help', label: 'Needs help', icon: 'help_outline', count: needsHelpCount},
+    {
+      preset: 'feedback_overdue',
+      label: 'Feedback overdue',
+      icon: 'schedule',
+      count: feedbackOverdueCount,
+    },
+  ];
 <div class="mx-auto my-7 flex max-w-70 flex-wrap justify-center gap-5 sm:max-w-none">
-  <a
-    class="box-border flex min-h-32 w-full flex-col items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white p-5 text-slate-800 no-underline hover:border-formatif-blue hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
-    [queryParams]="inboxQueryParams"
-    [routerLink]="['../tasks/inbox']"
-    [state]="{dashboardInboxPreset: 'ready_for_feedback'}"
-  >
-    <mat-icon aria-hidden="true" class="text-formatif-blue">thumb_up_off_alt</mat-icon>
-    <h2 class="m-0 text-lg font-medium">Ready for feedback</h2>
-    @if (readyForFeedbackCount === null) {
-      <span class="flex min-h-11 items-center text-sm">{{
-        loading ? 'Loading…' : 'Unavailable'
-      }}</span>
-    } @else {
-      <span class="min-h-11 text-[44px] leading-none font-medium tabular-nums">{{
-        readyForFeedbackCount
-      }}</span>
-    }
-  </a>
-  <a
-    class="box-border flex min-h-32 w-full flex-col items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white p-5 text-slate-800 no-underline hover:border-formatif-blue hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
-    [queryParams]="inboxQueryParams"
-    [routerLink]="['../tasks/inbox']"
-    [state]="{dashboardInboxPreset: 'need_help'}"
-  >
-    <mat-icon aria-hidden="true" class="text-formatif-blue">help_outline</mat-icon>
-    <h2 class="m-0 text-lg font-medium">Needs help</h2>
-    @if (needsHelpCount === null) {
-      <span class="flex min-h-11 items-center text-sm">{{
-        loading ? 'Loading…' : 'Unavailable'
-      }}</span>
-    } @else {
-      <span class="min-h-11 text-[44px] leading-none font-medium tabular-nums">{{
-        needsHelpCount
-      }}</span>
-    }
-  </a>
-  <a
-    class="box-border flex min-h-32 w-full flex-col items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white p-5 text-slate-800 no-underline hover:border-formatif-blue hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
-    [queryParams]="inboxQueryParams"
-    [routerLink]="['../tasks/inbox']"
-    [state]="{dashboardInboxPreset: 'feedback_overdue'}"
-  >
-    <mat-icon aria-hidden="true" class="text-formatif-blue">schedule</mat-icon>
-    <h2 class="m-0 text-lg font-medium">Feedback overdue</h2>
-    @if (feedbackOverdueCount === null) {
-      <span class="flex min-h-11 items-center text-sm">{{
-        loading ? 'Loading…' : 'Unavailable'
-      }}</span>
-    } @else {
-      <span class="min-h-11 text-[44px] leading-none font-medium tabular-nums">{{
-        feedbackOverdueCount
-      }}</span>
-    }
-  </a>
+  @for (card of inboxCards; track card.preset) {
+    <a
+      class="group flex w-full no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
+      [queryParams]="inboxQueryParams"
+      [routerLink]="['../tasks/inbox']"
+      [state]="{dashboardInboxPreset: card.preset}"
+    >
+      <f-dashboard-count-card
+        [count]="card.count ?? (loading ? null : 'Unavailable')"
+        [icon]="card.icon"
+        [label]="card.label"
+      />
+    </a>
+  }
 </div>
 @if (queues.length) {
   <div class="mx-auto my-7 flex max-w-70 flex-wrap justify-center gap-5 sm:max-w-none">
     @for (queue of queues; track queue.path) {
       <a
-        class="box-border flex min-h-32 w-full flex-col items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white p-5 text-slate-800 no-underline hover:border-formatif-blue hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
+        class="group flex w-full no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
         [routerLink]="['../tasks', queue.path]"
       >
-        <mat-icon aria-hidden="true" class="text-formatif-blue">{{ queue.icon }}</mat-icon>
-        <h2 class="m-0 text-lg font-medium">{{ queue.title }}</h2>
-        @if (queue.count === null || queue.count === 'Unavailable') {
-          <span class="flex min-h-11 items-center text-sm">{{ queue.count ?? 'Loading…' }}</span>
-        } @else {
-          <span class="text-[44px] leading-none font-medium tabular-nums">{{ queue.count }}</span>
-        }
+        <f-dashboard-count-card [count]="queue.count" [icon]="queue.icon" [label]="queue.title" />
       </a>
     }
   </div>

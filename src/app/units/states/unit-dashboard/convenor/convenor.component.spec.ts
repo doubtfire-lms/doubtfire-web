@@ -55,9 +55,10 @@ describe('ConvenorComponent', () => {
     expect(dashboard.querySelector('f-open-inbox-button a[href]')?.textContent).toContain(
       'Open inbox',
     );
-    expect(dashboard.querySelector('f-latest-weekly-summary section')).toBeNull();
-    expect(dashboard.querySelector('f-ta-workload-overview')).not.toBeNull();
-    expect(dashboard.querySelector('f-task-turnaround')).not.toBeNull();
+    expect(dashboard.querySelectorAll('f-dashboard-count-card mat-card')).toHaveLength(3);
+    expect(dashboard.querySelector('f-latest-weekly-summary mat-card')).toBeNull();
+    expect(dashboard.querySelector('f-ta-workload-overview mat-card')).not.toBeNull();
+    expect(dashboard.querySelector('f-task-turnaround mat-card')).not.toBeNull();
   });
 
   it('shows zero when no overflow tasks are available to claim', () => {

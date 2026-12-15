@@ -1,5 +1,6 @@
 import {AsyncPipe, DecimalPipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, Input, OnChanges} from '@angular/core';
+import {MatCardModule} from '@angular/material/card';
 import {ReplaySubject, catchError, map, of, startWith, switchMap} from 'rxjs';
 import {Unit} from 'src/app/api/models/doubtfire-model';
 
@@ -7,7 +8,7 @@ const taskCodeOrder = new Intl.Collator('en', {numeric: true, sensitivity: 'base
 
 @Component({
   selector: 'f-task-turnaround',
-  imports: [AsyncPipe, DecimalPipe],
+  imports: [AsyncPipe, DecimalPipe, MatCardModule],
   templateUrl: './task-turnaround.component.html',
   host: {class: 'block'},
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -1,101 +1,103 @@
-<section
+<mat-card
+  appearance="outlined"
   aria-labelledby="ta-workload-heading"
-  class="mx-auto mt-8 rounded-xl border border-slate-300 bg-white p-5 text-left"
+  class="mt-8 text-left"
+  role="region"
 >
-  <header class="flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <h2 class="m-0 text-lg font-medium" id="ta-workload-heading">TA workload overview</h2>
-      <p aria-live="polite" class="mt-1 mb-0 text-sm text-slate-600">{{ weekLabel(monday) }}</p>
-    </div>
-    <div class="flex flex-wrap items-center gap-2 text-sm">
+  <mat-card-header class="flex-wrap items-center justify-between gap-3">
+    <h2 id="ta-workload-heading" mat-card-title>TA workload overview</h2>
+    <mat-card-subtitle aria-live="polite">{{ weekLabel(monday) }}</mat-card-subtitle>
+    <div class="flex items-center">
       <button
         aria-label="Previous week"
-        class="rounded-md border border-slate-300 px-2 py-1 hover:bg-blue-50 disabled:opacity-50"
+        mat-icon-button
         type="button"
         [disabled]="!canGoBack"
         (click)="changeWeek(-1)"
       >
-        ‹
+        <mat-icon>chevron_left</mat-icon>
       </button>
       <button
         aria-label="Next week"
-        class="rounded-md border border-slate-300 px-2 py-1 hover:bg-blue-50 disabled:opacity-50"
+        mat-icon-button
         type="button"
         [disabled]="isCurrentWeek"
         (click)="changeWeek(1)"
       >
-        ›
+        <mat-icon>chevron_right</mat-icon>
       </button>
     </div>
-  </header>
-  @if (overview$ | async; as overview) {
-    <div
-      aria-label="Weekly TA workload"
-      class="mt-4 h-60 overflow-auto"
-      role="region"
-      [attr.tabindex]="overview.status === 'ready' && overview.rows.length ? 0 : null"
-    >
-      @if (overview.status === 'error') {
-        <p class="m-0 grid h-full place-items-center text-center text-sm" role="alert">
-          Could not load TA workload for this week.
-        </p>
-      } @else if (overview.status === 'ready' && !overview.rows.length) {
-        <p class="m-0 grid h-full place-items-center text-center text-sm text-slate-600">
-          No teaching assistants in this unit.
-        </p>
-      } @else {
-        @if (overview.status === 'loading') {
-          <p class="sr-only" role="status">Loading TA workload…</p>
-        }
-        <table
-          class="w-full border-collapse text-sm whitespace-nowrap tabular-nums"
-          [attr.aria-busy]="overview.status === 'loading'"
-        >
-          <thead class="sticky top-0 z-10 bg-white">
-            <tr class="h-10 border-b border-slate-300">
-              <th class="px-2" scope="col">Teaching assistant</th>
-              <th class="w-1/5 px-2 text-right" scope="col">OnTrack time</th>
-              <th class="w-1/5 px-2 text-right" scope="col">Students marked</th>
-              <th class="w-1/4 px-2 text-right" scope="col">Avg time per student</th>
-            </tr>
-          </thead>
-          <tbody>
-            @if (overview.status === 'loading') {
-              @for (nameWidth of ['6.5rem', '5rem', '7rem', '5.5rem', '6rem']; track nameWidth) {
-                <tr aria-hidden="true" class="h-10 border-b border-slate-200">
-                  @for (width of [nameWidth, '3.5rem', '1.5rem', '3rem']; track $index) {
-                    <td class="px-2 text-right first:text-left">
-                      <ngx-skeleton-loader
-                        [theme]="{
-                          width: width,
-                          height: '0.75rem',
-                          'border-radius': '999px',
-                          margin: '0',
-                        }"
-                      />
-                    </td>
-                  }
-                </tr>
-              }
-            } @else {
-              @for (row of overview.rows; track row.user.id) {
-                <tr class="h-10 border-b border-slate-200">
-                  <th class="px-2 font-normal" scope="row">{{ row.user.name }}</th>
-                  <td class="px-2 text-right">{{ formatDuration(row.minutes) }}</td>
-                  <td class="px-2 text-right">{{ row.students.size }}</td>
-                  <td class="px-2 text-right">
-                    @if (row.students.size) {
-                      {{ row.minutes / row.students.size | number: '1.0-1' }} min
-                    } @else {
-                      —
+  </mat-card-header>
+  <mat-card-content>
+    @if (overview$ | async; as overview) {
+      <div
+        aria-label="Weekly TA workload"
+        class="mt-4 h-60 overflow-auto"
+        role="region"
+        [attr.tabindex]="overview.status === 'ready' && overview.rows.length ? 0 : null"
+      >
+        @if (overview.status === 'error') {
+          <p class="m-0 grid h-full place-items-center text-center text-sm" role="alert">
+            Could not load TA workload for this week.
+          </p>
+        } @else if (overview.status === 'ready' && !overview.rows.length) {
+          <p class="m-0 grid h-full place-items-center text-center text-sm text-slate-600">
+            No teaching assistants in this unit.
+          </p>
+        } @else {
+          @if (overview.status === 'loading') {
+            <p class="sr-only" role="status">Loading TA workload…</p>
+          }
+          <table
+            class="w-full border-collapse text-sm whitespace-nowrap tabular-nums"
+            [attr.aria-busy]="overview.status === 'loading'"
+          >
+            <thead class="sticky top-0 z-10 bg-white">
+              <tr class="h-10 border-b border-slate-300">
+                <th class="px-2" scope="col">Teaching assistant</th>
+                <th class="w-1/5 px-2 text-right" scope="col">OnTrack time</th>
+                <th class="w-1/5 px-2 text-right" scope="col">Students marked</th>
+                <th class="w-1/4 px-2 text-right" scope="col">Avg time per student</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (overview.status === 'loading') {
+                @for (nameWidth of ['6.5rem', '5rem', '7rem', '5.5rem', '6rem']; track nameWidth) {
+                  <tr aria-hidden="true" class="h-10 border-b border-slate-200">
+                    @for (width of [nameWidth, '3.5rem', '1.5rem', '3rem']; track $index) {
+                      <td class="px-2 text-right first:text-left">
+                        <ngx-skeleton-loader
+                          [theme]="{
+                            width: width,
+                            height: '0.75rem',
+                            'border-radius': '999px',
+                            margin: '0',
+                          }"
+                        />
+                      </td>
                     }
-                  </td>
-                </tr>
+                  </tr>
+                }
+              } @else {
+                @for (row of overview.rows; track row.user.id) {
+                  <tr class="h-10 border-b border-slate-200">
+                    <th class="px-2 font-normal" scope="row">{{ row.user.name }}</th>
+                    <td class="px-2 text-right">{{ formatDuration(row.minutes) }}</td>
+                    <td class="px-2 text-right">{{ row.students.size }}</td>
+                    <td class="px-2 text-right">
+                      @if (row.students.size) {
+                        {{ row.minutes / row.students.size | number: '1.0-1' }} min
+                      } @else {
+                        —
+                      }
+                    </td>
+                  </tr>
+                }
               }
-            }
-          </tbody>
-        </table>
-      }
-    </div>
-  }
-</section>
+            </tbody>
+          </table>
+        }
+      </div>
+    }
+  </mat-card-content>
+</mat-card>

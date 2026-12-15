@@ -1,6 +1,9 @@
 import {addDays, isSameDay} from 'date-fns';
 import {AsyncPipe, DatePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, Input, OnChanges, inject} from '@angular/core';
+import {MatButtonModule} from '@angular/material/button';
+import {MatCardModule} from '@angular/material/card';
+import {MatIconModule} from '@angular/material/icon';
 import {ReplaySubject, catchError, map, of, startWith, switchMap} from 'rxjs';
 import {MarkingSession} from 'src/app/api/models/marking-session';
 import {Unit} from 'src/app/api/models/unit';
@@ -20,7 +23,7 @@ interface TimesheetDay {
 
 @Component({
   selector: 'f-weekly-timesheet',
-  imports: [AsyncPipe, DatePipe],
+  imports: [AsyncPipe, DatePipe, MatButtonModule, MatCardModule, MatIconModule],
   templateUrl: './weekly-timesheet.component.html',
   host: {class: 'block'},
   changeDetection: ChangeDetectionStrategy.OnPush,

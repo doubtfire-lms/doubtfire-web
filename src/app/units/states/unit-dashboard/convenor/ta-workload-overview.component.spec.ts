@@ -34,7 +34,7 @@ describe('TaWorkloadOverviewComponent', () => {
     fixture.componentRef.setInput('unit', {staff, getUserMarkingSessions: () => request});
     fixture.detectChanges();
 
-    const region = page.querySelector<HTMLElement>('[role="region"]');
+    const region = page.querySelector<HTMLElement>('[aria-label="Weekly TA workload"]');
     expect(region.classList.contains('h-60')).toBe(true);
     expect(region.querySelector('[role="status"]')?.textContent).toContain('Loading TA workload');
     expect(region.querySelectorAll('tbody tr[aria-hidden="true"]')).toHaveLength(5);
@@ -43,7 +43,7 @@ describe('TaWorkloadOverviewComponent', () => {
     request.next([]);
     fixture.detectChanges();
 
-    expect(page.querySelector('[role="region"]')).toBe(region);
+    expect(page.querySelector('[aria-label="Weekly TA workload"]')).toBe(region);
     expect(region.tabIndex).toBe(0);
     expect(region.querySelector('ngx-skeleton-loader')).toBeNull();
     expect(rows()).toHaveLength(staff.length);
@@ -58,7 +58,7 @@ describe('TaWorkloadOverviewComponent', () => {
     });
     fixture.detectChanges();
 
-    const region = page.querySelector('[role="region"]');
+    const region = page.querySelector('[aria-label="Weekly TA workload"]');
     expect(region.textContent).toContain('No teaching assistants in this unit.');
     page.querySelector<HTMLButtonElement>('button[aria-label="Previous week"]').click();
     fixture.detectChanges();
@@ -109,7 +109,7 @@ describe('TaWorkloadOverviewComponent', () => {
 
     const previous = page.querySelector<HTMLButtonElement>('button[aria-label="Previous week"]');
     const next = page.querySelector<HTMLButtonElement>('button[aria-label="Next week"]');
-    const dates = page.querySelector('header p');
+    const dates = page.querySelector('mat-card-subtitle');
     expect(dates.textContent.trim()).toBe('16 Nov 2026 – 22 Nov 2026');
     expect(next.disabled).toBe(true);
     expect(previous.disabled).toBe(false);

@@ -1,12 +1,13 @@
 import {AsyncPipe, DatePipe} from '@angular/common';
 import {ChangeDetectionStrategy, Component, Input, OnChanges, inject} from '@angular/core';
+import {MatCardModule} from '@angular/material/card';
 import {Observable, catchError, map, of, switchMap} from 'rxjs';
 import {WeeklySummary} from 'src/app/api/models/notification';
 import {NotificationService} from 'src/app/api/services/notification.service';
 
 @Component({
   selector: 'f-latest-weekly-summary',
-  imports: [AsyncPipe, DatePipe],
+  imports: [AsyncPipe, DatePipe, MatCardModule],
   host: {class: 'block'},
   templateUrl: './latest-weekly-summary.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

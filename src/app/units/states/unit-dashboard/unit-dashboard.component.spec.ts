@@ -80,6 +80,9 @@ describe('UnitDashboardComponent', () => {
     expect(page.textContent).toContain('Ready for feedback');
     expect(page.textContent).toContain('Needs help');
     expect(page.textContent).toContain('Feedback overdue');
+    expect(page.querySelectorAll('f-tutor-dashboard a[href] mat-card')).toHaveLength(3);
+    expect(page.querySelector('f-weekly-timesheet mat-card')).not.toBeNull();
+    expect(page.querySelector('f-latest-weekly-summary mat-card')).not.toBeNull();
     expect(page.textContent).toContain('... unread messages');
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Loading weekly summary');
     expect(page.querySelector('f-open-inbox-button a[href]')?.textContent).toContain('Open inbox');
