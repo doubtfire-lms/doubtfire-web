@@ -12,12 +12,16 @@
       />
     </a>
     @for (card of queueCards; track card.key) {
-      <f-dashboard-count-card
-        class="sm:w-70"
-        [count]="workload.counts[card.key]"
-        [icon]="card.icon"
-        [label]="card.title"
-      />
+      <a
+        class="group flex w-full rounded-xl no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-formatif-blue sm:w-70"
+        [routerLink]="['../tasks', card.key]"
+      >
+        <f-dashboard-count-card
+          [count]="workload.counts[card.key]"
+          [icon]="card.icon"
+          [label]="card.title"
+        />
+      </a>
     }
   </div>
   <f-open-inbox-button [myStudentsOnly]="myStudentsOnly" [viewAsUnitRoleId]="viewAsUnitRoleId" />

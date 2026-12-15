@@ -49,7 +49,7 @@ describe('ConvenorComponent', () => {
     fixture.componentRef.setInput('unit', unit);
   });
 
-  it('shows workload counts and the inbox link', () => {
+  it('links each workload card to its inbox or queue', () => {
     fixture.detectChanges();
 
     const dashboard: HTMLElement = fixture.nativeElement;
@@ -58,9 +58,13 @@ describe('ConvenorComponent', () => {
     expect(feedback?.getAttribute('href')).toBe(
       dashboard.querySelector('f-open-inbox-button a')?.getAttribute('href'),
     );
-    expect(dashboard.textContent).toMatch(/Moderation queue\s*2/);
+    const moderation = dashboard.querySelector(
+      'a[href$="/tasks/moderation"] f-dashboard-count-card',
+    );
+    const overflow = dashboard.querySelector('a[href$="/tasks/overflow"] f-dashboard-count-card');
+    expect(moderation?.textContent).toMatch(/Moderation queue\s*2/);
+    expect(overflow?.textContent).toMatch(/Overflow tasks\s*3/);
     expect(dashboard.querySelector('f-open-inbox-button')?.textContent).not.toContain('unread');
-    expect(dashboard.textContent).toMatch(/Overflow tasks\s*3/);
     expect(dashboard.querySelector('f-open-inbox-button a[href]')?.textContent).toContain(
       'Open inbox',
     );
