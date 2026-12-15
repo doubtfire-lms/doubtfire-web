@@ -5,6 +5,7 @@ import {NO_ERRORS_SCHEMA} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {MatAutocompleteModule} from '@angular/material/autocomplete';
 import {MatDialog} from '@angular/material/dialog';
+import {MatMenuModule} from '@angular/material/menu';
 import {MatTableModule} from '@angular/material/table';
 import {MatTabsModule} from '@angular/material/tabs';
 import {RouterLink, provideRouter} from '@angular/router';
@@ -26,6 +27,7 @@ import {TaskPrerequisitesCardComponent} from 'src/app/projects/states/dashboard/
 import {TaskDefinitionPrerequisitesComponent} from '../states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-prerequisites/task-definition-prerequisites.component';
 import {FTaskDetailsViewComponent} from './directives/task-details-view/task-details-view.component';
 import {FTaskSheetViewComponent} from './directives/task-sheet-view/task-sheet-view.component';
+import {FUnitTaskListComponent} from './directives/unit-task-list/unit-task-list.component';
 import {TaskViewerStateComponent} from './task-viewer-state.component';
 
 describe('Staff task viewer', () => {
@@ -48,6 +50,7 @@ describe('Staff task viewer', () => {
         TaskViewerStateComponent,
         FTaskDetailsViewComponent,
         FTaskSheetViewComponent,
+        FUnitTaskListComponent,
         SubmissionFileUploadComponent,
         TaskDescriptionCardComponent,
         TaskIlosCardComponent,
@@ -55,7 +58,14 @@ describe('Staff task viewer', () => {
         TaskDefinitionPrerequisitesComponent,
         MarkedPipe,
       ],
-      imports: [CommonModule, MatAutocompleteModule, MatTableModule, MatTabsModule, RouterLink],
+      imports: [
+        CommonModule,
+        MatAutocompleteModule,
+        MatMenuModule,
+        MatTableModule,
+        MatTabsModule,
+        RouterLink,
+      ],
       providers: [
         {provide: AlertService, useValue: {}},
         {provide: TaskDefinitionService, useValue: {}},
@@ -68,7 +78,10 @@ describe('Staff task viewer', () => {
           {
             path: 'units/:unitId',
             data: {unit},
-            children: [{path: 'tasks', component: TaskViewerStateComponent}],
+            children: [
+              {path: 'tasks', component: TaskViewerStateComponent},
+              {path: 'tasks/:taskAbbreviation', component: TaskViewerStateComponent},
+            ],
           },
         ]),
       ],
@@ -78,12 +91,16 @@ describe('Staff task viewer', () => {
     viewer = await harness.navigateByUrl('/units/12/tasks', TaskViewerStateComponent);
   });
 
-  async function select(task: TaskDefinition) {
-    viewer.selectedTaskDefinition$.next(task);
+  async function render() {
     harness.detectChanges();
     await harness.fixture.whenStable();
     harness.detectChanges();
     return harness.routeNativeElement;
+  }
+
+  function select(task: TaskDefinition) {
+    viewer.selectedTaskDefinition$.next(task);
+    return render();
   }
 
   it('shows the task description, prerequisites, outcomes and uploads without student data', async () => {
@@ -127,7 +144,7 @@ describe('Staff task viewer', () => {
     expect(page.querySelector('f-submission-file-upload')).toBeNull();
   });
 
-  it('opens linked content on demand and returns to details for a task without a sheet', async () => {
+  it('keeps Task Sheet selected across linked content, missing sheets and PDFs', async () => {
     definition.contentLink = Object.assign(new UnitContentLink(unit), {
       unitContentSiteId: 9,
       route: '/chart',
@@ -138,16 +155,47 @@ describe('Staff task viewer', () => {
     expect(page.querySelector('f-task-details-view')?.closest('mat-tab-group')).toBeNull();
     expect(page.querySelector('f-unit-content-viewer')).toBeNull();
     tabs[1].click();
-    harness.detectChanges();
-    await harness.fixture.whenStable();
-    harness.detectChanges();
+    await render();
     expect(page.querySelector('f-task-details-view')).toBeNull();
     expect(page.querySelector('f-unit-content-viewer')).not.toBeNull();
     expect(page.querySelector('f-task-sheet-view')?.closest('mat-tab-group')).toBeNull();
 
     await select(new TaskDefinition(unit));
-    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
-    expect(tabs[1].getAttribute('aria-disabled')).toBe('true');
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    expect(tabs[1].getAttribute('aria-disabled')).not.toBe('true');
     expect(page.querySelector('f-unit-content-viewer')).toBeNull();
+    expect(page.querySelector('f-task-sheet-view mat-icon')?.textContent).toContain(
+      'subtitles_off',
+    );
+    expect(page.textContent).toContain('No task sheet available');
+
+    const pdf = new TaskDefinition(unit);
+    pdf.hasTaskSheet = true;
+    pdf.getTaskPDFUrl = () => '/route.pdf';
+    await select(pdf);
+    expect(page.querySelector('f-pdf-viewer')).not.toBeNull();
+    expect(page.textContent).not.toContain('No task sheet available');
+  });
+
+  it('keeps the sheet open when choosing another task via the mobile back link', async () => {
+    unit.taskDefinitionCache.add(definition);
+    unit.taskDefinitionCache.add(
+      Object.assign(new TaskDefinition(unit), {id: 3, abbreviation: 'C', name: 'Draw a map'}),
+    );
+    await harness.navigateByUrl('/units/12/tasks/B');
+    const page = await render();
+    page.querySelectorAll<HTMLElement>('[role="tab"]')[1].click();
+    await render();
+    page.querySelector<HTMLElement>('[aria-label="Back to task list"]').click();
+    const list = await render();
+    const tasks = list.querySelectorAll<HTMLElement>('mat-list-item');
+    Array.from(tasks)
+      .find((task) => task.textContent.includes('Draw a map'))
+      .click();
+    const next = await render();
+    expect(next.querySelector('main')?.textContent).toContain('Draw a map');
+    expect(next.querySelector('f-task-sheet-view')?.textContent).toContain(
+      'No task sheet available',
+    );
   });
 });

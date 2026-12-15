@@ -8,6 +8,7 @@
       class="block h-full"
       mode="all-tasks"
       [selectedTaskDefinition$]="selectedTaskDefinition$"
+      [selectionState]="navigationState()"
       [taskDefinitions]="unit.taskDefinitions"
     />
   </aside>
@@ -20,6 +21,7 @@
           mat-icon-button
           [replaceUrl]="true"
           [routerLink]="['/units', unit.id, 'tasks']"
+          [state]="navigationState()"
         >
           <mat-icon>arrow_back_ios_new</mat-icon>
         </a>
@@ -34,10 +36,7 @@
         [(selectedIndex)]="selectedTab"
       >
         <mat-tab label="Task Details"></mat-tab>
-        <mat-tab
-          label="Task Sheet"
-          [disabled]="!taskDef.hasTaskSheet && !taskDef.hasContentLink"
-        ></mat-tab>
+        <mat-tab label="Task Sheet"></mat-tab>
       </mat-tab-group>
 
       @if (selectedTab() === 0) {
