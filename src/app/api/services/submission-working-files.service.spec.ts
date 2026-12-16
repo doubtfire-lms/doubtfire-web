@@ -26,15 +26,26 @@ describe('SubmissionWorkingFilesService', () => {
     httpMock.verify();
   });
 
-  it('lists the saved files', () => {
+  it('reads the markers from the submission details', () => {
     let result: unknown;
-    service.list(TASK).subscribe((saved) => (result = saved));
+    service.requiredFiles(TASK).subscribe((markers) => (result = markers));
 
-    const request = httpMock.expectOne(BASE);
+    const request = httpMock.expectOne(`${API_URL}/projects/1/task_def_id/2/submission_details`);
     expect(request.request.method).toBe('GET');
-    request.flush({files: [], previous_versions: ['file0']});
+    request.flush({has_pdf: true, required_files: [{key: 'file0', uploaded: true}]});
 
-    expect(result).toEqual({files: [], previous_versions: ['file0']});
+    expect(result).toEqual([{key: 'file0', uploaded: true}]);
+  });
+
+  it('reads no markers when the task has no upload requirements', () => {
+    let result: unknown;
+    service.requiredFiles(TASK).subscribe((markers) => (result = markers));
+
+    httpMock
+      .expectOne(`${API_URL}/projects/1/task_def_id/2/submission_details`)
+      .flush({has_pdf: false});
+
+    expect(result).toEqual([]);
   });
 
   it('uploads one file with progress events', () => {
@@ -46,7 +57,7 @@ describe('SubmissionWorkingFilesService', () => {
     expect(request.request.method).toBe('PUT');
     expect(request.request.reportProgress).toBe(true);
     expect((request.request.body as FormData).get('file')).toBe(file);
-    request.flush({key: 'file0'});
+    request.flush({required_files: []});
 
     expect(types).toContain(HttpEventType.Response);
   });
@@ -66,7 +77,7 @@ describe('SubmissionWorkingFilesService', () => {
 
     const request = httpMock.expectOne(url);
     expect(request.request.method).toBe(method);
-    request.flush({});
+    request.flush({required_files: []});
   });
 
   it('gives the submit address', () => {
