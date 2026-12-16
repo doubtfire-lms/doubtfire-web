@@ -216,6 +216,10 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
           }));
         },
         toJsonFn: (taskDefinition: TaskDefinition) => {
+          // The API rejects grade overrides when flexible dates are disabled.
+          if (!taskDefinition.unit.allowFlexibleDates) {
+            return undefined;
+          }
           return taskDefinition.gradeDueDates.map((gradeDate) => ({
             target_grade: gradeDate.targetGrade,
             target_due_date: gradeDate.targetDueDate

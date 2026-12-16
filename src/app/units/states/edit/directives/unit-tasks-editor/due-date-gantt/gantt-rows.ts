@@ -13,18 +13,19 @@ export interface TaskRow extends GanttItem {
   reference?: {start: Date; target: Date; label: string};
 }
 
-export function createTaskRow(task: TaskDefinition, selectedGrade: GradeDefinition): TaskRow {
-  const grade = selectedGrade.value;
+export function createTaskRow(task: TaskDefinition, selectedGrade?: GradeDefinition): TaskRow {
+  const grade = selectedGrade?.value;
   // Only a grade above the task's minimum gets its own editable dates.
-  const overrideGrade = grade > task.targetGrade ? selectedGrade : undefined;
-  const startOverride = grade >= task.targetGrade ? task.gradeStartDate(grade) : null;
-  const targetOverride = grade >= task.targetGrade ? task.gradeTargetDate(grade) : null;
+  const useGradeDates = grade !== undefined && grade >= task.targetGrade;
+  const overrideGrade = useGradeDates && grade > task.targetGrade ? selectedGrade : undefined;
+  const startOverride = useGradeDates ? task.gradeStartDate(grade) : null;
+  const targetOverride = useGradeDates ? task.gradeTargetDate(grade) : null;
   const defaults = {start: task.startDate, target: task.targetDate};
   const gradeDates = {
     start: startOverride ?? defaults.start,
     target: targetOverride ?? defaults.target,
   };
-  const hasOverride = grade > 0 && !!(startOverride || targetOverride);
+  const hasOverride = useGradeDates && grade > 0 && !!(startOverride || targetOverride);
   const dates = overrideGrade ? gradeDates : defaults;
   const row: TaskRow = {
     id: String(task.id),
@@ -53,7 +54,7 @@ export function createTaskRow(task: TaskDefinition, selectedGrade: GradeDefiniti
   };
   if (overrideGrade && defaults.start && defaults.target) {
     row.reference = {...defaults, label: 'Default dates'};
-  } else if (!overrideGrade && hasOverride) {
+  } else if (selectedGrade && !overrideGrade && hasOverride) {
     // Older tasks can have a separate override at their own minimum grade.
     row.reference = {...gradeDates, label: `${selectedGrade.label} override`};
   }
@@ -88,7 +89,10 @@ export function timelineBounds(unit: Unit, tasks: TaskDefinition[], breaks: Brea
       task.startDate,
       task.targetDate,
       task.dueDate,
-      ...task.gradeDueDates.flatMap((override) => [override.startDate, override.targetDueDate]),
+      ...(unit.allowFlexibleDates ? task.gradeDueDates : []).flatMap((override) => [
+        override.startDate,
+        override.targetDueDate,
+      ]),
     ]),
   ]
     .filter(Boolean)

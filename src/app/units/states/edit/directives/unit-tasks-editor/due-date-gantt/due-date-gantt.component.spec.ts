@@ -14,6 +14,7 @@ describe('DueDateGanttComponent', () => {
 
   beforeEach(() => {
     const unit = new Unit();
+    unit.allowFlexibleDates = true;
     unit.startDate = new Date(2027, 2, 1);
     unit.endDate = new Date(2027, 5, 25);
     pass = new TaskDefinition(unit);
@@ -33,6 +34,30 @@ describe('DueDateGanttComponent', () => {
     component.tasks = [pass, credit];
     component.saving = new Set();
     component.ngOnChanges();
+  });
+
+  it('uses only shared dates and deadlines when flexible dates are disabled', () => {
+    component.selectGrade(component.grades[1]);
+    pass.setGradeTargetDate(1, new Date(2027, 6, 1));
+    credit.setGradeStartDate(1, new Date(2027, 2, 23));
+    component.unit.allowFlexibleDates = false;
+    component.ngOnChanges();
+
+    expect(component.grades).toEqual([]);
+    expect(component.grade).toBeUndefined();
+    expect(component.showDefaultRange).toBe(false);
+    expect(component.end).toBe(getUnixTime(component.unit.endDate));
+    for (const row of component.items as TaskRow[]) {
+      expect(row.dates).toEqual({
+        start: row.task.startDate,
+        target: row.task.targetDate,
+        deadline: row.task.dueDate,
+      });
+      expect(row.overrideGrade).toBeUndefined();
+      expect(row.hasOverride).toBe(false);
+      expect(row.reference).toBeUndefined();
+      expect(component.canEdit(row, 'deadline')).toBe(true);
+    }
   });
 
   it.each([1, 2, 3])('shows the default range in the same row before editing grade %i', (grade) => {

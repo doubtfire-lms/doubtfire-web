@@ -22,6 +22,9 @@ import {CsvUploadModalService} from 'src/app/common/modals/csv-upload-modal/csv-
 import {AlertService} from 'src/app/common/services/alert.service';
 import {TaskDateChange, applyTaskDateChange} from './task-dates';
 
+// A single ungraded column edits every task's default dates.
+type DateColumn = GradeDefinition | undefined;
+
 @Component({
   selector: 'f-unit-task-editor',
   templateUrl: 'unit-task-editor.component.html',
@@ -73,19 +76,14 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     }
   }
 
-  setGradeStartWeekDay(
-    td: TaskDefinition,
-    grade: GradeDefinition,
-    week: number,
-    day: number,
-  ): void {
+  setGradeStartWeekDay(td: TaskDefinition, grade: DateColumn, week: number, day: number): void {
     const date = this.unit.dateForWeekAndDay(week, day);
     if (date) {
       this.setGradeStartDate(td, grade, date);
     }
   }
 
-  setGradeDueWeekDay(td: TaskDefinition, grade: GradeDefinition, week: number, day: number): void {
+  setGradeDueWeekDay(td: TaskDefinition, grade: DateColumn, week: number, day: number): void {
     const date = this.unit.dateForWeekAndDay(week, day);
     if (date) {
       this.setGradeDueDate(td, grade, date);
@@ -98,7 +96,10 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     );
   }
 
-  public get gradeColumns(): GradeDefinition[] {
+  public get gradeColumns(): DateColumn[] {
+    if (!this.unit.allowFlexibleDates) {
+      return [undefined];
+    }
     return this.unit.gradeDefinitions.filter((definition) => definition.value >= 0);
   }
 
@@ -109,11 +110,11 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     ];
   }
 
-  public gradeColumnId(grade: GradeDefinition): string {
-    return `grade-${grade.value}`;
+  public gradeColumnId(grade: DateColumn): string {
+    return grade ? `grade-${grade.value}` : 'dates';
   }
 
-  isStartAfterTarget(td: TaskDefinition, grade: GradeDefinition): boolean {
+  isStartAfterTarget(td: TaskDefinition, grade: DateColumn): boolean {
     const start = this.getGradeStartDate(td, grade);
     const target = this.getGradeDueDate(td, grade);
     if (!start || !target) {
@@ -122,31 +123,31 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     return new Date(start).getTime() > new Date(target).getTime();
   }
 
-  getGradeStartDate(td: TaskDefinition, grade: GradeDefinition): Date | null {
-    return grade.value === td.targetGrade
+  getGradeStartDate(td: TaskDefinition, grade: DateColumn): Date | null {
+    return !grade || grade.value === td.targetGrade
       ? td.startDate
       : (td.gradeStartDate(grade.value) ?? td.startDate);
   }
 
-  isFallbackStartDate(td: TaskDefinition, grade: GradeDefinition): boolean {
-    return grade.value !== td.targetGrade && !td.gradeStartDate(grade.value);
+  isFallbackStartDate(td: TaskDefinition, grade: DateColumn): boolean {
+    return !!grade && grade.value !== td.targetGrade && !td.gradeStartDate(grade.value);
   }
 
-  setGradeStartDate(td: TaskDefinition, grade: GradeDefinition, value: Date | null): void {
+  setGradeStartDate(td: TaskDefinition, grade: DateColumn, value: Date | null): void {
     this.saveDateChange({task: td, grade, field: 'start', value});
   }
 
-  getGradeDueDate(td: TaskDefinition, grade: GradeDefinition): Date | null {
-    return grade.value === td.targetGrade
+  getGradeDueDate(td: TaskDefinition, grade: DateColumn): Date | null {
+    return !grade || grade.value === td.targetGrade
       ? td.targetDate
       : (td.gradeTargetDate(grade.value) ?? td.targetDate);
   }
 
-  isFallbackTargetDate(td: TaskDefinition, grade: GradeDefinition): boolean {
-    return grade.value !== td.targetGrade && !td.gradeTargetDate(grade.value);
+  isFallbackTargetDate(td: TaskDefinition, grade: DateColumn): boolean {
+    return !!grade && grade.value !== td.targetGrade && !td.gradeTargetDate(grade.value);
   }
 
-  setGradeDueDate(td: TaskDefinition, grade: GradeDefinition, value: Date | null): void {
+  setGradeDueDate(td: TaskDefinition, grade: DateColumn, value: Date | null): void {
     this.saveDateChange({task: td, grade, field: 'target', value});
   }
 

@@ -30,316 +30,322 @@
     </div>
   </div>
   <div class="my-2 flex w-full items-center justify-end gap-2">
-    @if (unit.allowFlexibleDates) {
-      <button mat-raised-button (click)="manageDueDates = !manageDueDates">Manage Due Dates</button>
-    }
+    <button mat-raised-button (click)="manageDueDates = !manageDueDates">Manage Due Dates</button>
     <button color="primary" mat-raised-button (click)="createTaskDefinition()">Add Task</button>
   </div>
 
-  @if (unit.allowFlexibleDates) {
-    @if (manageDueDates) {
-      <br />
-      <mat-divider class="my-3"></mat-divider>
-      <br />
-      <div>
-        <h3>Manage Target Dates</h3>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          @if (dueDateMode === 'gantt') {
-            <p class="max-w-[100ch] min-w-64 flex-1">
-              Drag a bar to move it or an end to resize it. At or below a task’s minimum grade, edit
-              defaults and drag the feedback clock. Above it, edits affect only the selected grade.
-              Grey bars show defaults.
-            </p>
-          } @else {
-            <p class="min-w-64 flex-1">
-              The task's minimum grade shows its default dates. Faded dates in higher grades inherit
-              those defaults; changing one creates an override. Defaults are also in the task's Due
-              Dates section.
-            </p>
-          }
-          <mat-button-toggle-group
-            aria-label="Date entry mode"
-            hideSingleSelectionIndicator
-            [(ngModel)]="dueDateMode"
-          >
-            <mat-button-toggle value="date">Dates</mat-button-toggle>
-            <mat-button-toggle value="weekDay">Week &amp; Day</mat-button-toggle>
-            <mat-button-toggle value="gantt">Gantt</mat-button-toggle>
-          </mat-button-toggle-group>
-        </div>
+  @if (manageDueDates) {
+    <br />
+    <mat-divider class="my-3"></mat-divider>
+    <br />
+    <div>
+      <h3>Manage Target Dates</h3>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        @if (!unit.allowFlexibleDates) {
+          <p class="min-w-64 flex-1">
+            @if (dueDateMode === 'gantt') {
+              Drag a bar to move it, an end to resize it, or the clock to set the feedback deadline.
+            } @else {
+              Set the start date, target date and feedback deadline for each task.
+            }
+          </p>
+        } @else if (dueDateMode === 'gantt') {
+          <p class="max-w-[100ch] min-w-64 flex-1">
+            Drag a bar to move it or an end to resize it. At or below a task’s minimum grade, edit
+            defaults and drag the feedback clock. Above it, edits affect only the selected grade.
+            Grey bars show defaults.
+          </p>
+        } @else {
+          <p class="min-w-64 flex-1">
+            The task's minimum grade shows its default dates. Faded dates in higher grades inherit
+            those defaults; changing one creates an override. Defaults are also in the task's Due
+            Dates section.
+          </p>
+        }
+        <mat-button-toggle-group
+          aria-label="Date entry mode"
+          hideSingleSelectionIndicator
+          [(ngModel)]="dueDateMode"
+        >
+          <mat-button-toggle value="date">Dates</mat-button-toggle>
+          <mat-button-toggle value="weekDay">Week &amp; Day</mat-button-toggle>
+          <mat-button-toggle value="gantt">Gantt</mat-button-toggle>
+        </mat-button-toggle-group>
       </div>
-      @if (dueDateMode === 'gantt') {
-        <f-due-date-gantt
-          [saving]="savingDates"
-          [tasks]="taskDefinitionSource.filteredData"
-          [unit]="unit"
-          (dateChange)="saveDateChange($event)"
-        ></f-due-date-gantt>
-      } @else {
-        <table class="mat-elevation-z0 mt-3.5 w-full" mat-table [dataSource]="taskDefinitionSource">
-          <ng-container matColumnDef="taskDefinition">
-            <th *matHeaderCellDef mat-header-cell>Task</th>
-            <td *matCellDef="let td" class="w-fit whitespace-nowrap" mat-cell>
-              {{ td.abbreviation }} {{ td.name }}
-            </td>
-          </ng-container>
+    </div>
+    @if (dueDateMode === 'gantt') {
+      <f-due-date-gantt
+        [saving]="savingDates"
+        [tasks]="taskDefinitionSource.filteredData"
+        [unit]="unit"
+        (dateChange)="saveDateChange($event)"
+      ></f-due-date-gantt>
+    } @else {
+      <table class="mat-elevation-z0 mt-3.5 w-full" mat-table [dataSource]="taskDefinitionSource">
+        <ng-container matColumnDef="taskDefinition">
+          <th *matHeaderCellDef mat-header-cell>Task</th>
+          <td *matCellDef="let td" class="w-fit whitespace-nowrap" mat-cell>
+            {{ td.abbreviation }} {{ td.name }}
+          </td>
+        </ng-container>
 
-          @for (grade of gradeColumns; track grade.value) {
-            <ng-container [matColumnDef]="gradeColumnId(grade)">
-              <th *matHeaderCellDef class="w-40 text-center" mat-header-cell>
+        @for (grade of gradeColumns; track gradeColumnId(grade)) {
+          <ng-container [matColumnDef]="gradeColumnId(grade)">
+            <th *matHeaderCellDef mat-header-cell [class.w-40]="!!grade">
+              @if (grade) {
                 <div class="flex w-full justify-center">
                   <f-grade-icon [grade]="grade.value" [unit]="unit"></f-grade-icon>
                 </div>
-              </th>
-              <td *matCellDef="let td" class="align-top" mat-cell>
-                @if (grade.value >= td.targetGrade) {
-                  <div class="flex flex-col gap-1">
-                    @if (grade.value === td.targetGrade && hasMinimumGradeDateOverride(td)) {
-                      <mat-card appearance="outlined" class="mt-5 w-[265px]">
-                        <mat-card-header>
-                          <mat-card-title>{{ grade.label }} date override</mat-card-title>
-                          <mat-card-subtitle>
-                            Used when students have no planned date
-                          </mat-card-subtitle>
-                        </mat-card-header>
-                        <mat-card-content>
-                          @if (td.gradeStartDate(grade.value)) {
-                            <p>Start: {{ td.gradeStartDate(grade.value) | date: 'd MMM y' }}</p>
-                          }
-                          @if (td.gradeTargetDate(grade.value)) {
-                            <p>Target: {{ td.gradeTargetDate(grade.value) | date: 'd MMM y' }}</p>
-                          }
-                        </mat-card-content>
-                        <mat-card-actions class="flex justify-center">
-                          <button
-                            color="primary"
-                            mat-button
-                            (click)="clearMinimumGradeDateOverride(td)"
-                          >
-                            Use default dates
-                          </button>
-                        </mat-card-actions>
-                      </mat-card>
-                    }
-                    @if (dueDateMode === 'date') {
-                      <mat-form-field
-                        appearance="outline"
-                        class="flex w-[250px] items-center justify-center pt-[22px]"
+              } @else {
+                Task dates
+              }
+            </th>
+            <td *matCellDef="let td" class="align-top" mat-cell>
+              @if (!grade || grade.value >= td.targetGrade) {
+                @let isDefault = !grade || grade.value === td.targetGrade;
+                <div
+                  class="flex gap-1"
+                  [ngClass]="grade ? 'flex-col' : 'flex-wrap gap-x-4 pt-[22px]'"
+                >
+                  @if (grade && isDefault && hasMinimumGradeDateOverride(td)) {
+                    <mat-card appearance="outlined" class="mt-5 w-[265px]">
+                      <mat-card-header>
+                        <mat-card-title>{{ grade.label }} date override</mat-card-title>
+                        <mat-card-subtitle>
+                          Used when students have no planned date
+                        </mat-card-subtitle>
+                      </mat-card-header>
+                      <mat-card-content>
+                        @if (td.gradeStartDate(grade.value)) {
+                          <p>Start: {{ td.gradeStartDate(grade.value) | date: 'd MMM y' }}</p>
+                        }
+                        @if (td.gradeTargetDate(grade.value)) {
+                          <p>Target: {{ td.gradeTargetDate(grade.value) | date: 'd MMM y' }}</p>
+                        }
+                      </mat-card-content>
+                      <mat-card-actions class="flex justify-center">
+                        <button
+                          color="primary"
+                          mat-button
+                          (click)="clearMinimumGradeDateOverride(td)"
+                        >
+                          Use default dates
+                        </button>
+                      </mat-card-actions>
+                    </mat-card>
+                  }
+                  @if (dueDateMode === 'date') {
+                    <mat-form-field
+                      appearance="outline"
+                      class="flex w-[250px] items-center justify-center"
+                      [ngClass]="{
+                        'pt-[22px]': !!grade,
+                        'date-error': isStartAfterTarget(td, grade),
+                      }"
+                    >
+                      <mat-label> Start Date </mat-label>
+                      <input
+                        matInput
+                        placeholder="Select date"
+                        [matDatepicker]="dpStart"
                         [ngClass]="{
-                          'date-error': isStartAfterTarget(td, grade),
+                          'fallback-date': isFallbackStartDate(td, grade),
                         }"
-                      >
-                        <mat-label> Start Date </mat-label>
-                        <input
-                          matInput
-                          placeholder="Select date"
-                          [matDatepicker]="dpStart"
-                          [ngClass]="{
-                            'fallback-date': isFallbackStartDate(td, grade),
-                          }"
-                          [ngModel]="getGradeStartDate(td, grade)"
-                          (ngModelChange)="setGradeStartDate(td, grade, $event)"
-                        />
-                        <mat-hint align="end">
-                          Week {{ weekOf(getGradeStartDate(td, grade)) }}
-                          {{ getGradeStartDate(td, grade) | date: 'EEE' }}
+                        [ngModel]="getGradeStartDate(td, grade)"
+                        (ngModelChange)="setGradeStartDate(td, grade, $event)"
+                      />
+                      <mat-hint align="end">
+                        Week {{ weekOf(getGradeStartDate(td, grade)) }}
+                        {{ getGradeStartDate(td, grade) | date: 'EEE' }}
+                      </mat-hint>
+                      <mat-datepicker-toggle matSuffix [for]="dpStart"></mat-datepicker-toggle>
+                      <mat-datepicker #dpStart></mat-datepicker>
+                    </mat-form-field>
+                    <mat-form-field
+                      appearance="outline"
+                      class="flex w-[250px] items-center justify-center"
+                      [ngClass]="{
+                        'date-error': isStartAfterTarget(td, grade),
+                      }"
+                    >
+                      <mat-label> Target Date </mat-label>
+                      <input
+                        matInput
+                        placeholder="Select date"
+                        [matDatepicker]="dpTarget"
+                        [ngClass]="{
+                          'fallback-date': isFallbackTargetDate(td, grade),
+                        }"
+                        [ngModel]="getGradeDueDate(td, grade)"
+                        (ngModelChange)="setGradeDueDate(td, grade, $event)"
+                      />
+                      @if (isStartAfterTarget(td, grade)) {
+                        <mat-hint class="text-red-500">
+                          Target date must be after start date
                         </mat-hint>
-                        <mat-datepicker-toggle matSuffix [for]="dpStart"></mat-datepicker-toggle>
-                        <mat-datepicker #dpStart></mat-datepicker>
-                      </mat-form-field>
+                      }
+                      <mat-hint align="end">
+                        Week {{ weekOf(getGradeDueDate(td, grade)) }}
+                        {{ getGradeDueDate(td, grade) | date: 'EEE' }}
+                      </mat-hint>
+                      <mat-datepicker-toggle matSuffix [for]="dpTarget"></mat-datepicker-toggle>
+                      <mat-datepicker #dpTarget></mat-datepicker>
+                    </mat-form-field>
+                    @if (isDefault) {
                       <mat-form-field
                         appearance="outline"
                         class="flex w-[250px] items-center justify-center"
-                        [ngClass]="{
-                          'date-error': isStartAfterTarget(td, grade),
-                        }"
                       >
-                        <mat-label> Target Date </mat-label>
+                        <mat-label> Feedback Deadline </mat-label>
                         <input
                           matInput
                           placeholder="Select date"
-                          [matDatepicker]="dpTarget"
-                          [ngClass]="{
-                            'fallback-date': isFallbackTargetDate(td, grade),
-                          }"
-                          [ngModel]="getGradeDueDate(td, grade)"
-                          (ngModelChange)="setGradeDueDate(td, grade, $event)"
+                          [matDatepicker]="dpDeadline"
+                          [ngModel]="td.dueDate"
+                          (ngModelChange)="setFeedbackDeadline(td, $event)"
                         />
-                        @if (isStartAfterTarget(td, grade)) {
-                          <mat-hint class="text-red-500">
-                            Target date must be after start date
-                          </mat-hint>
-                        }
                         <mat-hint align="end">
-                          Week {{ weekOf(getGradeDueDate(td, grade)) }}
-                          {{ getGradeDueDate(td, grade) | date: 'EEE' }}
+                          Week {{ weekOf(td.dueDate) }} {{ td.dueDate | date: 'EEE' }}
                         </mat-hint>
-                        <mat-datepicker-toggle matSuffix [for]="dpTarget"></mat-datepicker-toggle>
-                        <mat-datepicker #dpTarget></mat-datepicker>
+                        <mat-datepicker-toggle matSuffix [for]="dpDeadline"></mat-datepicker-toggle>
+                        <mat-datepicker #dpDeadline></mat-datepicker>
                       </mat-form-field>
-                      @if (grade.value === td.targetGrade) {
-                        <mat-form-field
-                          appearance="outline"
-                          class="flex w-[250px] items-center justify-center"
-                        >
-                          <mat-label> Feedback Deadline </mat-label>
-                          <input
-                            matInput
-                            placeholder="Select date"
-                            [matDatepicker]="dpDeadline"
-                            [ngModel]="td.dueDate"
-                            (ngModelChange)="setFeedbackDeadline(td, $event)"
-                          />
-                          <mat-hint align="end">
-                            Week {{ weekOf(td.dueDate) }} {{ td.dueDate | date: 'EEE' }}
-                          </mat-hint>
-                          <mat-datepicker-toggle
-                            matSuffix
-                            [for]="dpDeadline"
-                          ></mat-datepicker-toggle>
-                          <mat-datepicker #dpDeadline></mat-datepicker>
-                        </mat-form-field>
-                      }
-                    } @else {
-                      <div
-                        class="flex w-[265px] gap-2 pt-[22px]"
-                        [ngClass]="{
-                          'date-error': isStartAfterTarget(td, grade),
-                          'fallback-date': isFallbackStartDate(td, grade),
-                        }"
-                      >
-                        <mat-form-field appearance="outline" class="w-[150px] shrink-0">
-                          <mat-label> Start Week </mat-label>
-                          <mat-select
-                            [ngModel]="weekOf(getGradeStartDate(td, grade))"
-                            (ngModelChange)="
-                              setGradeStartWeekDay(
-                                td,
-                                grade,
-                                $event,
-                                dayOf(getGradeStartDate(td, grade))
-                              )
-                            "
-                          >
-                            @for (week of weekOptions; track week) {
-                              <mat-option [value]="week">{{ week }}</mat-option>
-                            }
-                          </mat-select>
-                        </mat-form-field>
-                        <mat-form-field appearance="outline" class="min-w-0 flex-1">
-                          <mat-label> Day </mat-label>
-                          <mat-select
-                            [ngModel]="dayOf(getGradeStartDate(td, grade))"
-                            (ngModelChange)="
-                              setGradeStartWeekDay(
-                                td,
-                                grade,
-                                weekOf(getGradeStartDate(td, grade)),
-                                $event
-                              )
-                            "
-                          >
-                            @for (day of weekDays; track day.value) {
-                              <mat-option [value]="day.value">{{ day.label }}</mat-option>
-                            }
-                          </mat-select>
-                          <mat-hint align="end">
-                            {{ getGradeStartDate(td, grade) | date: 'd MMM' }}
-                          </mat-hint>
-                        </mat-form-field>
-                      </div>
-                      <div
-                        class="flex w-[265px] gap-2"
-                        [ngClass]="{
-                          'date-error': isStartAfterTarget(td, grade),
-                          'fallback-date': isFallbackTargetDate(td, grade),
-                        }"
-                      >
-                        <mat-form-field appearance="outline" class="w-[150px] shrink-0">
-                          <mat-label> Target Week </mat-label>
-                          <mat-select
-                            [ngModel]="weekOf(getGradeDueDate(td, grade))"
-                            (ngModelChange)="
-                              setGradeDueWeekDay(
-                                td,
-                                grade,
-                                $event,
-                                dayOf(getGradeDueDate(td, grade))
-                              )
-                            "
-                          >
-                            @for (week of weekOptions; track week) {
-                              <mat-option [value]="week">{{ week }}</mat-option>
-                            }
-                          </mat-select>
-                          @if (isStartAfterTarget(td, grade)) {
-                            <mat-hint class="text-red-500">Before start</mat-hint>
-                          }
-                        </mat-form-field>
-                        <mat-form-field appearance="outline" class="min-w-0 flex-1">
-                          <mat-label> Day </mat-label>
-                          <mat-select
-                            [ngModel]="dayOf(getGradeDueDate(td, grade))"
-                            (ngModelChange)="
-                              setGradeDueWeekDay(
-                                td,
-                                grade,
-                                weekOf(getGradeDueDate(td, grade)),
-                                $event
-                              )
-                            "
-                          >
-                            @for (day of weekDays; track day.value) {
-                              <mat-option [value]="day.value">{{ day.label }}</mat-option>
-                            }
-                          </mat-select>
-                          <mat-hint align="end">
-                            {{ getGradeDueDate(td, grade) | date: 'd MMM' }}
-                          </mat-hint>
-                        </mat-form-field>
-                      </div>
-                      @if (grade.value === td.targetGrade) {
-                        <div class="flex w-[265px] gap-2">
-                          <mat-form-field appearance="outline" class="w-[150px] shrink-0">
-                            <mat-label> Deadline Week </mat-label>
-                            <mat-select
-                              [ngModel]="weekOf(td.dueDate)"
-                              (ngModelChange)="
-                                setFeedbackDeadlineWeekDay(td, $event, dayOf(td.dueDate))
-                              "
-                            >
-                              @for (week of weekOptions; track week) {
-                                <mat-option [value]="week">{{ week }}</mat-option>
-                              }
-                            </mat-select>
-                          </mat-form-field>
-                          <mat-form-field appearance="outline" class="min-w-0 flex-1">
-                            <mat-label> Day </mat-label>
-                            <mat-select
-                              [ngModel]="dayOf(td.dueDate)"
-                              (ngModelChange)="
-                                setFeedbackDeadlineWeekDay(td, weekOf(td.dueDate), $event)
-                              "
-                            >
-                              @for (day of weekDays; track day.value) {
-                                <mat-option [value]="day.value">{{ day.label }}</mat-option>
-                              }
-                            </mat-select>
-                            <mat-hint align="end">{{ td.dueDate | date: 'd MMM' }}</mat-hint>
-                          </mat-form-field>
-                        </div>
-                      }
                     }
-                  </div>
-                }
-              </td>
-            </ng-container>
-          }
+                  } @else {
+                    <div
+                      class="flex w-[265px] gap-2"
+                      [ngClass]="{
+                        'pt-[22px]': !!grade,
+                        'date-error': isStartAfterTarget(td, grade),
+                        'fallback-date': isFallbackStartDate(td, grade),
+                      }"
+                    >
+                      <mat-form-field appearance="outline" class="w-[150px] shrink-0">
+                        <mat-label> Start Week </mat-label>
+                        <mat-select
+                          [ngModel]="weekOf(getGradeStartDate(td, grade))"
+                          (ngModelChange)="
+                            setGradeStartWeekDay(
+                              td,
+                              grade,
+                              $event,
+                              dayOf(getGradeStartDate(td, grade))
+                            )
+                          "
+                        >
+                          @for (week of weekOptions; track week) {
+                            <mat-option [value]="week">{{ week }}</mat-option>
+                          }
+                        </mat-select>
+                      </mat-form-field>
+                      <mat-form-field appearance="outline" class="min-w-0 flex-1">
+                        <mat-label> Day </mat-label>
+                        <mat-select
+                          [ngModel]="dayOf(getGradeStartDate(td, grade))"
+                          (ngModelChange)="
+                            setGradeStartWeekDay(
+                              td,
+                              grade,
+                              weekOf(getGradeStartDate(td, grade)),
+                              $event
+                            )
+                          "
+                        >
+                          @for (day of weekDays; track day.value) {
+                            <mat-option [value]="day.value">{{ day.label }}</mat-option>
+                          }
+                        </mat-select>
+                        <mat-hint align="end">
+                          {{ getGradeStartDate(td, grade) | date: 'd MMM' }}
+                        </mat-hint>
+                      </mat-form-field>
+                    </div>
+                    <div
+                      class="flex w-[265px] gap-2"
+                      [ngClass]="{
+                        'date-error': isStartAfterTarget(td, grade),
+                        'fallback-date': isFallbackTargetDate(td, grade),
+                      }"
+                    >
+                      <mat-form-field appearance="outline" class="w-[150px] shrink-0">
+                        <mat-label> Target Week </mat-label>
+                        <mat-select
+                          [ngModel]="weekOf(getGradeDueDate(td, grade))"
+                          (ngModelChange)="
+                            setGradeDueWeekDay(td, grade, $event, dayOf(getGradeDueDate(td, grade)))
+                          "
+                        >
+                          @for (week of weekOptions; track week) {
+                            <mat-option [value]="week">{{ week }}</mat-option>
+                          }
+                        </mat-select>
+                        @if (isStartAfterTarget(td, grade)) {
+                          <mat-hint class="text-red-500">Before start</mat-hint>
+                        }
+                      </mat-form-field>
+                      <mat-form-field appearance="outline" class="min-w-0 flex-1">
+                        <mat-label> Day </mat-label>
+                        <mat-select
+                          [ngModel]="dayOf(getGradeDueDate(td, grade))"
+                          (ngModelChange)="
+                            setGradeDueWeekDay(
+                              td,
+                              grade,
+                              weekOf(getGradeDueDate(td, grade)),
+                              $event
+                            )
+                          "
+                        >
+                          @for (day of weekDays; track day.value) {
+                            <mat-option [value]="day.value">{{ day.label }}</mat-option>
+                          }
+                        </mat-select>
+                        <mat-hint align="end">
+                          {{ getGradeDueDate(td, grade) | date: 'd MMM' }}
+                        </mat-hint>
+                      </mat-form-field>
+                    </div>
+                    @if (isDefault) {
+                      <div class="flex w-[265px] gap-2">
+                        <mat-form-field appearance="outline" class="w-[150px] shrink-0">
+                          <mat-label> Deadline Week </mat-label>
+                          <mat-select
+                            [ngModel]="weekOf(td.dueDate)"
+                            (ngModelChange)="
+                              setFeedbackDeadlineWeekDay(td, $event, dayOf(td.dueDate))
+                            "
+                          >
+                            @for (week of weekOptions; track week) {
+                              <mat-option [value]="week">{{ week }}</mat-option>
+                            }
+                          </mat-select>
+                        </mat-form-field>
+                        <mat-form-field appearance="outline" class="min-w-0 flex-1">
+                          <mat-label> Day </mat-label>
+                          <mat-select
+                            [ngModel]="dayOf(td.dueDate)"
+                            (ngModelChange)="
+                              setFeedbackDeadlineWeekDay(td, weekOf(td.dueDate), $event)
+                            "
+                          >
+                            @for (day of weekDays; track day.value) {
+                              <mat-option [value]="day.value">{{ day.label }}</mat-option>
+                            }
+                          </mat-select>
+                          <mat-hint align="end">{{ td.dueDate | date: 'd MMM' }}</mat-hint>
+                        </mat-form-field>
+                      </div>
+                    }
+                  }
+                </div>
+              }
+            </td>
+          </ng-container>
+        }
 
-          <tr *matHeaderRowDef="dueDateColumns" mat-header-row></tr>
-          <tr *matRowDef="let row; columns: dueDateColumns" mat-row></tr>
-        </table>
-      }
+        <tr *matHeaderRowDef="dueDateColumns" mat-header-row></tr>
+        <tr *matRowDef="let row; columns: dueDateColumns" mat-row></tr>
+      </table>
     }
   }
 

@@ -1,13 +1,15 @@
 <div class="@container my-3 flex flex-wrap items-center gap-4">
   <div class="flex flex-wrap items-center gap-4 @7xl:flex-1">
-    <mat-form-field appearance="outline" class="w-52" subscriptSizing="dynamic">
-      <mat-label>Target grade</mat-label>
-      <mat-select [value]="grade" (selectionChange)="selectGrade($event.value)">
-        @for (option of grades; track option.value) {
-          <mat-option [value]="option">{{ option.label }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
+    @if (grade) {
+      <mat-form-field appearance="outline" class="w-52" subscriptSizing="dynamic">
+        <mat-label>Target grade</mat-label>
+        <mat-select [value]="grade" (selectionChange)="selectGrade($event.value)">
+          @for (option of grades; track option.value) {
+            <mat-option [value]="option">{{ option.label }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
     <mat-slide-toggle [(ngModel)]="showDatesColumn">Show Task Dates</mat-slide-toggle>
   </div>
   <div

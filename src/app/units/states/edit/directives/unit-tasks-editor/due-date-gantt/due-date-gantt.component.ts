@@ -67,7 +67,7 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
   });
 
   grades: GradeDefinition[];
-  grade: GradeDefinition;
+  grade?: GradeDefinition;
   showDefaultRange: boolean;
   showDatesColumn = true;
   items: GanttItem[] = [];
@@ -99,7 +99,9 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
   }
 
   ngOnChanges(): void {
-    this.grades = this.unit.gradeDefinitions.filter((grade) => grade.value >= 0);
+    this.grades = this.unit.allowFlexibleDates
+      ? this.unit.gradeDefinitions.filter((grade) => grade.value >= 0)
+      : [];
     const selected = this.grades.find((grade) => grade.value === this.grade?.value);
     this.selectGrade(selected ?? this.grades[0]);
   }
@@ -108,7 +110,7 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
     this.fitObserver?.disconnect();
   }
 
-  selectGrade(grade: GradeDefinition): void {
+  selectGrade(grade?: GradeDefinition): void {
     this.grade = grade;
     this.buildRows();
   }
