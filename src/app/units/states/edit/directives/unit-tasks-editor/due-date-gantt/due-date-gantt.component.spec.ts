@@ -4,7 +4,8 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {TeachingPeriod, TeachingPeriodBreak} from 'src/app/api/models/teaching-period';
 import {Unit} from 'src/app/api/models/unit';
-import {DueDateGanttComponent, TaskRow} from './due-date-gantt.component';
+import {DueDateGanttComponent} from './due-date-gantt.component';
+import {TaskRow} from './gantt-rows';
 
 describe('DueDateGanttComponent', () => {
   let component: DueDateGanttComponent;
@@ -308,8 +309,9 @@ describe('DueDateGanttComponent', () => {
         unitWidth,
       } as GanttView;
       const row = component.items[0] as TaskRow;
+      const dayOfMonth = {start: 2, target: 7, deadline: 21};
       for (const field of ['start', 'target', 'deadline'] as const) {
-        const original = new Date(2027, 2, field === 'start' ? 2 : field === 'target' ? 7 : 21);
+        const original = new Date(2027, 2, dayOfMonth[field]);
         const snap = (days: number) =>
           component.snappedDate(row, field, original, days * unitWidth, view);
         expect(snap(-0.49)).toEqual(original);

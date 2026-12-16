@@ -84,7 +84,6 @@
   <div class="mb-4 overflow-hidden rounded-lg border border-slate-200">
     <ngx-gantt
       #chart
-      class="[&_.column-resize-handle]:hidden [&_.drag-handles]:top-0! [&_.drag-handles]:h-full! [&_.drag-handles]:bg-transparent! [&_.drag-handles]:shadow-none! [&_.gantt-bar]:top-1.25! [&_.gantt-bar]:bg-transparent! [&_.gantt-bar-active]:z-3! [&_.gantt-bar-draggable-drag]:transform-none! [&_.gantt-bar-layer]:pointer-events-none [&_.gantt-bar-layer]:-top-px! [&_.gantt-bar-layer]:left-1/2! [&_.gantt-bar-layer]:z-2! [&_.gantt-bar-layer]:h-6! [&_.gantt-bar-layer]:w-[calc(100%-var(--day-width)+14px)]! [&_.gantt-bar-layer]:min-w-9 [&_.gantt-bar-layer]:-translate-x-1/2 [&_.gantt-calendar-today-overlay]:hidden [&_.gantt-scrollbar_.h-100]:h-full! [&_.handle]:pointer-events-auto [&_.handle]:w-3.5! [&_.handle]:transform-none! [&_.handle]:rounded-sm [&_.handle]:bg-white [&_.handle]:shadow-sm [&_.table-resize-handle]:hidden"
       [async]="false"
       [baselineItems]="baselineItems"
       [disabledLoadOnScroll]="true"
@@ -153,17 +152,10 @@
                     @let date = pending ?? row.dates[field.key];
                     @let inherited = row.inherited[field.key];
                     @let overridden = row.overrideGrade && field.key !== 'deadline' && !inherited;
+                    @let overrideLabel = overridden ? ' (' + grade.label + ' override)' : '';
+                    @let suffix = inherited ? ' (inherited)' : overrideLabel;
                     @let label =
-                      row.title +
-                      ' ' +
-                      field.label +
-                      ' ' +
-                      (date | date: 'EEE d MMM y') +
-                      (inherited
-                        ? ' (inherited)'
-                        : overridden
-                          ? ' (' + grade.label + ' override)'
-                          : '');
+                      row.title + ' ' + field.label + ' ' + (date | date: 'EEE d MMM y') + suffix;
                     <span class="relative">
                       <button
                         class="flex h-6 w-full items-center gap-0.5 rounded px-0.5 whitespace-nowrap enabled:hover:bg-sky-100 enabled:hover:underline disabled:cursor-default disabled:text-slate-500"
@@ -235,8 +227,8 @@
       </ng-template>
       <ng-template #baseline let-baseline="item">
         @let row = baseline.row;
-        @let target =
-          preview?.row === row ? (preview.dates.target ?? row.dates.target) : row.dates.target;
+        @let pendingTarget = preview?.row === row ? preview.dates.target : null;
+        @let target = pendingTarget ?? row.dates.target;
         <div
           class="absolute bottom-0 select-none"
           [class.opacity-50]="saving.has(row.task.id)"

@@ -22,7 +22,7 @@ import {
 import {CsvUploadModalService} from 'src/app/common/modals/csv-upload-modal/csv-upload-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {AddModuleTaskDialogComponent} from './add-module-task-dialog/add-module-task-dialog.component';
-import {TaskDateChange} from './due-date-gantt/due-date-gantt.component';
+import {TaskDateChange, applyTaskDateChange} from './task-dates';
 
 @Component({
   selector: 'f-unit-task-editor',
@@ -173,7 +173,7 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
       dueDate: task.dueDate,
       gradeDueDates: task.gradeDueDates.map((dates) => ({...dates})),
     };
-    this.applyDateChange(change);
+    applyTaskDateChange(change);
     this.savingDates.add(task.id);
     this.saveTaskDefinition(task, () => Object.assign(task, previous)).add(() => {
       this.savingDates.delete(task.id);
@@ -181,51 +181,6 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
       this.dueDateSource.data = [...this.dueDateSource.data];
       this.changeDetector.markForCheck();
     });
-  }
-
-  private applyDateChange({task, field, grade, value}: TaskDateChange): void {
-    const gradeValue = grade?.value ?? task.targetGrade;
-    switch (field) {
-      case 'range':
-        this.applyStartDate(task, gradeValue, value.start);
-        this.applyTargetDate(task, gradeValue, value.target);
-        break;
-      case 'start':
-        this.applyStartDate(task, gradeValue, value);
-        break;
-      case 'target':
-        this.applyTargetDate(task, gradeValue, value);
-        break;
-      case 'deadline':
-        task.dueDate = value;
-        break;
-      case 'reset':
-        task.setGradeStartDate(gradeValue, null);
-        task.setGradeTargetDate(gradeValue, null);
-        break;
-    }
-  }
-
-  private applyStartDate(task: TaskDefinition, grade: number, value: Date | null): void {
-    if (grade !== task.targetGrade) {
-      task.setGradeStartDate(grade, value);
-      return;
-    }
-    task.startDate = value;
-    if (grade > 0 && task.gradeStartDate(grade)) {
-      task.setGradeStartDate(grade, null);
-    }
-  }
-
-  private applyTargetDate(task: TaskDefinition, grade: number, value: Date | null): void {
-    if (grade !== task.targetGrade) {
-      task.setGradeTargetDate(grade, value);
-      return;
-    }
-    task.targetDate = value;
-    if (grade > 0 && task.gradeTargetDate(grade)) {
-      task.setGradeTargetDate(grade, null);
-    }
   }
 
   constructor(
