@@ -12,10 +12,11 @@ import {
   SimpleChanges,
 } from '@angular/core';
 import {MatDialog} from '@angular/material/dialog';
-import {Subscription, firstValueFrom} from 'rxjs';
+import {Observable, Subscription, firstValueFrom} from 'rxjs';
 import {Task} from 'src/app/api/models/task';
 import {
-  SubmissionWorkingFile,
+  RequiredFileMarker,
+  RequiredFiles,
   SubmissionWorkingFilesService,
 } from 'src/app/api/services/submission-working-files.service';
 import {
@@ -48,7 +49,11 @@ export interface SubmissionFileRow {
   icon: string;
   accept: string;
   extensions: readonly string[];
+  /** The chosen file, while it's in the browser (saved files only have their details). */
   file: File | null;
+  /** Name and size of the row's file, whether chosen here or saved on the server. */
+  fileName: string | null;
+  fileSize: number | null;
   previewUrl: string | null;
   invalid: boolean;
   /** True when the rejected file was over the size limit (otherwise it was the wrong type). */
@@ -70,6 +75,10 @@ export interface SubmissionFileRow {
   uploadProgress: number | null;
   /** Saved files only: why the last save, removal or restore failed. */
   uploadError: string | null;
+  /** Saved files only: the server's answer to whether the file differs from the last submission. */
+  changedSinceSubmission: boolean | null;
+  /** The tutor asked for this file to be replaced (Fix and Resubmit). */
+  fixRequested: boolean;
 }
 
 interface UploadingInfo {
@@ -177,17 +186,42 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   }
 
   public get selectedCount(): number {
-    return this.rows.filter((row) => row.file).length;
+    return this.rows.filter((row) => this.hasFile(row)).length;
   }
 
   public get isReady(): boolean {
     return (
       this.rows.length > 0 &&
-      this.rows.every((row) => row.file) &&
+      this.rows.every((row) => this.hasFile(row)) &&
       !this.loadingPreviousFiles &&
       !this.isCheckingFiles &&
-      (!this.enforceChangedFile || this.hasChangedFile)
+      (!this.enforceChangedFile || this.hasChangedFile) &&
+      this.unreplacedFilesToFix.length === 0
     );
+  }
+
+  public hasFile(row: SubmissionFileRow): boolean {
+    return row.fileName !== null;
+  }
+
+  /** Names of the files the tutor asked to be replaced that haven't been replaced yet. */
+  public get unreplacedFilesToFix(): string[] {
+    return this.rows
+      .filter((row) => row.fixRequested && !(this.hasFile(row) && this.isChanged(row)))
+      .map((row) => row.name);
+  }
+
+  /** Why Upload is blocked by the tutor's request, or null when it isn't. */
+  public get filesToFixMessage(): string | null {
+    const names = this.unreplacedFilesToFix;
+    if (names.length === 0 || this.loadingPreviousFiles) {
+      return null;
+    }
+    const list =
+      names.length === 1
+        ? names[0]
+        : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    return `Replace ${list} before resubmitting based on your tutor's feedback.`;
   }
 
   /** True while a newly chosen file is still being checked or saved. */
@@ -197,16 +231,17 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
 
   /** True when at least one file differs from the last submission. */
   public get hasChangedFile(): boolean {
-    return this.rows.some((row) => row.file && row.sha256 !== row.previousSha256);
+    return this.rows.some((row) => this.hasFile(row) && this.isChanged(row));
   }
 
   /** Every row is filled, but nothing differs from the last submission yet. */
   public get showUnchangedMessage(): boolean {
     return (
       this.enforceChangedFile &&
-      this.rows.every((row) => row.file) &&
+      this.rows.every((row) => this.hasFile(row)) &&
       !this.isCheckingFiles &&
-      !this.hasChangedFile
+      !this.hasChangedFile &&
+      this.filesToFixMessage === null
     );
   }
 
@@ -289,9 +324,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
 
   public removeFile(row: SubmissionFileRow): void {
     if (this.savedFilesTask) {
-      this.runOnServer(row, this.workingFiles.remove(this.savedFilesTask, row.key), () =>
-        this.clearRow(row),
-      );
+      this.runOnServer(row, this.workingFiles.remove(this.savedFilesTask, row.key));
       return;
     }
 
@@ -301,13 +334,13 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
 
   /** The student chose a file that is identical to the one in their last submission. */
   public isSameAsLastSubmission(row: SubmissionFileRow): boolean {
-    return (
-      row.file !== null &&
-      !row.fromLastSubmission &&
-      !row.checking &&
-      row.previousSha256 !== null &&
-      row.sha256 === row.previousSha256
-    );
+    if (!this.hasFile(row) || row.fromLastSubmission || row.checking) {
+      return false;
+    }
+    if (row.changedSinceSubmission !== null) {
+      return !row.changedSinceSubmission;
+    }
+    return row.previousSha256 !== null && row.sha256 === row.previousSha256;
   }
 
   /** Undo is offered when a row's kept file was removed or replaced. */
@@ -318,10 +351,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   /** Put the last submission's file back in the row. */
   public undoRow(row: SubmissionFileRow): void {
     if (this.savedFilesTask) {
-      const task = this.savedFilesTask;
-      this.runOnServer(row, this.workingFiles.restore(task, row.key), (saved) =>
-        this.showSavedFile(task, row, saved as SubmissionWorkingFile),
-      );
+      this.runOnServer(row, this.workingFiles.restore(this.savedFilesTask, row.key));
       return;
     }
 
@@ -340,10 +370,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   public clearAll(): void {
     if (this.savedFilesTask) {
       this.workingFiles.clear(this.savedFilesTask).subscribe({
-        next: () => {
-          this.rows.forEach((row) => this.clearRow(row));
-          this.emitReadyState();
-        },
+        next: (response) => this.applyMarkers(response.required_files),
         error: (error: unknown) => {
           this.rows.forEach((row) => (row.uploadError = this.serverError(error)));
         },
@@ -361,20 +388,20 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   }
 
   public thumbnailFor(row: SubmissionFileRow): SubmissionFileThumbnail {
-    if (!row.file) {
+    if (!this.hasFile(row)) {
       return 'empty';
     }
     if (row.previewUrl) {
       return 'image';
     }
-    if (this.extensionOf(row.file.name) === 'pdf') {
+    if (this.extensionOf(row.fileName) === 'pdf') {
       return 'pdf';
     }
     return 'badge';
   }
 
-  public extensionLabel(file: File): string {
-    return this.extensionOf(file.name) || 'file';
+  public extensionLabel(fileName: string): string {
+    return this.extensionOf(fileName) || 'file';
   }
 
   public dropHint(row: SubmissionFileRow): string {
@@ -473,13 +500,18 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
         canRestore: false,
         uploadProgress: null,
         uploadError: null,
+        fileName: null,
+        fileSize: null,
+        changedSinceSubmission: null,
+        fixRequested: false,
       };
     });
   }
 
   /**
-   * Fill the rows from the files saved on the server. Tasks submitted before files were saved
-   * on upload start with none, so the server fills them once from the last submission.
+   * Fill the rows from the markers for the files saved on the server; the files themselves
+   * aren't downloaded. Tasks submitted before files were saved on upload start with none,
+   * so the server fills them once from the last submission.
    */
   private async loadSavedFiles(task: Task): Promise<void> {
     this.loadingPreviousFiles = true;
@@ -487,22 +519,14 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
     this.emitReadyState();
 
     try {
-      let saved = await firstValueFrom(this.workingFiles.list(task));
-      if (saved.files.length === 0 && this.previousFilesUrl) {
-        saved = await firstValueFrom(this.workingFiles.fillFromLastSubmission(task));
+      let markers = await firstValueFrom(this.workingFiles.requiredFiles(task));
+      if (markers.every((marker) => !marker.uploaded) && this.previousFilesUrl) {
+        markers = (await firstValueFrom(this.workingFiles.fillFromLastSubmission(task)))
+          .required_files;
       }
 
-      for (const row of this.rows) {
-        row.canRestore = saved.previous_versions.includes(row.key);
-        const savedFile = saved.files.find((file) => file.key === row.key);
-        if (savedFile && !row.file) {
-          await this.showSavedFile(task, row, savedFile);
-        }
-      }
-
-      this.enforceChangedFile =
-        this.requireChangedFile &&
-        (saved.previous_versions.length > 0 || this.rows.some((row) => row.previousSha256));
+      this.applyMarkers(markers);
+      this.enforceChangedFile = this.requireChangedFile && this.rows.some((row) => row.canRestore);
     } catch {
       this.previousFilesFailed = true;
     } finally {
@@ -511,18 +535,42 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
     }
   }
 
-  /** Show a file saved on the server in its row, downloading it for the preview and size. */
-  private async showSavedFile(
-    task: Task,
-    row: SubmissionFileRow,
-    saved: SubmissionWorkingFile,
-  ): Promise<void> {
-    const blob = await firstValueFrom(this.workingFiles.download(task, row.key));
-    this.applyFile(row, new File([blob], saved.filename, {type: saved.content_type ?? ''}));
-    row.sha256 = saved.sha256;
-    row.previousSha256 = saved.previous_sha256;
-    row.fromLastSubmission = !saved.changed_since_submission;
-    row.checking = false;
+  /**
+   * Bring the rows in line with the server's markers. A file the student has just uploaded
+   * keeps its local copy for the preview; other rows keep theirs while the file is unchanged.
+   */
+  private applyMarkers(
+    markers: RequiredFileMarker[],
+    justUploaded?: {row: SubmissionFileRow; file: File},
+  ): void {
+    for (const row of this.rows) {
+      const marker = markers.find((candidate) => candidate.key === row.key);
+      // Leave rows that are still uploading; their own response will update them.
+      if (!marker || row.uploadProgress !== null) {
+        continue;
+      }
+
+      row.canRestore = marker.can_restore;
+      row.fixRequested = marker.fix_requested;
+      if (!marker.uploaded) {
+        this.clearRow(row);
+        continue;
+      }
+
+      const sameFile = row.fileName === marker.filename && row.fileSize === marker.byte_size;
+      if (row === justUploaded?.row) {
+        this.applyFile(row, justUploaded.file);
+        row.fromLastSubmission = false;
+      } else if (!sameFile) {
+        this.revokePreview(row);
+        row.file = null;
+        row.fromLastSubmission = !marker.changed_since_submission;
+      }
+      row.fileName = marker.filename;
+      row.fileSize = marker.byte_size;
+      row.changedSinceSubmission = marker.changed_since_submission;
+      row.checking = false;
+    }
     this.emitReadyState();
   }
 
@@ -537,14 +585,8 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
         if (event.type === HttpEventType.UploadProgress && event.total) {
           row.uploadProgress = Math.floor((event.loaded / event.total) * 100);
         } else if (event.type === HttpEventType.Response && event.body) {
-          // Show the student's own file; the server's fingerprint is of the stored copy
-          // (images are converted to JPG), which is what the last submission is compared to.
-          this.applyFile(row, file);
-          row.sha256 = event.body.sha256;
-          row.previousSha256 = event.body.previous_sha256 ?? row.previousSha256;
-          row.fromLastSubmission = false;
           row.uploadProgress = null;
-          this.emitReadyState();
+          this.applyMarkers(event.body.required_files, {row, file});
         }
       },
       error: (error: unknown) => {
@@ -556,21 +598,20 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
     });
   }
 
-  /** Run a request for one row's saved file, showing any failure on the row. */
-  private runOnServer(
-    row: SubmissionFileRow,
-    request: ReturnType<SubmissionWorkingFilesService['remove']>,
-    onDone: (response: unknown) => void | Promise<void>,
-  ): void {
+  /** Run a change to one row's saved file, then update every row from the answer. */
+  private runOnServer(row: SubmissionFileRow, request: Observable<RequiredFiles>): void {
     row.uploadError = null;
     request.subscribe({
-      next: (response) => {
-        void Promise.resolve(onDone(response)).then(() => this.emitReadyState());
-      },
+      next: (response) => this.applyMarkers(response.required_files),
       error: (error: unknown) => {
         row.uploadError = this.serverError(error);
       },
     });
+  }
+
+  /** True when the row's file differs from the last submission. */
+  private isChanged(row: SubmissionFileRow): boolean {
+    return row.changedSinceSubmission ?? row.sha256 !== row.previousSha256;
   }
 
   private serverError(error: unknown): string {
@@ -584,12 +625,17 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   private applyFile(row: SubmissionFileRow, file: File): void {
     this.revokePreview(row);
     row.file = file;
+    row.fileName = file.name;
+    row.fileSize = file.size;
     row.previewUrl = this.isImageFile(file) ? URL.createObjectURL(file) : null;
   }
 
   private clearRow(row: SubmissionFileRow): void {
     this.revokePreview(row);
     row.file = null;
+    row.fileName = null;
+    row.fileSize = null;
+    row.changedSinceSubmission = null;
     row.sha256 = null;
     row.checking = false;
     row.fromLastSubmission = false;

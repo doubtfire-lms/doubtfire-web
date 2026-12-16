@@ -44,7 +44,11 @@
       </p>
     }
 
-    @if (showUnchangedMessage) {
+    @if (filesToFixMessage) {
+      <output class="block rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        {{ filesToFixMessage }}
+      </output>
+    } @else if (showUnchangedMessage) {
       <output class="block rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
         Replace at least one file before resubmitting based on your tutor's feedback.
       </output>
@@ -56,11 +60,11 @@
         [class.bg-blue-50]="row.dragOver"
         [class.border-amber-400]="isSameAsLastSubmission(row) && !row.dragOver && !row.invalid"
         [class.border-blue-500]="row.dragOver"
-        [class.border-dashed]="!row.file"
+        [class.border-dashed]="!hasFile(row)"
         [class.border-gray-200]="
-          row.file && !row.dragOver && !row.invalid && !isSameAsLastSubmission(row)
+          hasFile(row) && !row.dragOver && !row.invalid && !isSameAsLastSubmission(row)
         "
-        [class.border-gray-300]="!row.file && !row.dragOver && !row.invalid"
+        [class.border-gray-300]="!hasFile(row) && !row.dragOver && !row.invalid"
         [class.border-red-400]="row.invalid && !row.dragOver"
         (dragleave)="onDragLeave($event, row)"
         (dragover)="onDragOver($event, row)"
@@ -69,7 +73,7 @@
         <button
           class="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md p-1 text-left"
           type="button"
-          [attr.aria-label]="(row.file ? 'Replace file for ' : 'Choose file for ') + row.name"
+          [attr.aria-label]="(hasFile(row) ? 'Replace file for ' : 'Choose file for ') + row.name"
           (click)="fileInput.click()"
         >
           <span class="relative shrink-0">
@@ -90,7 +94,7 @@
                 }
                 @case ('badge') {
                   <span class="px-1 font-mono text-[11px] font-semibold text-gray-700 uppercase">
-                    {{ extensionLabel(row.file) }}
+                    {{ extensionLabel(row.fileName) }}
                   </span>
                 }
                 @default {
@@ -98,7 +102,7 @@
                 }
               }
             </span>
-            @if (row.file && !row.checking) {
+            @if (hasFile(row) && !row.checking) {
               <mat-icon
                 aria-hidden="true"
                 class="absolute -right-1.5 -bottom-1.5 size-[18px]! rounded-full bg-white text-[18px]! text-green-600"
@@ -113,7 +117,14 @@
               <span class="truncate font-medium text-gray-900" [matTooltip]="row.name">
                 {{ row.name }}
               </span>
-              @if (!row.invalid && isSameAsLastSubmission(row)) {
+              @if (row.fixRequested) {
+                <span class="inline-flex shrink-0 items-center gap-1 text-sm text-amber-800">
+                  <mat-icon aria-hidden="true" class="size-4! text-[16px]! leading-none!">
+                    flag
+                  </mat-icon>
+                  Your tutor asked you to replace this file
+                </span>
+              } @else if (!row.invalid && isSameAsLastSubmission(row)) {
                 <span class="inline-flex shrink-0 items-center gap-1 text-sm text-amber-800">
                   <mat-icon aria-hidden="true" class="size-4! text-[16px]! leading-none!">
                     info
@@ -138,13 +149,13 @@
               <span class="text-sm text-red-600">
                 Invalid file. Accepts: {{ acceptedList(row) }}
               </span>
-            } @else if (row.file && row.fromLastSubmission) {
+            } @else if (hasFile(row) && row.fromLastSubmission) {
               <span class="truncate text-sm text-gray-500">
-                From your last submission · {{ formatSize(row.file.size) }}
+                From your last submission · {{ formatSize(row.fileSize) }}
               </span>
-            } @else if (row.file) {
+            } @else if (hasFile(row)) {
               <span class="truncate text-sm text-gray-500">
-                {{ row.file.name }} · {{ formatSize(row.file.size) }}
+                {{ row.fileName }} · {{ formatSize(row.fileSize) }}
               </span>
             } @else {
               <span class="text-sm text-gray-500">{{ dropHint(row) }}</span>
@@ -174,7 +185,7 @@
           </button>
         }
 
-        @if (row.file) {
+        @if (hasFile(row)) {
           <button
             mat-icon-button
             matTooltip="Replace file"
