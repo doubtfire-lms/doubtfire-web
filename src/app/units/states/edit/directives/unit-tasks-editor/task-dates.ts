@@ -42,7 +42,7 @@ function applyStartDate(task: TaskDefinition, grade: number, value: Date | null)
     return;
   }
   task.startDate = value;
-  if (grade > 0 && task.gradeStartDate(grade)) {
+  if (task.unit.allowFlexibleDates && grade > 0 && task.gradeStartDate(grade)) {
     task.setGradeStartDate(grade, null);
   }
 }
@@ -53,7 +53,7 @@ function applyTargetDate(task: TaskDefinition, grade: number, value: Date | null
     return;
   }
   task.targetDate = value;
-  if (grade > 0 && task.gradeTargetDate(grade)) {
+  if (task.unit.allowFlexibleDates && grade > 0 && task.gradeTargetDate(grade)) {
     task.setGradeTargetDate(grade, null);
   }
 }

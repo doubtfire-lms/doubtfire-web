@@ -42,16 +42,14 @@
     </div>
   </div>
   <div class="my-2 flex w-full flex-wrap items-center justify-end gap-2">
-    @if (unit.allowFlexibleDates) {
-      <button mat-raised-button (click)="manageDueDates = !manageDueDates">Manage Due Dates</button>
-    }
     @if (!unit.learningModule) {
+      <button mat-raised-button (click)="manageDueDates = !manageDueDates">Manage Due Dates</button>
       <button mat-stroked-button (click)="openModuleTaskPicker()">Add Module Task</button>
     }
     <button color="primary" mat-raised-button (click)="createTaskDefinition()">Add Task</button>
   </div>
 
-  @if (unit.allowFlexibleDates) {
+  @if (!unit.learningModule) {
     @if (manageDueDates) {
       <br />
       <mat-divider class="my-3"></mat-divider>
@@ -59,7 +57,16 @@
       <div>
         <h3>Manage Target Dates</h3>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          @if (dueDateMode === 'gantt') {
+          @if (!unit.allowFlexibleDates) {
+            <p class="min-w-64 flex-1">
+              @if (dueDateMode === 'gantt') {
+                Drag a bar to move it, an end to resize it, or the clock to set the feedback
+                deadline.
+              } @else {
+                Set the start date, target date and feedback deadline for each task.
+              }
+            </p>
+          } @else if (dueDateMode === 'gantt') {
             <p class="max-w-[100ch] min-w-64 flex-1">
               Drag a bar to move it or an end to resize it. At or below a task’s minimum grade, edit
               defaults and drag the feedback clock. Above it, edits affect only the selected grade.
@@ -99,17 +106,25 @@
             </td>
           </ng-container>
 
-          @for (grade of gradeColumns; track grade.value) {
+          @for (grade of gradeColumns; track gradeColumnId(grade)) {
             <ng-container [matColumnDef]="gradeColumnId(grade)">
-              <th *matHeaderCellDef class="w-40 text-center" mat-header-cell>
-                <div class="flex w-full justify-center">
-                  <f-grade-icon [grade]="grade.value" [unit]="unit"></f-grade-icon>
-                </div>
+              <th *matHeaderCellDef mat-header-cell [class.w-40]="!!grade">
+                @if (grade) {
+                  <div class="flex w-full justify-center">
+                    <f-grade-icon [grade]="grade.value" [unit]="unit"></f-grade-icon>
+                  </div>
+                } @else {
+                  Task dates
+                }
               </th>
               <td *matCellDef="let td" class="align-top" mat-cell>
-                @if (grade.value >= td.targetGrade) {
-                  <div class="flex flex-col gap-1">
-                    @if (grade.value === td.targetGrade && hasMinimumGradeDateOverride(td)) {
+                @if (!grade || grade.value >= td.targetGrade) {
+                  @let isDefault = !grade || grade.value === td.targetGrade;
+                  <div
+                    class="flex gap-1"
+                    [ngClass]="grade ? 'flex-col' : 'flex-wrap gap-x-4 pt-[22px]'"
+                  >
+                    @if (grade && isDefault && hasMinimumGradeDateOverride(td)) {
                       <mat-card appearance="outlined" class="mt-5 w-[265px]">
                         <mat-card-header>
                           <mat-card-title>{{ grade.label }} date override</mat-card-title>
@@ -139,8 +154,9 @@
                     @if (dueDateMode === 'date') {
                       <mat-form-field
                         appearance="outline"
-                        class="flex w-[250px] items-center justify-center pt-[22px]"
+                        class="flex w-[250px] items-center justify-center"
                         [ngClass]="{
+                          'pt-[22px]': !!grade,
                           'date-error': isStartAfterTarget(td, grade),
                         }"
                       >
@@ -192,7 +208,7 @@
                         <mat-datepicker-toggle matSuffix [for]="dpTarget"></mat-datepicker-toggle>
                         <mat-datepicker #dpTarget></mat-datepicker>
                       </mat-form-field>
-                      @if (grade.value === td.targetGrade) {
+                      @if (isDefault) {
                         <mat-form-field
                           appearance="outline"
                           class="flex w-[250px] items-center justify-center"
@@ -217,8 +233,9 @@
                       }
                     } @else {
                       <div
-                        class="flex w-[265px] gap-2 pt-[22px]"
+                        class="flex w-[265px] gap-2"
                         [ngClass]="{
+                          'pt-[22px]': !!grade,
                           'date-error': isStartAfterTarget(td, grade),
                           'fallback-date': isFallbackStartDate(td, grade),
                         }"
@@ -313,7 +330,7 @@
                           </mat-hint>
                         </mat-form-field>
                       </div>
-                      @if (grade.value === td.targetGrade) {
+                      @if (isDefault) {
                         <div class="flex w-[265px] gap-2">
                           <mat-form-field appearance="outline" class="w-[150px] shrink-0">
                             <mat-label> Deadline Week </mat-label>

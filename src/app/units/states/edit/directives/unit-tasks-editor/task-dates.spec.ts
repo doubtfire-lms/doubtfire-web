@@ -12,11 +12,23 @@ describe('applyTaskDateChange', () => {
   let task: TaskDefinition;
 
   beforeEach(() => {
+    unit.allowFlexibleDates = true;
     task = new TaskDefinition(unit);
     task.targetGrade = credit.value;
     task.startDate = new Date(2027, 2, 1);
     task.targetDate = new Date(2027, 2, 7);
     task.dueDate = new Date(2027, 2, 21);
+  });
+
+  it('preserves stored overrides when editing a non-flexible unit', () => {
+    unit.allowFlexibleDates = false;
+    task.setGradeStartDate(credit.value, task.startDate);
+    task.setGradeTargetDate(credit.value, task.targetDate);
+    const overrides = task.gradeDueDates.map((dates) => ({...dates}));
+    applyTaskDateChange({task, field: 'range', value: {start, target}});
+    expect(task.startDate).toEqual(start);
+    expect(task.targetDate).toEqual(target);
+    expect(task.gradeDueDates).toEqual(overrides);
   });
 
   it('moves the default range without changing the feedback deadline', () => {
