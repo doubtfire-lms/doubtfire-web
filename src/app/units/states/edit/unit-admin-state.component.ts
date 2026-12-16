@@ -112,14 +112,20 @@ export class UnitAdminStateComponent
       );
     }
 
-    return this.tabs.filter((tab) => tab.routeSegment !== 'lms' || this.canManageLms);
+    return this.tabs.filter((tab) => tab.routeSegment !== 'lms' || this.canViewLms);
   }
 
-  public get canManageLms(): boolean {
+  public get canViewLms(): boolean {
+    if (!this.ltiEnabled || !this.unit) {
+      return false;
+    }
+
+    const user = this.userService.currentUser;
     return (
-      this.ltiEnabled &&
-      (this.userService.currentUser.role === 'Admin' ||
-        this.unit?.mainConvenor?.user?.id === this.userService.currentUser.id)
+      user.role === 'Admin' ||
+      this.unit.staff.some(
+        (role) => role.user?.id === user.id && role.role === 'Convenor' && !role.observerOnly,
+      )
     );
   }
 

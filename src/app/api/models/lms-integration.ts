@@ -99,6 +99,7 @@ export interface LmsLink {
 export interface LmsOverview {
   link: LmsLink | null;
   linkError: string | null;
+  canManage: boolean;
   integration: LmsIntegration;
 }
 
