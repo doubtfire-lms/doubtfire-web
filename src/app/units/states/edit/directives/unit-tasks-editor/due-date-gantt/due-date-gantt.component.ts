@@ -305,8 +305,14 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
     // Both scales use Worktile's day view. Changing just the unit width refreshes
     // the header but leaves the native bars at their previous pixel positions.
     this.gantt?.computeRefs();
-    // In a fitted Days view, leave at least 16px between date labels.
     const weekly = this.scale === 'weeks' || view.unitWidth < 8;
+    this.formatDayTicks(view, weekly);
+    this.formatWeekTicks(view, weekly);
+    queueMicrotask(() => this.finishTimelineLayout(view, weekly));
+  }
+
+  private formatDayTicks(view: GanttView, weekly: boolean): void {
+    // In a fitted Days view, leave at least 16px between date labels.
     const dayStride = Math.ceil(16 / view.unitWidth);
     for (const [index, tick] of view.unitTicks.entries()) {
       tick.label.text = !weekly && index % dayStride === 0 ? tick.date.format('d') : '';
@@ -319,26 +325,29 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
         tick.rect.background = '#e5e7eb';
       }
     }
+  }
+
+  private formatWeekTicks(view: GanttView, weekly: boolean): void {
     const weekWidth = view.unitWidth * 7;
     const weekStride = Math.ceil(30 / weekWidth);
     for (const [index, tick] of view.periodTicks.entries()) {
-      const date = tick.date.value;
-      const isBreak = this.unit.teachingPeriod?.weekPausingBreakAt(date);
-      const week = this.unit.weekNumber(date);
-      const label = isBreak ? 'Break' : `Week ${week}`;
-      if (index % weekStride !== 0) {
-        tick.label.text = '';
-      } else if (!weekly && weekWidth < 120) {
-        tick.label.text = isBreak ? 'Break' : tick.date.format('d MMM');
-      } else if (weekWidth < 60) {
-        tick.label.text = isBreak ? 'Br' : `W${week}`;
-      } else {
-        tick.label.text = weekly ? label : `${label} · ${tick.date.format('d MMM')}`;
-      }
+      tick.label.text =
+        index % weekStride === 0 ? this.weekLabel(tick.date, weekly, weekWidth) : '';
       tick.label.y = weekly ? 23 : 19;
     }
+  }
 
-    queueMicrotask(() => this.finishTimelineLayout(view, weekly));
+  private weekLabel(date: GanttDate, weekly: boolean, weekWidth: number): string {
+    const isBreak = this.unit.teachingPeriod?.weekPausingBreakAt(date.value);
+    if (!weekly && weekWidth < 120) {
+      return isBreak ? 'Break' : date.format('d MMM');
+    }
+    const week = this.unit.weekNumber(date.value);
+    if (weekWidth < 60) {
+      return isBreak ? 'Br' : `W${week}`;
+    }
+    const label = isBreak ? 'Break' : `Week ${week}`;
+    return weekly ? label : `${label} · ${date.format('d MMM')}`;
   }
 
   private finishTimelineLayout(view: GanttView, weekly: boolean): void {
@@ -371,7 +380,8 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
     const labels = header.querySelectorAll<SVGTextElement>(
       weekly ? '.primary-text' : '.secondary-text',
     );
-    const weekFormat = view.unitWidth >= 10 ? 'EEE d MMM' : view.unitWidth >= 6 ? 'd MMM' : 'd/M';
+    const shortWeekFormat = view.unitWidth >= 6 ? 'd MMM' : 'd/M';
+    const weekFormat = view.unitWidth >= 10 ? 'EEE d MMM' : shortWeekFormat;
     const dayFormat = view.unitWidth < 24 ? 'EEEEEE' : 'EEE';
     labels.forEach((label, index) => {
       const tick = ticks[index];
@@ -432,10 +442,10 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
     view: GanttView,
   ): Date {
     const days = Math.round(distance / view.unitWidth);
-    const min = startOfDay(this.minimum(row, field) ?? view.start.value);
-    const max = startOfDay(this.maximum(row, field) ?? view.end.value);
-    const date = addDays(startOfDay(original), days);
-    return date < min ? min : date > max ? max : date;
+    const min = startOfDay(this.minimum(row, field) ?? view.start.value).getTime();
+    const max = startOfDay(this.maximum(row, field) ?? view.end.value).getTime();
+    const date = addDays(startOfDay(original), days).getTime();
+    return new Date(Math.min(max, Math.max(min, date)));
   }
 
   // Keep Worktile's original refs until release so each drag distance is measured
@@ -463,13 +473,40 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
     }
   }
 
-  // Worktile mutates item.start/end to Unix seconds. Keep the saved dates separate
-  // so resizing just one edge only creates an override for that field.
   resizeBar({item}: GanttDragEvent, commit: boolean): void {
     const row = item as TaskRow;
     if (!this.items.includes(row)) {
       return;
     }
+    const range = this.dragRange(row, commit);
+    if (!commit) {
+      const field = this.grip?.field;
+      const {start, target} = range;
+      this.preview = {row, dates: field ? {[field]: range[field]} : {start, target}};
+      this.showDragRange(row, start, target);
+      return;
+    }
+
+    this.preview = undefined;
+    if (this.saving.has(row.task.id)) {
+      this.buildRows();
+      return;
+    }
+    if (range.moving) {
+      this.moveBar(row, range.start, range.target);
+    } else if (!isSameDay(range.start, row.dates.start)) {
+      this.setDate(row, 'start', range.start);
+    } else {
+      this.setDate(row, 'target', range.target);
+    }
+    if (range.bounded) {
+      this.buildRows();
+    }
+  }
+
+  // Worktile mutates item.start/end to Unix seconds. Compare with the saved
+  // dates before clamping so a whole-bar move preserves its duration.
+  private dragRange(row: TaskRow, commit: boolean) {
     let start = startOfDay(new GanttDate(row.start).value);
     let target = startOfDay(new GanttDate(row.end).value);
     if (!commit && this.grip) {
@@ -479,51 +516,31 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
       start = field === 'start' ? date : row.dates.start;
       target = field === 'target' ? date : row.dates.target;
     }
-    const startChanged = !isSameDay(start, row.dates.start);
-    const moving = startChanged && !isSameDay(target, row.dates.target);
+    const moving = !isSameDay(start, row.dates.start) && !isSameDay(target, row.dates.target);
     const deadline = row.dates.deadline;
-    const bounded = deadline && target > deadline;
+    const bounded = !!deadline && target > deadline;
     if (bounded) {
       if (moving) {
         start = addDays(start, differenceInCalendarDays(deadline, target));
       }
       target = startOfDay(deadline);
     }
-    if (!commit) {
-      const dates = this.grip
-        ? this.grip.field === 'start'
-          ? {start}
-          : {target}
-        : {start, target};
-      this.preview = {row, dates};
-      this.showDragRange(row, start, target);
+    return {start, target, moving, bounded};
+  }
+
+  private moveBar(row: TaskRow, start: Date, target: Date): void {
+    if (isSameDay(start, row.dates.start)) {
       return;
     }
-    this.preview = undefined;
-    if (this.saving.has(row.task.id)) {
-      this.buildRows();
-      return;
-    }
-    if (moving) {
-      // Save a move atomically, keeping the shared feedback date fixed.
-      if (!isSameDay(start, row.dates.start)) {
-        row.dates.start = start;
-        row.dates.target = target;
-        this.dateChange.emit({
-          task: row.task,
-          grade: row.overrideGrade,
-          field: 'range',
-          value: {start, target},
-        });
-      }
-    } else if (startChanged) {
-      this.setDate(row, 'start', start);
-    } else {
-      this.setDate(row, 'target', target);
-    }
-    if (bounded) {
-      this.buildRows();
-    }
+    // Save both dates atomically, keeping the shared feedback date fixed.
+    row.dates.start = start;
+    row.dates.target = target;
+    this.dateChange.emit({
+      task: row.task,
+      grade: row.overrideGrade,
+      field: 'range',
+      value: {start, target},
+    });
   }
 
   canEdit(row: TaskRow, field: DateField): boolean {
@@ -531,11 +548,17 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
   }
 
   minimum(row: TaskRow, field: DateField): Date | null {
-    return field === 'start' ? null : field === 'target' ? row.dates.start : row.dates.target;
+    if (field === 'start') {
+      return null;
+    }
+    return field === 'target' ? row.dates.start : row.dates.target;
   }
 
   maximum(row: TaskRow, field: DateField): Date | null {
-    return field === 'start' ? row.dates.target : field === 'target' ? row.dates.deadline : null;
+    if (field === 'deadline') {
+      return null;
+    }
+    return field === 'target' ? row.dates.deadline : row.dates.target;
   }
 
   beginDeadlineDrag(event: PointerEvent, row: TaskRow): void {

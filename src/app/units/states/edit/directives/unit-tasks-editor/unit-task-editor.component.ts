@@ -165,44 +165,15 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     this.saveDateChange({task: td, field: 'reset', value: null});
   }
 
-  saveDateChange({task, field, grade, value}: TaskDateChange): void {
+  saveDateChange(change: TaskDateChange): void {
+    const {task} = change;
     const previous = {
       startDate: task.startDate,
       targetDate: task.targetDate,
       dueDate: task.dueDate,
       gradeDueDates: task.gradeDueDates.map((dates) => ({...dates})),
     };
-    const gradeValue = grade?.value ?? task.targetGrade;
-    if (field === 'start' || field === 'range') {
-      const start = field === 'range' ? value.start : value;
-      if (gradeValue === task.targetGrade) {
-        task.startDate = start;
-        if (gradeValue > 0 && task.gradeStartDate(gradeValue)) {
-          task.setGradeStartDate(gradeValue, null);
-        }
-      } else {
-        task.setGradeStartDate(gradeValue, start);
-      }
-    }
-    if (field === 'target' || field === 'range') {
-      const target = field === 'range' ? value.target : value;
-      if (gradeValue === task.targetGrade) {
-        task.targetDate = target;
-        if (gradeValue > 0 && task.gradeTargetDate(gradeValue)) {
-          task.setGradeTargetDate(gradeValue, null);
-        }
-      } else {
-        task.setGradeTargetDate(gradeValue, target);
-      }
-    }
-    if (field === 'deadline') {
-      task.dueDate = value;
-    }
-    if (field === 'reset') {
-      task.setGradeStartDate(gradeValue, null);
-      task.setGradeTargetDate(gradeValue, null);
-    }
-
+    this.applyDateChange(change);
     this.savingDates.add(task.id);
     this.saveTaskDefinition(task, () => Object.assign(task, previous)).add(() => {
       this.savingDates.delete(task.id);
@@ -210,6 +181,51 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
       this.dueDateSource.data = [...this.dueDateSource.data];
       this.changeDetector.markForCheck();
     });
+  }
+
+  private applyDateChange({task, field, grade, value}: TaskDateChange): void {
+    const gradeValue = grade?.value ?? task.targetGrade;
+    switch (field) {
+      case 'range':
+        this.applyStartDate(task, gradeValue, value.start);
+        this.applyTargetDate(task, gradeValue, value.target);
+        break;
+      case 'start':
+        this.applyStartDate(task, gradeValue, value);
+        break;
+      case 'target':
+        this.applyTargetDate(task, gradeValue, value);
+        break;
+      case 'deadline':
+        task.dueDate = value;
+        break;
+      case 'reset':
+        task.setGradeStartDate(gradeValue, null);
+        task.setGradeTargetDate(gradeValue, null);
+        break;
+    }
+  }
+
+  private applyStartDate(task: TaskDefinition, grade: number, value: Date | null): void {
+    if (grade !== task.targetGrade) {
+      task.setGradeStartDate(grade, value);
+      return;
+    }
+    task.startDate = value;
+    if (grade > 0 && task.gradeStartDate(grade)) {
+      task.setGradeStartDate(grade, null);
+    }
+  }
+
+  private applyTargetDate(task: TaskDefinition, grade: number, value: Date | null): void {
+    if (grade !== task.targetGrade) {
+      task.setGradeTargetDate(grade, value);
+      return;
+    }
+    task.targetDate = value;
+    if (grade > 0 && task.gradeTargetDate(grade)) {
+      task.setGradeTargetDate(grade, null);
+    }
   }
 
   constructor(
