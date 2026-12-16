@@ -380,6 +380,7 @@ import {UnitStaffEditorComponent} from './units/states/edit/directives/unit-staf
 import {StudentCampusSelectComponent} from './units/states/edit/directives/unit-students-editor/student-campus-select/student-campus-select.component';
 import {StudentTutorialSelectComponent} from './units/states/edit/directives/unit-students-editor/student-tutorial-select/student-tutorial-select.component';
 import {UnitStudentsEditorComponent} from './units/states/edit/directives/unit-students-editor/unit-students-editor.component';
+import {DueDateGanttComponent} from './units/states/edit/directives/unit-tasks-editor/due-date-gantt/due-date-gantt.component';
 import {TaskDefinitionDatesComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-dates/task-definition-dates.component';
 import {TaskDefinitionDiscussionPromptsComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-discussion-prompts/task-definition-discussion-prompts.component';
 import {TaskDefinitionEditorComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-editor.component';
@@ -557,6 +558,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     UnitLmsIntegrationComponent,
     StudentsListComponent,
     UnitTaskEditorComponent,
+    DueDateGanttComponent,
     TaskDefinitionEditorComponent,
     TaskDefinitionGeneralComponent,
     TaskDefinitionWhoComponent,
