@@ -1,0 +1,298 @@
+<div class="@container my-3 flex flex-wrap items-center gap-4">
+  <div class="flex flex-wrap items-center gap-4 @7xl:flex-1">
+    <mat-form-field appearance="outline" class="w-52" subscriptSizing="dynamic">
+      <mat-label>Target grade</mat-label>
+      <mat-select [value]="grade" (selectionChange)="selectGrade($event.value)">
+        @for (option of grades; track option.value) {
+          <mat-option [value]="option">{{ option.label }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-slide-toggle [(ngModel)]="showDatesColumn">Show Task Dates</mat-slide-toggle>
+  </div>
+  <div
+    class="order-last flex basis-full flex-wrap items-center justify-center gap-4 text-sm text-slate-700 @7xl:order-0 @7xl:basis-auto"
+  >
+    <span class="flex items-center gap-1">
+      <span class="h-3 w-6 rounded-sm bg-sky-800"></span>Start – Target
+    </span>
+    <span class="flex items-center gap-1">
+      <mat-icon class="size-4.5! text-[18px]! text-orange-600">watch_later</mat-icon>
+      Feedback deadline
+    </span>
+    @if (showDefaultRange) {
+      <span class="flex items-center gap-2"
+        ><span class="h-1 w-5 rounded-full bg-slate-400"></span>Default dates</span
+      >
+    }
+  </div>
+  <div class="ml-auto flex flex-wrap items-center justify-end gap-3 @7xl:flex-1">
+    <mat-button-toggle-group
+      aria-label="Timeline scale"
+      hideSingleSelectionIndicator
+      [value]="scale"
+      (change)="setScale($event.value)"
+    >
+      <mat-button-toggle value="weeks">Weeks</mat-button-toggle>
+      <mat-button-toggle value="days">Days</mat-button-toggle>
+    </mat-button-toggle-group>
+    <div aria-label="Timeline zoom" class="flex items-center" role="group">
+      <button
+        aria-label="Zoom out"
+        mat-icon-button
+        matTooltip="Zoom out"
+        type="button"
+        [disabled]="zoomOutIndex < 0"
+        (click)="setZoom(zoomOutIndex)"
+      >
+        <mat-icon>zoom_out</mat-icon>
+      </button>
+      <button
+        class="w-12 rounded py-1 text-sm tabular-nums hover:bg-slate-100"
+        matTooltip="Reset zoom"
+        type="button"
+        [attr.aria-label]="'Reset zoom to 100%. Current zoom ' + zoomPercent + '%'"
+        (click)="setZoom(defaultZoom)"
+      >
+        {{ zoomPercent }}%
+      </button>
+      <button
+        aria-label="Zoom in"
+        mat-icon-button
+        matTooltip="Zoom in"
+        type="button"
+        [disabled]="zoomInIndex < 0"
+        (click)="setZoom(zoomInIndex)"
+      >
+        <mat-icon>zoom_in</mat-icon>
+      </button>
+      <button
+        aria-label="Zoom to fit"
+        mat-icon-button
+        matTooltip="Zoom to fit"
+        type="button"
+        [class.text-sky-700]="fitting"
+        [disabled]="!items.length"
+        (click)="zoomToFit()"
+      >
+        <mat-icon>fit_screen</mat-icon>
+      </button>
+    </div>
+  </div>
+</div>
+@if (items.length) {
+  <div class="mb-4 overflow-hidden rounded-lg border border-slate-200">
+    <ngx-gantt
+      #chart
+      class="[&_.column-resize-handle]:hidden [&_.drag-handles]:top-0! [&_.drag-handles]:h-full! [&_.drag-handles]:bg-transparent! [&_.drag-handles]:shadow-none! [&_.gantt-bar]:top-1.25! [&_.gantt-bar]:bg-transparent! [&_.gantt-bar-active]:z-3! [&_.gantt-bar-draggable-drag]:transform-none! [&_.gantt-bar-layer]:pointer-events-none [&_.gantt-bar-layer]:-top-px! [&_.gantt-bar-layer]:left-1/2! [&_.gantt-bar-layer]:z-2! [&_.gantt-bar-layer]:h-6! [&_.gantt-bar-layer]:w-[calc(100%-var(--day-width)+14px)]! [&_.gantt-bar-layer]:min-w-9 [&_.gantt-bar-layer]:-translate-x-1/2 [&_.gantt-calendar-today-overlay]:hidden [&_.gantt-scrollbar_.h-100]:h-full! [&_.handle]:pointer-events-auto [&_.handle]:w-3.5! [&_.handle]:transform-none! [&_.handle]:rounded-sm [&_.handle]:bg-white [&_.handle]:shadow-sm [&_.table-resize-handle]:hidden"
+      [async]="false"
+      [baselineItems]="baselineItems"
+      [disabledLoadOnScroll]="true"
+      [draggable]="true"
+      [end]="fitting ? fitEnd : end"
+      [items]="items"
+      [start]="start"
+      [style.--day-width]="viewOptions().unitWidth + 'px'"
+      [style.height.px]="chartHeight + (chart.ganttRoot()?.horizontalScrollbarHeight ?? 0)"
+      [styles]="chartStyles"
+      [viewOptions]="viewOptions()"
+      [viewType]="viewType"
+      [virtualScrollEnabled]="false"
+      (dragEnded)="resizeBar($event, true)"
+      (dragMoved)="resizeBar($event, false)"
+      (pointerdown)="trackResizeHandle($event)"
+      (viewChange)="formatView($event)"
+    >
+      <ngx-gantt-table>
+        <ngx-gantt-column name="Tasks" width="230px">
+          <ng-template #cell let-row="item">
+            @if (row.task) {
+              <div class="flex h-full items-center gap-1 leading-tight">
+                <button
+                  class="min-w-0 flex-1 truncate text-left text-[13px] font-medium hover:underline"
+                  type="button"
+                  [matTooltip]="row.title"
+                  (click)="row.start && chart.scrollToDate(row.start)"
+                >
+                  {{ row.title }}
+                </button>
+                @if (row.hasOverride) {
+                  <button
+                    class="flex size-6 shrink-0 items-center justify-center rounded enabled:hover:bg-slate-100 disabled:opacity-50"
+                    type="button"
+                    [attr.aria-label]="
+                      'Use default dates for ' + row.task.abbreviation + ' at ' + grade.label
+                    "
+                    [disabled]="saving.has(row.task.id)"
+                    [matTooltip]="'Remove ' + grade.label + ' override and use default dates'"
+                    (click)="reset(row)"
+                  >
+                    <mat-icon class="size-4.5! text-[18px]!">restart_alt</mat-icon>
+                  </button>
+                }
+              </div>
+            } @else {
+              <button
+                class="flex size-full min-w-0 items-center gap-1 text-[13px] text-gray-500 italic"
+                type="button"
+                (click)="chart.scrollToDate(row.start)"
+              >
+                <mat-icon class="size-4! shrink-0 text-[16px]!">event_busy</mat-icon>
+                <span class="truncate">{{ row.title }}</span>
+              </button>
+            }
+          </ng-template>
+        </ngx-gantt-column>
+        @if (showDatesColumn) {
+          <ngx-gantt-column name="Task dates" width="234px">
+            <ng-template #cell let-row="item">
+              @if (row.task) {
+                <div class="grid h-full grid-cols-3 items-center text-xs tabular-nums">
+                  @for (field of fields; track field.key) {
+                    @let pending = preview?.row === row ? preview.dates[field.key] : null;
+                    @let date = pending ?? row.dates[field.key];
+                    @let inherited = row.inherited[field.key];
+                    @let overridden = row.overrideGrade && field.key !== 'deadline' && !inherited;
+                    @let label =
+                      row.title +
+                      ' ' +
+                      field.label +
+                      ' ' +
+                      (date | date: 'EEE d MMM y') +
+                      (inherited
+                        ? ' (inherited)'
+                        : overridden
+                          ? ' (' + grade.label + ' override)'
+                          : '');
+                    <span class="relative">
+                      <button
+                        class="flex h-6 w-full items-center gap-0.5 rounded px-0.5 whitespace-nowrap enabled:hover:bg-sky-100 enabled:hover:underline disabled:cursor-default disabled:text-slate-500"
+                        type="button"
+                        [attr.aria-label]="label"
+                        [class.bg-sky-100]="
+                          pending || (deadlineDrag?.row === row && field.key === 'deadline')
+                        "
+                        [class.font-semibold]="overridden"
+                        [class.italic]="inherited"
+                        [class.text-sky-800]="overridden"
+                        [class.text-slate-500]="inherited"
+                        [disabled]="!canEdit(row, field.key)"
+                        [matTooltip]="label"
+                        (click)="picker.open()"
+                      >
+                        <mat-icon
+                          class="size-3.5! shrink-0 text-[14px]!"
+                          [class.text-orange-600]="field.key === 'deadline'"
+                          >{{ field.icon }}</mat-icon
+                        >
+                        {{ (date | date: 'd MMM') || 'Set' }}
+                      </button>
+                      <input
+                        aria-hidden="true"
+                        class="pointer-events-none absolute inset-0 w-full opacity-0"
+                        readonly
+                        tabindex="-1"
+                        [matDatepicker]="picker"
+                        [max]="maximum(row, field.key)"
+                        [min]="minimum(row, field.key)"
+                        [value]="date"
+                        (dateChange)="setDate(row, field.key, $event.value)"
+                      />
+                      <mat-datepicker #picker [startAt]="date || unit.startDate"></mat-datepicker>
+                    </span>
+                  }
+                </div>
+              } @else {
+                <span class="text-xs text-gray-500 italic">
+                  {{ row.start | date: 'd MMM' }} – {{ row.end | date: 'd MMM' }}
+                </span>
+              }
+            </ng-template>
+          </ngx-gantt-column>
+        }
+      </ngx-gantt-table>
+      <ng-template #bar let-row="item">
+        @if (row.task) {
+          <span
+            class="size-full cursor-grab truncate px-1 text-center text-[13px] leading-(--gantt-bar-height) font-medium text-white select-none active:cursor-grabbing"
+            matTooltipPosition="above"
+            matTooltipShowDelay="500"
+            [class.opacity-50]="saving.has(row.task.id)"
+            [matTooltip]="row.title"
+            >{{ row.title }}</span
+          >
+        } @else {
+          <span
+            class="flex size-full cursor-default items-center gap-1 bg-gray-300 px-1 text-xs text-gray-700"
+            matTooltipPosition="above"
+            matTooltipShowDelay="500"
+            [matTooltip]="(row.start | date: 'd MMM') + ' — ' + (row.end | date: 'd MMM')"
+          >
+            <mat-icon class="size-3.5! shrink-0 text-[14px]!">event_busy</mat-icon>
+            <span class="truncate">{{ row.title }}</span>
+          </span>
+        }
+      </ng-template>
+      <ng-template #baseline let-baseline="item">
+        @let row = baseline.row;
+        @let target =
+          preview?.row === row ? (preview.dates.target ?? row.dates.target) : row.dates.target;
+        <div
+          class="absolute bottom-0 select-none"
+          [class.opacity-50]="saving.has(row.task.id)"
+          [style.height.px]="chartStyles.rowHeight - 2"
+        >
+          @if (row.reference; as reference) {
+            @let referenceStart = position(reference.start, chart.view);
+            @let referenceTarget = position(reference.target, chart.view);
+            <div
+              class="absolute bottom-0.5 h-0.75 min-w-1 rounded-full"
+              [class.bg-sky-600]="!row.overrideGrade"
+              [class.bg-slate-400]="!!row.overrideGrade"
+              [matTooltip]="
+                reference.label +
+                ' · ' +
+                (reference.start | date: 'd MMM') +
+                ' – ' +
+                (reference.target | date: 'd MMM')
+              "
+              [style.left.px]="referenceStart"
+              [style.width.px]="referenceTarget - referenceStart"
+            ></div>
+          }
+          @if (row.dates.deadline; as deadline) {
+            @let deadlineX = position(deadline, chart.view);
+            @if (target && target <= deadline) {
+              @let targetX = position(target, chart.view);
+              @if (targetX < deadlineX) {
+                <div
+                  class="pointer-events-none absolute top-1/2 border-t border-dashed border-orange-500"
+                  [style.left.px]="targetX"
+                  [style.width.px]="deadlineX - targetX"
+                ></div>
+              }
+            }
+            <button
+              aria-hidden="true"
+              class="absolute top-1/2 flex size-4 -translate-1/2 touch-none items-center justify-center enabled:cursor-ew-resize enabled:text-orange-600 enabled:hover:scale-110 disabled:cursor-default disabled:text-orange-400"
+              tabindex="-1"
+              type="button"
+              [disabled]="!canEdit(row, 'deadline')"
+              [style.left.px]="deadlineX"
+              [title]="'Feedback deadline · ' + (deadline | date: 'EEE d MMM y')"
+              (lostpointercapture)="finishDeadlineDrag($event, false)"
+              (pointercancel)="finishDeadlineDrag($event, false)"
+              (pointerdown)="beginDeadlineDrag($event, row)"
+              (pointermove)="moveDeadline($event)"
+              (pointerup)="finishDeadlineDrag($event, true)"
+            >
+              <mat-icon class="size-4! rounded-full bg-white text-[16px]!">watch_later</mat-icon>
+            </button>
+          }
+        </div>
+      </ng-template>
+    </ngx-gantt>
+  </div>
+} @else {
+  <p>No tasks to show.</p>
+}
