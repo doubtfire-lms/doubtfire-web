@@ -1,0 +1,23 @@
+<h2 mat-dialog-title>Which files need fixing?</h2>
+<mat-dialog-content>
+  <p class="mb-3 text-sm text-gray-600">
+    The student must replace the ticked files in {{ data.taskName }} before resubmitting. Leave all
+    unticked to accept any changed file.
+  </p>
+  <div class="flex flex-col gap-1">
+    @for (requirement of data.requirements; track requirement.key) {
+      <mat-checkbox
+        [checked]="selected.has(requirement.key)"
+        (change)="toggle(requirement.key, $event.checked)"
+      >
+        {{ requirement.name }}
+      </mat-checkbox>
+    }
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="cancel()">Cancel</button>
+  <button color="primary" mat-flat-button type="button" (click)="confirm()">
+    Mark Fix and Resubmit
+  </button>
+</mat-dialog-actions>
