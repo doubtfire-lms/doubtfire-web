@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-8](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-7...v11.2.0-8) (2026-12-16)
+
+
+### Features
+
+* add interactive Gantt view for managing task dates ([#1900](https://github.com/b0ink/doubtfire-deploy/issues/1900)) ([d9619a5](https://github.com/b0ink/doubtfire-deploy/commit/d9619a57ab9ae1ad7917a9c7591e03babf882108))
+* enable Manage Due Dates for non-flexible units ([8c0f16c](https://github.com/b0ink/doubtfire-deploy/commit/8c0f16c59b4cbed4cd62acd2c36cc58d5f7b43c7))
+
+
+### Bug Fixes
+
+* disable inapplicable extension settings in unit details ([4db3cf6](https://github.com/b0ink/doubtfire-deploy/commit/4db3cf64256dc0a3b505a4d828ed0fc2efca0f26))
+
 ## [11.2.0-7](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-6...v11.2.0-7) (2026-12-15)
 
 
