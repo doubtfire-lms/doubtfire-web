@@ -47,6 +47,7 @@ const TOGGLE_LABELS: Record<LmsToggleSetting, string> = {
 export class UnitLmsIntegrationComponent implements OnInit {
   @Input({required: true}) unit: Unit;
 
+  public canManage = false;
   public loading = true;
   public refreshing = false;
   public link: LmsLink | null = null;
@@ -154,9 +155,10 @@ export class UnitLmsIntegrationComponent implements OnInit {
   }
 
   private applyOverview(overview: LmsOverview, keepUnsavedSettings: boolean): void {
+    this.canManage = overview.canManage;
     this.link = overview.link;
     this.linkError = overview.linkError;
-    if (!keepUnsavedSettings) {
+    if (!this.canManage || !keepUnsavedSettings) {
       this.integration = overview.integration;
       this.courseData = null;
       this.restoreSavedAssignment();
@@ -209,8 +211,11 @@ export class UnitLmsIntegrationComponent implements OnInit {
           this.courseData = courseData;
           this.assignments = courseData.assignments;
           this.lmsGroups = courseData.groups;
-          this.reconcileLmsAssignment();
-          this.reconcileLmsGroupMappings();
+          // Reconciliation edits the draft and may request a prefill. Viewers see saved settings.
+          if (this.canManage) {
+            this.reconcileLmsAssignment();
+            this.reconcileLmsGroupMappings();
+          }
         },
         error: (error) => this.alerts.error(this.errorMessage(error)),
       });
@@ -357,6 +362,9 @@ export class UnitLmsIntegrationComponent implements OnInit {
   }
 
   public saveToggle(setting: LmsToggleSetting, value: boolean): void {
+    if (!this.canManage) {
+      return;
+    }
     const label = TOGGLE_LABELS[setting];
     this.integration[setting] = value;
     if (setting === 'fetchExtensions') {
@@ -822,7 +830,7 @@ export class UnitLmsIntegrationComponent implements OnInit {
 
   public createTutorial(mapping: LmsGroupMapping): void {
     const draft = mapping.tutorialDraft;
-    if (!draft || !mapping.lmsGroupId || !this.tutorialDraftValid(mapping)) {
+    if (!this.canManage || !draft || !mapping.lmsGroupId || !this.tutorialDraftValid(mapping)) {
       return;
     }
 
@@ -902,7 +910,9 @@ export class UnitLmsIntegrationComponent implements OnInit {
 
   // Toggles and the assignment save on their own, so only mapping edits can be unsaved
   public get groupMappingsDirty(): boolean {
-    return JSON.stringify(this.integration.groupMappings) !== this.savedGroupMappings;
+    return (
+      this.canManage && JSON.stringify(this.integration.groupMappings) !== this.savedGroupMappings
+    );
   }
 
   private rememberSavedSettings(): void {
