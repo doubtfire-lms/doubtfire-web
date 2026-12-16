@@ -1,3 +1,4 @@
+import {format, parseISO} from 'date-fns';
 import {ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnInit} from '@angular/core';
 import {finalize} from 'rxjs/operators';
 import {Campus, Group, Tutorial, TutorialService} from 'src/app/api/models/doubtfire-model';
@@ -50,6 +51,8 @@ export class UnitLmsIntegrationComponent implements OnInit {
   public refreshing = false;
   public link: LmsLink | null = null;
   public linkError: string | null = null;
+  public studentSyncEndDate = '';
+  public extensionSyncEndDate = '';
   public integration: LmsIntegration;
   public courseData: LmsCourseData | null = null;
   public loadingCourseData = false;
@@ -106,6 +109,12 @@ export class UnitLmsIntegrationComponent implements OnInit {
   }
 
   public ngOnInit(): void {
+    // UnitService parses the date-only end date as midnight UTC.
+    const endDate = this.unit.endDate?.toISOString().slice(0, 10);
+    this.studentSyncEndDate = this.formatSyncDate(endDate);
+    this.extensionSyncEndDate = this.formatSyncDate(
+      this.unit.teachingPeriod?.activeUntil ?? endDate,
+    );
     this.integration = new LmsIntegration(this.unit);
     this.campusService.query().subscribe((campuses) => (this.campuses = campuses));
     this.loadOverview();
@@ -163,6 +172,13 @@ export class UnitLmsIntegrationComponent implements OnInit {
     } else {
       this.courseData = null;
     }
+  }
+
+  private formatSyncDate(date: Date | string | undefined): string {
+    if (!date) {
+      return '';
+    }
+    return format(typeof date === 'string' ? parseISO(date) : date, 'do MMM yyyy');
   }
 
   public get courseTitle(): string {

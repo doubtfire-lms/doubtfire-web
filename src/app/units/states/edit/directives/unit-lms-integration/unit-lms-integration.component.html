@@ -163,7 +163,12 @@
               [disabled]="togglesSaving.has('autoSyncStudents')"
               (changed)="saveToggle('autoSyncStudents', $event.checked)"
             >
-              Runs once a day while the unit is active and within its start and end dates.
+              @if (studentSyncEndDate) {
+                Runs once a day while the unit is active, from the unit start date through
+                <strong>{{ studentSyncEndDate }}</strong>.
+              } @else {
+                Runs once a day while the unit is active.
+              }
               @if (groupMappingsActive && !integration.validated) {
                 Paused until the LMS group mappings are validated.
               }
@@ -415,7 +420,12 @@
                 [disabled]="togglesSaving.has('autoSyncExtensions')"
                 (changed)="saveToggle('autoSyncExtensions', $event.checked)"
               >
-                Runs once a day from the unit start date until 14 days after its end date.
+                @if (extensionSyncEndDate) {
+                  Runs once a day while the unit is active, from the unit start date through
+                  <strong>{{ extensionSyncEndDate }}</strong>.
+                } @else {
+                  Runs once a day while the unit is active.
+                }
                 @if (!integration.validated) {
                   Paused until the LMS integration is validated.
                 }
