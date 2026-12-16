@@ -86,14 +86,15 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
   }
 
   reapplyTriggers(): void {
-    if (this.isTutor) {
+    if (this.task?.moduleProgressReadOnly) {
+      this.triggers = [];
+    } else if (this.isTutor) {
       this.triggers = this.taskService.statusKeys.map((k) => this.taskService.statusData(k));
     } else {
       const studentTriggers = (this.taskService.switchableStates.student as TaskStatusEnum[]).map(
         (k) => this.taskService.statusData(k),
       );
-      const filteredStudentTriggers = this.task.filterFutureStates(studentTriggers);
-      this.triggers = filteredStudentTriggers;
+      this.triggers = this.task.filterFutureStates(studentTriggers);
       // Ensure the current task's status is in the list
       if (!this.triggers.find((t) => t.status === this.task.status)) {
         this.triggers.push(this.taskService.statusData(this.task.status));
@@ -109,13 +110,21 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
     return this.task.status === 'assess_in_portfolio';
   }
 
+  public isAutomaticPortfolioStatus(status: TaskStatusEnum): boolean {
+    return status === 'assess_in_portfolio' && this.task.isModuleTask;
+  }
+
   triggerTransition(change: MatSelectChange<TaskStatusEnum>): void {
     const trigger = change.value;
 
     // Undo the pick; [value] moves the select once the server actually changes task.status
     change.source.value = this.task.status;
 
-    if (trigger === 'complete' && !this.task.canMarkComplete) {
+    if (
+      this.task.moduleProgressReadOnly ||
+      this.isAutomaticPortfolioStatus(trigger) ||
+      (trigger === 'complete' && !this.task.canMarkComplete)
+    ) {
       return;
     }
 
@@ -151,7 +160,7 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
       return;
     }
 
-    if (this.task.definition.assessInPortfolioOnly) {
+    if (this.task.definition.assessInPortfolioOnly && !this.task.unit.learningModule) {
       this.submissionTypeModalService.show(this.task);
     } else {
       this.task.triggerTransition('ready_for_feedback');
@@ -209,6 +218,9 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
   }
 
   public get isTutor(): boolean {
+    if (this.task?.unit?.learningModule) {
+      return false;
+    }
     return (
       this.currentUnitRole?.role === 'Convenor' ||
       this.currentUnitRole?.role === 'Tutor' ||
@@ -217,10 +229,6 @@ export class TaskStatusCardComponent implements OnChanges, AfterViewInit, OnDest
   }
 
   public get canManageStaffTask(): boolean {
-    return (
-      this.currentUnitRole?.role === 'Convenor' ||
-      this.currentUnitRole?.role === 'Tutor' ||
-      this.userService.currentUser?.systemRole === 'Admin'
-    );
+    return this.isTutor;
   }
 }

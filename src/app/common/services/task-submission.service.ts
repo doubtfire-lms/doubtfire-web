@@ -1,12 +1,13 @@
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {Observable} from 'rxjs';
+import {Observable, map} from 'rxjs';
 import {
   OverseerAssessment,
   OverseerAssessmentService,
   OverseerImage,
   OverseerImageService,
   Task,
+  TaskDefinition,
 } from 'src/app/api/models/doubtfire-model';
 import {AppInjector} from 'src/app/app-injector';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
@@ -68,6 +69,11 @@ export class TaskSubmissionService {
 
   public getLatestSubmissionsTimestamps(taskInfo: Task): Observable<OverseerAssessment[]> {
     return this.overseerAssessmentService.queryForTask(taskInfo);
+  }
+
+  public getModuleTestProjectId(definition: TaskDefinition): Observable<number | null> {
+    const url = `${this._API_URL}/units/${definition.unit.id}/task_definitions/${definition.id}/test_overseer_assessment`;
+    return this.http.get<{project_id: number | null}>(url).pipe(map(({project_id}) => project_id));
   }
 
   public getSubmissionByTimestamp(

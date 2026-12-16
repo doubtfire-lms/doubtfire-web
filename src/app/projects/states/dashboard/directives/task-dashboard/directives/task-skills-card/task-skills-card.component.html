@@ -1,0 +1,59 @@
+@if (entries().length) {
+  <mat-card appearance="outlined" class="p-4">
+    <div class="flex flex-wrap items-center justify-between gap-x-3">
+      <mat-card-title class="f-card-title">Task Skills</mat-card-title>
+      @if (projectId()) {
+        <a mat-button [routerLink]="['/projects', projectId(), 'skills']">
+          Skills in this unit
+          <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+        </a>
+      }
+    </div>
+    <mat-card-subtitle>
+      These are the skills you can earn by completing this task. Your tutor must sign off on any
+      additional skills or higher levels you claim.
+    </mat-card-subtitle>
+    @if (needsReview()) {
+      <div
+        class="mt-2 flex items-start gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-900"
+        role="status"
+      >
+        <mat-icon aria-hidden="true" class="shrink-0">info</mat-icon>
+        <span
+          >This task is complete. Ask your tutor in the task comments to check the skills marked
+          <strong>Needs review</strong>.</span
+        >
+      </div>
+    }
+    <ul class="m-0 mt-2 list-none divide-y divide-gray-200 p-0">
+      @for (entry of entries(); track entry.stamp.level.id) {
+        @let level = entry.stamp.level;
+        <li class="flex items-center gap-3 py-2.5 last:pb-0">
+          <f-skill-stamp
+            class="shrink-0"
+            [compact]="true"
+            [context]="entry.source"
+            [justification]="entry.justification"
+            [stamp]="entry.stamp"
+          ></f-skill-stamp>
+          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <div class="min-w-0 grow basis-48">
+              <div class="font-semibold wrap-anywhere text-gray-900">{{ level.skillName }}</div>
+              <div class="text-gray-600">Level {{ level.rank }} · {{ entry.source }}</div>
+            </div>
+            <div
+              class="font-medium"
+              [class.text-blue-700]="entry.stamp.state === 'submitted'"
+              [class.text-gray-600]="entry.stamp.state === 'mapped'"
+              [class.text-green-800]="
+                entry.stamp.state === 'endorsed' || entry.stamp.state === 'verified'
+              "
+            >
+              {{ entry.label }}
+            </div>
+          </div>
+        </li>
+      }
+    </ul>
+  </mat-card>
+}

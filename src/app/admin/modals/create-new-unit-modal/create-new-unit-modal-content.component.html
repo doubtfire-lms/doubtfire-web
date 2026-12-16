@@ -1,4 +1,4 @@
-<h3 mat-dialog-title>Create Unit</h3>
+<h3 mat-dialog-title>{{ learningModule ? 'Create Module' : 'Create Unit' }}</h3>
 
 <form
   #createUnitForm="ngForm"
@@ -9,15 +9,35 @@
 >
   <div class="flex flex-col">
     <mat-form-field appearance="outline">
-      <mat-label>Unit Code</mat-label>
-      <input matInput name="unitCode" ngModel placeholder="COS123456" />
+      <mat-label>{{ learningModule ? 'Module Code' : 'Unit Code' }}</mat-label>
+      <input
+        matInput
+        name="unitCode"
+        ngModel
+        [placeholder]="learningModule ? 'GIT' : 'COS123456'"
+      />
     </mat-form-field>
 
     <mat-form-field appearance="outline">
-      <mat-label>Unit Name</mat-label>
-      <input matInput name="unitName" ngModel placeholder="Introduction to OnTrack" />
+      <mat-label>{{ learningModule ? 'Module Name' : 'Unit Name' }}</mat-label>
+      <input
+        matInput
+        name="unitName"
+        ngModel
+        [placeholder]="learningModule ? 'Git Basics' : 'Introduction to OnTrack'"
+      />
     </mat-form-field>
 
+    @if (!learningModule) {
+      <ng-container [ngTemplateOutlet]="teachingDates" />
+    }
+
+    <mat-dialog-actions align="end">
+      <button color="primary" mat-raised-button>Create</button>
+    </mat-dialog-actions>
+  </div>
+
+  <ng-template #teachingDates>
     <mat-form-field appearance="outline">
       <mat-label>Teaching Period</mat-label>
       <mat-select
@@ -63,9 +83,5 @@
         <mat-datepicker #lastTeachingDatePicker></mat-datepicker>
       </mat-form-field>
     }
-
-    <mat-dialog-actions align="end">
-      <button color="primary" mat-raised-button>Create</button>
-    </mat-dialog-actions>
-  </div>
+  </ng-template>
 </form>

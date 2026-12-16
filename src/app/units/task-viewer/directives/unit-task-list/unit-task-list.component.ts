@@ -51,6 +51,7 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   @Input() tasks: readonly Task[];
   @Input() isCollapsed = false;
   @Input() selectionUrlBase: unknown[] | null = null;
+  @Input() selectionState?: Record<string, unknown>;
 
   @HostBinding('class.collapsed')
   public get collapsedHostClass(): boolean {
@@ -130,6 +131,9 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   public resetViewPreferences(): void {
+    if (!this.project) {
+      return this.setSortBy('default');
+    }
     this.viewPreferences = {...DEFAULT_VIEW_PREFERENCES};
     this.persistViewPreferences();
     this.applyFilters();
@@ -162,14 +166,16 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   public get activeViewPreferenceCount(): number {
     return (
       (this.viewPreferences.sortBy !== 'default' ? 1 : 0) +
-      (this.viewPreferences.hideCompleted ? 1 : 0)
+      (this.project && this.viewPreferences.hideCompleted ? 1 : 0)
     );
   }
 
   public get hasModifiedViewPreferences(): boolean {
     return (
       this.activeViewPreferenceCount > 0 ||
-      this.viewPreferences.showBeyondTargetGrade !== DEFAULT_VIEW_PREFERENCES.showBeyondTargetGrade
+      (!!this.project &&
+        this.viewPreferences.showBeyondTargetGrade !==
+          DEFAULT_VIEW_PREFERENCES.showBeyondTargetGrade)
     );
   }
 
@@ -182,6 +188,7 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
       this.applyFilters();
 
       if (
+        !this.project?.unit?.learningModule &&
         this.selectedTaskDef &&
         !this.filteredTaskDefinitions?.some((taskDef) => taskDef.id === this.selectedTaskDef.id)
       ) {
@@ -206,18 +213,12 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
     return this.taskForTaskDef(taskDef);
   }
 
-  /*
-    TODO: There's still an issue where loading the route for the first time will cause child components (like task-dashboard) to load trigger OnInit and OnChanges twice...
-    Causing duplicate queries to submission_details and task comments.
-    One hack would be to always keep the task-dashboard rendered using [hidden].
-  */
-
   ngOnInit(): void {
     this.loadViewPreferences();
     this.applyFilters();
 
     // Watch for changes in the selected task definition... including from us
-    this.selectedTaskDefinition$.subscribe((taskDef) => {
+    this.selectedTaskDefinition$.pipe(takeUntil(this.destroy$)).subscribe((taskDef) => {
       this.selectedTaskDef = taskDef;
     });
 
@@ -249,22 +250,20 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   setSelectedTaskDefinition(taskDef: TaskDefinition) {
-    if (this.isSelectedTaskDefinition(taskDef)) {
-      this.selectedTaskDefinition$.next(null);
-      this.replaceSelectionUrl(null);
-    } else {
-      this.selectedTaskDefinition$.next(taskDef);
-      this.replaceSelectionUrl(taskDef);
+    const alreadySelected = this.isSelectedTaskDefinition(taskDef);
+    if (alreadySelected && this.project?.unit?.learningModule) {
+      return;
     }
 
-    // this.selectedTaskDefinition.emit(taskDef);
-    // const selectedTask = this.taskForTaskDef(taskDef);
-    // if (selectedTask) {
-    //   this.selectedTask$.next(selectedTask);
-    // }
+    const selection = alreadySelected ? null : taskDef;
+    const urlTree = this.buildSelectionUrlTree(selection);
 
-    //TODO: remove
-    // this.taskViewerService.setSelectedTaskDef(taskDef);
+    // Let the route select the task once, after navigation has finished.
+    if (urlTree) {
+      this.angularRouter.navigateByUrl(urlTree, {replaceUrl: true, state: this.selectionState});
+    } else {
+      this.selectedTaskDefinition$.next(selection);
+    }
   }
 
   public isSelectedTaskDefinition(taskDef: TaskDefinition): boolean {
@@ -273,23 +272,33 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
 
   private selectTaskFromRoute(abbreviation: string | null): void {
     const current = this.selectedTaskDefinition$.value;
-    if (abbreviation) {
-      const taskDef = this.taskDefinitions.find((task) => task.abbreviation === abbreviation);
-      if (taskDef && taskDef !== current) {
-        this.selectedTaskDefinition$.next(taskDef);
+    const linkedTask =
+      abbreviation && this.taskDefinitions.find((task) => task.abbreviation === abbreviation);
+    if (linkedTask) {
+      if (linkedTask !== current) {
+        this.selectedTaskDefinition$.next(linkedTask);
       }
-    } else if (current !== null) {
+    } else if (this.project?.unit?.learningModule) {
+      const firstTask = this.firstModuleTask();
+      if (firstTask !== current) {
+        this.selectedTaskDefinition$.next(firstTask);
+      }
+    } else if (!abbreviation && current !== null) {
       this.selectedTaskDefinition$.next(null);
     }
   }
 
-  private replaceSelectionUrl(taskDef: TaskDefinition | null): void {
-    const urlTree = this.buildSelectionUrlTree(taskDef);
-    if (!urlTree) {
-      return;
-    }
-
-    this.angularRouter.navigateByUrl(urlTree, {replaceUrl: true});
+  private firstModuleTask(): TaskDefinition | null {
+    return (
+      this.filteredTaskDefinitions.find(
+        (definition) =>
+          this.project.requiredModuleTasks[definition.id]?.length &&
+          !this.taskForTaskDef(definition)?.inCompleteState(),
+      ) ??
+      this.filteredTaskDefinitions[0] ??
+      this.taskDefinitions[0] ??
+      null
+    );
   }
 
   private buildSelectionUrlTree(taskDef: TaskDefinition | null) {
@@ -330,6 +339,7 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
     }
 
     return !(
+      !this.project?.unit?.learningModule &&
       !this.viewPreferences.showBeyondTargetGrade &&
       this.project?.targetGrade !== undefined &&
       this.project?.targetGrade !== null &&
@@ -365,12 +375,15 @@ export class FUnitTaskListComponent implements OnChanges, OnInit, OnDestroy {
   }
 
   private refreshTopTaskWeights(): void {
-    if (this.project && this.hasTasks) {
+    if (this.project && !this.project.unit?.learningModule && this.hasTasks) {
       this.project.calcTopTasks();
     }
   }
 
   private defaultSortWeightFor(taskDef: TaskDefinition): number {
+    if (this.project?.unit?.learningModule) {
+      return taskDef.seq ?? Number.MAX_SAFE_INTEGER;
+    }
     return this.taskForTaskDef(taskDef)?.topWeight ?? taskDef?.seq ?? Number.MAX_SAFE_INTEGER;
   }
 

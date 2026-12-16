@@ -27,14 +27,18 @@ export class TaskService extends CachedEntityService<Task> {
   private readonly taskOverflowEndpoint = '/units/:id:/tasks/overflow';
   private readonly refreshTaskEndpoint = 'projects/:projectId:/refresh_tasks/:taskDefinitionId:';
 
+  private readonly queueHttpClient: HttpClient;
+
   constructor(
     httpClient: HttpClient,
     private alertService: AlertService,
   ) {
     super(httpClient, API_URL);
+    this.queueHttpClient = httpClient;
 
     this.mapping.addKeys(
       'id',
+      'moduleTaskId',
       {
         keys: 'projectId',
         toEntityOp: (data: object, jsonKey: string, task: Task) => {
@@ -130,6 +134,36 @@ export class TaskService extends CachedEntityService<Task> {
     return new Task(other);
   }
 
+  public openModuleTask(project: Project, definition: TaskDefinition): Observable<Task> {
+    return this.create(
+      {projectId: project.id, taskDefId: definition.id},
+      {
+        endpointFormat: `${this.endpointFormat}/module_task`,
+        cache: project.taskCache,
+        entity: project.taskCache.get(definition.abbreviation),
+        constructorParams: project,
+        body: {},
+      },
+    ).pipe(
+      tap({
+        // The response is now cached by task ID, so retire the temporary key.
+        next: () => project.taskCache.delete(definition.abbreviation),
+        error: () => this.alertService.error('Could not open the module task.', 6000),
+      }),
+    );
+  }
+
+  public fetchProjectTask(project: Project, taskDefinitionId: number): Observable<Task> {
+    return this.fetch(
+      {projectId: project.id, taskDefinitionId},
+      {
+        endpointFormat: this.refreshTaskEndpoint,
+        cache: project.taskCache,
+        constructorParams: project,
+      },
+    );
+  }
+
   public queryTasksForTaskInbox(
     unit: Unit,
     taskDef?: TaskDefinition | number,
@@ -198,6 +232,20 @@ export class TaskService extends CachedEntityService<Task> {
         unit.incorporateTasks(tasks);
       }),
     );
+  }
+
+  public getModerationCount(unit: Unit): Observable<number> {
+    return this.queueHttpClient
+      .get<{count: number}>(`${API_URL}/units/${unit.id}/tasks/moderation`, {
+        params: {count_only: true},
+      })
+      .pipe(map(({count}) => count));
+  }
+
+  public getOverflowAvailableToClaimCount(unit: Unit): Observable<number> {
+    return this.queueHttpClient
+      .get<{available_to_claim_count: number}>(`${API_URL}/units/${unit.id}/stats/overflow_queue`)
+      .pipe(map((stats) => stats.available_to_claim_count));
   }
 
   public queryTasksForOverflow(unit: Unit): Observable<Task[]> {

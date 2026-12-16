@@ -1,6 +1,7 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {NO_ERRORS_SCHEMA} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {MatSelect, MatSelectChange} from '@angular/material/select';
 import {EMPTY} from 'rxjs';
 import {Task} from 'src/app/api/models/task';
 import {TaskStatus, TaskStatusEnum} from 'src/app/api/models/task-status';
@@ -75,4 +76,51 @@ describe('TaskStatusCardComponent', () => {
 
     expect(component.triggers.map((trigger) => trigger.status)).toEqual(TaskStatus.STATUS_KEYS);
   });
+
+  it('displays a late portfolio status without allowing tutors to select it for module work', () => {
+    const triggerTransition = vi.fn();
+    component.task = Object.assign(new Task(), {
+      project: {unit: {staff: [{role: 'Tutor', user: userServiceStub.currentUser}]}},
+      definition: {moduleTaskDefinitionId: 12},
+      triggerTransition,
+    });
+    component.task.status = 'working_on_it';
+    const select = {value: 'assess_in_portfolio'} as MatSelect;
+    component.triggerTransition(new MatSelectChange(select, 'assess_in_portfolio'));
+
+    expect(select.value).toBe('working_on_it');
+    expect(triggerTransition).not.toHaveBeenCalled();
+    expect(component.isAutomaticPortfolioStatus('complete')).toBe(false);
+
+    component.task.status = 'assess_in_portfolio';
+    component.reapplyTriggers();
+    expect(component.triggers.map((trigger) => trigger.status)).toContain('assess_in_portfolio');
+    expect(component.isAutomaticPortfolioStatus('assess_in_portfolio')).toBe(true);
+  });
+
+  it.each([
+    {context: 'the module', learningModule: true, historicalModuleTask: false},
+    {context: 'a closed teaching unit', learningModule: false, historicalModuleTask: true},
+  ])(
+    'shows the current status and ignores a Need help selection in $context',
+    ({learningModule, historicalModuleTask}) => {
+      const triggerTransition = vi.fn();
+      component.task = Object.assign(new Task(), {
+        project: {unit: {learningModule}},
+        historicalModuleTask,
+        triggerTransition,
+      });
+      component.task.status = 'ready_for_feedback';
+
+      component.reapplyTriggers();
+
+      expect(component.triggers).toEqual([]);
+
+      const select = {value: 'need_help'} as MatSelect;
+      component.triggerTransition(new MatSelectChange(select, 'need_help'));
+
+      expect(select.value).toBe('ready_for_feedback');
+      expect(triggerTransition).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -2,31 +2,51 @@
   <div class="header">
     @if (stream) {
       <div>
-        @if (!editingStream) {
+        @if (!streamDraft) {
           <div>
             <h4>{{ stream.name }} - {{ stream.abbreviation }}</h4>
-            <button mat-icon-button (click)="setEditStream(true)">
+            @if (stream.category === 'timetable' || stream.category === 'feedback') {
+              <span
+                class="ml-2 inline-block rounded-full px-2 py-0.5 align-middle text-xs font-medium"
+                [class]="
+                  stream.category === 'timetable'
+                    ? 'bg-green-100 text-green-800'
+                    : 'bg-blue-100 text-blue-800'
+                "
+              >
+                {{ stream.category | titlecase }}
+              </span>
+            }
+            <button mat-icon-button (click)="editStream()">
               <mat-icon>edit</mat-icon>
             </button>
           </div>
         } @else {
           <mat-form-field appearance="outline">
             <mat-label>Name</mat-label>
-            <input matInput [(ngModel)]="stream.name" />
+            <input matInput [disabled]="savingStream" [(ngModel)]="streamDraft.name" />
           </mat-form-field>
           <span>-</span>
           <mat-form-field appearance="outline">
             <mat-label>Abbreviation</mat-label>
-            <input matInput [(ngModel)]="stream.abbreviation" />
+            <input matInput [disabled]="savingStream" [(ngModel)]="streamDraft.abbreviation" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="ml-2">
+            <mat-label>Category</mat-label>
+            <mat-select [disabled]="savingStream" [(ngModel)]="streamDraft.category">
+              <mat-option value="unclassified">Unclassified</mat-option>
+              <mat-option value="timetable">Timetable</mat-option>
+              <mat-option value="feedback">Feedback</mat-option>
+            </mat-select>
           </mat-form-field>
 
-          <button doStreamEdit mat-icon-button (click)="setEditStream(false)">
+          <button mat-icon-button [disabled]="savingStream" (click)="streamDraft = null">
             <mat-icon color="warn">cancel</mat-icon>
           </button>
-          <button mat-icon-button (click)="saveStream()">
+          <button mat-icon-button [disabled]="savingStream" (click)="saveStream()">
             <mat-icon color="warn">save</mat-icon>
           </button>
-          <button color="warn" mat-icon-button (click)="deleteStream()">
+          <button color="warn" mat-icon-button [disabled]="savingStream" (click)="deleteStream()">
             <mat-icon>delete</mat-icon>
           </button>
         }

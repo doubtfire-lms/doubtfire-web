@@ -14,6 +14,7 @@ import {AlertService} from 'src/app/common/services/alert.service';
 })
 export class TaskDefinitionScormComponent {
   @Input() taskDefinition: TaskDefinition;
+  @Input() readOnly = false;
 
   constructor(
     private fileDownloaderService: FileDownloaderService,

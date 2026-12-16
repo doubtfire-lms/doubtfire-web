@@ -153,7 +153,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
         this.project = changes.task.currentValue.project;
         this.watchTaskEvents(this.task);
         if (this.commentsInView) {
-          this.fetchComments(this.task, true, true);
+          this.fetchComments(this.task, true);
         } else {
           this.pendingCommentsFetch = 'task_change';
         }
@@ -177,7 +177,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     }
     const taskChanged = this.pendingCommentsFetch === 'task_change';
     this.pendingCommentsFetch = null;
-    this.fetchComments(this.task, taskChanged, taskChanged);
+    this.fetchComments(this.task, taskChanged);
   }
 
   private refreshCommentsForEvent(task: Task): void {
@@ -202,39 +202,25 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
     });
   }
 
-  fetchComments(task: Task, useCache: boolean = true, fetchAfterCache: boolean = false) {
+  fetchComments(task: Task, showCached = false) {
     if (!this.commentsInView) {
       if (task === this.task && this.pendingCommentsFetch !== 'task_change') {
-        this.pendingCommentsFetch = useCache && fetchAfterCache ? 'task_change' : 'event';
+        this.pendingCommentsFetch = showCached ? 'task_change' : 'event';
       }
       return;
     }
 
-    if (!task.comments.length) {
-      // If the cache is empty we know the query will attempt to fetch, so we can avoid fetching a second time
-      useCache = false;
-      fetchAfterCache = false;
+    // The template already renders task.commentCache. Refresh once to pick up edits
+    // and mark comments as read, even when we have comments to show immediately.
+    if (showCached && task.comments.length) {
+      this.loading = false;
+      this.scrollDown();
     }
 
-    const request$ = !useCache
-      ? this.taskCommentService.fetchAll(
-          {
-            projectId: this.project.id,
-            taskDefinitionId: task.definition.id,
-          },
-          {constructorParams: task},
-        )
-      : this.taskCommentService.query(
-          {
-            projectId: this.project.id,
-            taskDefinitionId: task.definition.id,
-          },
-          task,
-          {
-            cache: task.commentCache,
-            constructorParams: task,
-          },
-        );
+    const request$ = this.taskCommentService.fetchAll(
+      {projectId: task.project.id, taskDefinitionId: task.definition.id},
+      {constructorParams: task},
+    );
 
     this.commentsFetchSub?.unsubscribe();
     const fetchId = ++this.commentsFetchId;
@@ -271,7 +257,9 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
 
       const submissionRequests = comments.filter(
         (comment) =>
-          comment.commentType === 'submission' && comment.author.id === task.project.student.id,
+          comment.commentType === 'submission' &&
+          comment.belongsToCurrentTeachingTask &&
+          comment.author.id === task.project.student.id,
       ) as SubmissionComment[];
 
       if (submissionRequests.some((request) => request.assessed && request.submissionGranted)) {
@@ -301,9 +289,6 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
         }
         this.loading = false;
         this.scrollDown();
-        if (useCache && fetchAfterCache && task === this.task) {
-          this.refreshCommentsForEvent(task);
-        }
       }, 100);
 
       if (lastReadComment) {
@@ -313,8 +298,11 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
         lastReadComment.lastRead = true;
       }
     });
+  }
 
-    if (this.project.unit.currentUserIsStaff) {
+  loadFeedbackTemplates(): void {
+    const task = this.task;
+    if (task?.unit?.currentUserIsStaff) {
       [
         {contextType: 'units', contextId: task.unit.id},
         {contextType: 'task_definitions', contextId: task.definition.id},

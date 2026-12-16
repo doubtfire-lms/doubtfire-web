@@ -22,6 +22,7 @@ import {UserService} from 'src/app/api/services/user.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
+import type {DashboardInboxPreset} from './unit-task-inbox-state.component';
 
 interface InboxTaskData {
   source: (
@@ -50,6 +51,7 @@ export class InboxComponent implements OnInit, OnDestroy {
   @Input() unitRole: UnitRole;
   @Input() taskData: InboxTaskData;
   @Input() loading = false;
+  @Input() dashboardInboxPreset: DashboardInboxPreset | null = null;
   @Input() filters: Partial<{
     taskDefinition: TaskDefinition;
     tutorials: Tutorial[];
@@ -149,18 +151,7 @@ export class InboxComponent implements OnInit, OnDestroy {
           keys: 'control.Shift.c',
           description: 'Mark selected task as complete',
         })
-        .subscribe(() => {
-          const task = this.selectedTask.selectedTask;
-          if (!task) {
-            return;
-          }
-
-          if (!task.canMarkComplete) {
-            return;
-          }
-
-          task.updateTaskStatus('complete');
-        });
+        .subscribe(() => this.selectedTask.selectedTask?.updateTaskStatus('complete'));
     }
 
     if (!registeredHotkeys.includes('control.shift.d')) {

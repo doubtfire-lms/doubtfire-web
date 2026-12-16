@@ -62,6 +62,14 @@
   border-radius: 0 !important;
 }
 
+.comments-sidebar--overlay {
+  position: absolute;
+  inset: 0 0 0 auto;
+  min-width: 0;
+  max-width: calc(100% - 20px);
+  box-shadow: 0 4px 16px rgb(15 23 42 / 14%);
+}
+
 .comments-sidebar__collapse {
   position: absolute;
   top: calc(50% - 50px);

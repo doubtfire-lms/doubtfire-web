@@ -1,10 +1,17 @@
 <div class="mx-auto pb-12">
   <div class="header">
     <h3>LMS</h3>
-    <p>
-      Import students and extensions, and send grades to your LMS gradebook. Course links are
-      created through the {{ externalName | async }} external tool in your LMS.
-    </p>
+    @if (!loading && !canManage) {
+      <div class="flex items-center gap-2 rounded bg-blue-50 p-3 text-blue-900" role="note">
+        <mat-icon class="shrink-0">info</mat-icon>
+        <span> Only the main convenor or an administrator can manage the LMS integration. </span>
+      </div>
+    } @else if (canManage) {
+      <p>
+        Import students and extensions, and send grades to your LMS gradebook. Course links are
+        created through the {{ externalName | async }} external tool in your LMS.
+      </p>
+    }
   </div>
 
   @if (loading) {
@@ -23,7 +30,7 @@
       <p class="p-1 text-center text-gray-500">
         @if (linkError) {
           {{ linkError }}
-        } @else {
+        } @else if (canManage) {
           Launch the {{ externalName | async }} external tool from your LMS course to link
           {{ unit.code }}, then refresh this page to manage syncing.
         }
@@ -99,7 +106,13 @@
             <mat-icon>{{ refreshing || loadingCourseData ? 'hourglass_top' : 'refresh' }}</mat-icon>
             {{ refreshing || loadingCourseData ? 'Refreshing…' : 'Refresh' }}
           </button>
-          <button color="warn" mat-button type="button" [disabled]="unlinking" (click)="unlink()">
+          <button
+            color="warn"
+            mat-button
+            type="button"
+            [disabled]="!canManage || unlinking"
+            (click)="unlink()"
+          >
             <mat-icon>link_off</mat-icon>
             {{ unlinking ? 'Unlinking…' : 'Unlink' }}
           </button>
@@ -146,12 +159,14 @@
       <mat-card-content>
         <section>
           <h3 class="mat-title-medium">Students</h3>
-          <p>Preview the LMS enrolment, then import students into this unit.</p>
+          @if (canManage) {
+            <p>Preview the LMS enrolment, then import students into this unit.</p>
+          }
           <div class="mt-3">
             <f-setting-toggle
               label="Withdraw missing students"
               [checked]="integration.withdrawMissingStudents"
-              [disabled]="togglesSaving.has('withdrawMissingStudents')"
+              [disabled]="!canManage || togglesSaving.has('withdrawMissingStudents')"
               (changed)="saveToggle('withdrawMissingStudents', $event.checked)"
             >
               Enrolled students who are not active students in the LMS course are withdrawn, and
@@ -160,10 +175,15 @@
             <f-setting-toggle
               label="Sync students daily"
               [checked]="integration.autoSyncStudents"
-              [disabled]="togglesSaving.has('autoSyncStudents')"
+              [disabled]="!canManage || togglesSaving.has('autoSyncStudents')"
               (changed)="saveToggle('autoSyncStudents', $event.checked)"
             >
-              Runs once a day while the unit is active and within its start and end dates.
+              @if (studentSyncEndDate) {
+                Runs once a day while the unit is active, from the unit start date through
+                <strong>{{ studentSyncEndDate }}</strong>.
+              } @else {
+                Runs once a day while the unit is active.
+              }
               @if (groupMappingsActive && !integration.validated) {
                 Paused until the LMS group mappings are validated.
               }
@@ -177,7 +197,7 @@
             <button
               mat-stroked-button
               type="button"
-              [disabled]="studentImportAction || studentImportBlocked"
+              [disabled]="!canManage || studentImportAction || studentImportBlocked"
               (click)="importStudents(true)"
             >
               <mat-icon>preview</mat-icon>
@@ -189,7 +209,7 @@
               color="primary"
               mat-flat-button
               type="button"
-              [disabled]="studentImportAction || studentImportBlocked"
+              [disabled]="!canManage || studentImportAction || studentImportBlocked"
               (click)="importStudents(false)"
             >
               <mat-icon>person_add</mat-icon>
@@ -204,7 +224,7 @@
           } @else if (groupMappingsActive && !integration.validated) {
             <p class="mt-3 flex items-center gap-1 text-sm">
               <mat-icon color="warn">warning</mat-icon>
-              Validate the LMS group mappings before importing students.
+              Student imports require validated LMS group mappings.
             </p>
           }
         </section>
@@ -242,7 +262,7 @@
             <f-setting-toggle
               label="Skip ungraded students"
               [checked]="integration.skipUngraded"
-              [disabled]="togglesSaving.has('skipUngraded')"
+              [disabled]="!canManage || togglesSaving.has('skipUngraded')"
               (changed)="saveToggle('skipUngraded', $event.checked)"
             >
               Students with a grade of 0 are treated as not graded yet and are not sent, so they
@@ -251,7 +271,7 @@
             <f-setting-toggle
               label="Send grade rationale as feedback"
               [checked]="integration.sendGradeRationale"
-              [disabled]="togglesSaving.has('sendGradeRationale')"
+              [disabled]="!canManage || togglesSaving.has('sendGradeRationale')"
               (changed)="saveToggle('sendGradeRationale', $event.checked)"
             >
               Students see the grade rationale as feedback on their LMS grade.
@@ -261,7 +281,7 @@
             <button
               mat-stroked-button
               type="button"
-              [disabled]="gradeSyncAction"
+              [disabled]="!canManage || gradeSyncAction"
               (click)="previewGradeSync()"
             >
               <mat-icon>preview</mat-icon>
@@ -271,7 +291,7 @@
               color="primary"
               mat-flat-button
               type="button"
-              [disabled]="gradeSyncAction || !gradeLineItem?.configured"
+              [disabled]="!canManage || gradeSyncAction || !gradeLineItem?.configured"
               (click)="syncGrades()"
             >
               <mat-icon>grading</mat-icon>
@@ -281,7 +301,7 @@
               <button
                 mat-stroked-button
                 type="button"
-                [disabled]="retryingGradeLineItem || loadingGradeLineItem"
+                [disabled]="!canManage || retryingGradeLineItem || loadingGradeLineItem"
                 (click)="retryGradeLineItem()"
               >
                 <mat-icon>{{ retryingGradeLineItem ? 'hourglass_top' : 'refresh' }}</mat-icon>
@@ -299,18 +319,20 @@
           <h3 class="mat-title-medium">Extensions</h3>
           @if (!link.courseDataAvailable) {
             <p class="text-sm">Extension imports need the Moodle OnTrack course-data plugin.</p>
-          } @else {
+          }
+          @if (link.courseDataAvailable || !canManage) {
             <f-setting-toggle
               label="Fetch extensions from assignment"
               [checked]="integration.fetchExtensions"
               [disabled]="
+                !canManage ||
                 togglesSaving.has('fetchExtensions') ||
                 (!courseData && !integration.fetchExtensions)
               "
               (changed)="saveToggle('fetchExtensions', $event.checked)"
             >
               Update special consideration days from LMS extensions.
-              @if (!courseData) {
+              @if (link.courseDataAvailable && !courseData) {
                 Refresh the course to see the available assignments.
               }
             </f-setting-toggle>
@@ -324,7 +346,9 @@
                   <span>{{ assignmentSyncIssue }}</span>
                 </div>
               }
-              @if (assignmentEditorOpen) {
+              @if (!canManage && !integration.assignmentId) {
+                <p class="mt-4 px-2">No portfolio assignment selected.</p>
+              } @else if (canManage && assignmentEditorOpen) {
                 @let draft = assignmentById(assignmentDraftId);
                 <div class="mt-5 flex max-w-xl items-start gap-1">
                   <mat-form-field appearance="outline" class="flex-1">
@@ -395,7 +419,7 @@
                     aria-label="Change assignment"
                     mat-icon-button
                     type="button"
-                    [disabled]="!courseData"
+                    [disabled]="!canManage || !courseData"
                     [matTooltip]="
                       courseData ? 'Change assignment' : 'Refresh the course to change assignments'
                     "
@@ -412,10 +436,15 @@
                 class="mt-3"
                 label="Sync extensions daily"
                 [checked]="integration.autoSyncExtensions"
-                [disabled]="togglesSaving.has('autoSyncExtensions')"
+                [disabled]="!canManage || togglesSaving.has('autoSyncExtensions')"
                 (changed)="saveToggle('autoSyncExtensions', $event.checked)"
               >
-                Runs once a day from the unit start date until 14 days after its end date.
+                @if (extensionSyncEndDate) {
+                  Runs once a day while the unit is active, from the unit start date through
+                  <strong>{{ extensionSyncEndDate }}</strong>.
+                } @else {
+                  Runs once a day while the unit is active.
+                }
                 @if (!integration.validated) {
                   Paused until the LMS integration is validated.
                 }
@@ -426,7 +455,9 @@
                     color="primary"
                     mat-stroked-button
                     type="button"
-                    [disabled]="validatingIntegration || !courseData || !groupMappingsValid"
+                    [disabled]="
+                      !canManage || validatingIntegration || !courseData || !groupMappingsValid
+                    "
                     (click)="validateIntegration()"
                   >
                     <mat-icon>{{
@@ -438,7 +469,7 @@
                 <button
                   mat-stroked-button
                   type="button"
-                  [disabled]="extensionImportBlocked"
+                  [disabled]="!canManage || extensionImportBlocked"
                   (click)="importExtensions(true)"
                 >
                   <mat-icon>preview</mat-icon>
@@ -452,7 +483,7 @@
                   color="primary"
                   mat-flat-button
                   type="button"
-                  [disabled]="extensionImportBlocked"
+                  [disabled]="!canManage || extensionImportBlocked"
                   (click)="importExtensions(false)"
                 >
                   <mat-icon>event_available</mat-icon>
@@ -461,7 +492,7 @@
                   }}
                 </button>
               </div>
-              @if (assignmentEditorOpen) {
+              @if (canManage && assignmentEditorOpen) {
                 <p class="mt-3 flex items-center gap-1 text-sm">
                   <mat-icon>info</mat-icon>
                   Save the portfolio assignment before importing extensions.
@@ -469,7 +500,7 @@
               } @else if (!integration.validated) {
                 <p class="mt-3 flex items-center gap-1 text-sm">
                   <mat-icon color="warn">warning</mat-icon>
-                  Validate the LMS integration before importing extensions.
+                  Extension imports require a validated LMS integration.
                 </p>
               }
             }
@@ -483,13 +514,15 @@
         <h3 class="mat-title-medium">Group mapping</h3>
         @if (!link.courseDataAvailable) {
           <p class="text-sm">Group mapping needs the Moodle OnTrack course-data plugin.</p>
-        } @else {
+        }
+        @if (link.courseDataAvailable || !canManage) {
           <div>
             <section>
               <f-setting-toggle
                 label="Map LMS groups"
                 [checked]="integration.groupMappingEnabled"
                 [disabled]="
+                  !canManage ||
                   togglesSaving.has('groupMappingEnabled') ||
                   (!courseData && !integration.groupMappingEnabled)
                 "
@@ -497,7 +530,7 @@
               >
                 Every LMS group must have a mapping. Choose “Do nothing” for groups that should not
                 make any changes in OnTrack.
-                @if (!courseData) {
+                @if (link.courseDataAvailable && !courseData) {
                   Refresh the course to see the LMS groups.
                 }
               </f-setting-toggle>
@@ -506,7 +539,7 @@
                   class="mt-2 ml-2"
                   mat-stroked-button
                   type="button"
-                  [disabled]="prefilling"
+                  [disabled]="!canManage || prefilling"
                   (click)="prefillGroupMappings()"
                 >
                   <mat-icon>auto_fix_high</mat-icon>
@@ -554,7 +587,9 @@
                                 <span>{{ mapping.duplicateNotice }}</span>
                               </div>
                             }
-                            @if (groupMappingEditing(mapping) || mapping.tutorialDraft) {
+                            @if (
+                              canManage && (groupMappingEditing(mapping) || mapping.tutorialDraft)
+                            ) {
                               @if (mapping.syncIssue) {
                                 <div
                                   class="mb-4 flex items-center gap-2 rounded bg-red-50 p-3 text-red-800"
@@ -948,7 +983,7 @@
                                     mat-icon-button
                                     matTooltip="Edit mapping"
                                     type="button"
-                                    [disabled]="!courseData"
+                                    [disabled]="!canManage || !courseData"
                                     (click)="editGroupMapping(mapping)"
                                   >
                                     <mat-icon>edit</mat-icon>
@@ -959,7 +994,7 @@
                                     mat-icon-button
                                     matTooltip="Remove mapping"
                                     type="button"
-                                    [disabled]="!courseData"
+                                    [disabled]="!canManage || !courseData"
                                     (click)="removeGroupMapping(index)"
                                   >
                                     <mat-icon>delete</mat-icon>
@@ -975,14 +1010,20 @@
                         class="justify-self-start"
                         mat-stroked-button
                         type="button"
-                        [disabled]="!courseData"
+                        [disabled]="!canManage || !courseData"
                         (click)="addGroupMapping()"
                       >
                         <mat-icon>add</mat-icon>
                         Add group mapping
                       </button>
                       @if (!integration.groupMappings.length) {
-                        <p>Add at least one mapping, or disable group mapping.</p>
+                        <p>
+                          {{
+                            canManage
+                              ? 'Add at least one mapping, or disable group mapping.'
+                              : 'No saved group mappings.'
+                          }}
+                        </p>
                       }
                     </div>
                   </ng-template>
@@ -1022,7 +1063,7 @@
                               <li>{{ issue }}</li>
                             }
                           </ul>
-                        } @else {
+                        } @else if (canManage) {
                           <p class="text-sm">
                             Validate before previewing, importing, or automatically syncing LMS
                             data.
@@ -1035,6 +1076,7 @@
                       mat-stroked-button
                       type="button"
                       [disabled]="
+                        !canManage ||
                         validatingIntegration ||
                         !courseData ||
                         groupMappingsDirty ||
@@ -1048,7 +1090,7 @@
                       {{ validatingIntegration ? 'Validating…' : 'Validate LMS integration' }}
                     </button>
                   </div>
-                  @if (!courseData) {
+                  @if (canManage && !courseData) {
                     <p class="mt-2 text-sm">Refresh the course before validating.</p>
                   }
                 </div>

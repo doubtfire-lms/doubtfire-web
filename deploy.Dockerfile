@@ -1,18 +1,36 @@
-### STAGE 1: Build ###
-FROM node:22 AS build
+# syntax=docker/dockerfile:1
+FROM node:22 AS base
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
   gettext-base \
   && rm -rf /var/lib/apt/lists/*
 
 USER node
-
-# Setup builder to create doubtfire-web
-# Copy in doubtfire-web code
 WORKDIR /doubtfire-web
-COPY package.json package-lock.json ./
-RUN npm ci --force --include=optional
 
+# Keep release-only version bumps from invalidating npm ci. A separate stage
+# lets COPY compare the normalized manifests before deciding to reinstall.
+FROM base AS manifests
+COPY --chown=node:node package.json package-lock.json ./
+RUN node <<'NODE'
+const {writeFileSync} = require('node:fs');
+const pkg = require('./package.json');
+const lock = require('./package-lock.json');
+pkg.version = '0.0.0';
+lock.version = pkg.version;
+lock.packages[''].version = pkg.version;
+writeFileSync('package.json', JSON.stringify(pkg));
+writeFileSync('package-lock.json', JSON.stringify(lock));
+NODE
+
+FROM base AS dependencies
+COPY --from=manifests /doubtfire-web/package*.json ./
+RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 \
+  npm ci --ignore-scripts --force --include=optional
+
+### STAGE 1: Build ###
+FROM dependencies AS build
+# Restore the real release manifests before compiling the app.
 COPY --chown=node:node . .
 RUN chmod 777 src
 

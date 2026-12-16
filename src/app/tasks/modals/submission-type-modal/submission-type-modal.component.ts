@@ -18,7 +18,8 @@ export class SubmissionTypeModalComponent {
   selectedTransition: 'ready_for_feedback' | 'assess_in_portfolio' = null;
 
   public get isPastFeedbackDeadline(): boolean {
-    return Date.now() > this.data.task.localDeadlineDate().getTime();
+    const deadline = this.data.task.localDeadlineDate();
+    return !!deadline && Date.now() > deadline.getTime();
   }
 
   constructor(

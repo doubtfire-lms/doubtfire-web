@@ -12,6 +12,8 @@
   } -->
 
   <ng-template #statusActionButtons>
+    @let pendingReview = selectedTask?.needsSkillReview;
+    @let reviewHint = 'Review the student-selected skills first';
     <span class="center-buttons flex justify-around gap-1">
       @if (selectedTask?.definition?.assessInPortfolioOnly) {
         <button
@@ -65,17 +67,24 @@
         </button>
 
         @if (selectedTask && selectedTask.suggestedTaskStatus) {
+          @let suggestedNeedsReview =
+            selectedTask.requiresSkillReviewFor(selectedTask.suggestedTaskStatus);
           <button
             aria-label=""
             class="button extra-large-button status-chip suggested-task-status"
             mat-icon-button
-            matTooltip="Recommended: Mark as {{
-              taskService.statusData(selectedTask.suggestedTaskStatus).label
-            }}"
             matTooltipPosition="above"
             [disabled]="
               !actionButtonEnabled ||
+              suggestedNeedsReview ||
               (selectedTask?.suggestedTaskStatus === 'complete' && !selectedTask?.canMarkComplete)
+            "
+            [disabledInteractive]="actionButtonEnabled && suggestedNeedsReview"
+            [matTooltip]="
+              suggestedNeedsReview
+                ? reviewHint
+                : 'Recommended: Mark as ' +
+                  taskService.statusData(selectedTask.suggestedTaskStatus).label
             "
             [ngClass]="taskService.statusData(selectedTask.suggestedTaskStatus).class"
             (click)="selectedTask?.updateTaskStatus(selectedTask.suggestedTaskStatus)"
@@ -86,14 +95,16 @@
           </button>
         }
 
+        @let discussNeedsReview = selectedTask?.requiresSkillReviewFor(discussActionStatus);
         <button
           aria-label="Mark as {{ discussActionLabel }}"
           class="button status-chip"
           mat-icon-button
-          matTooltip="Mark as {{ discussActionLabel }}"
           matTooltipPosition="above"
           [class.large-button]="!(selectedTask && selectedTask.suggestedTaskStatus)"
-          [disabled]="!actionButtonEnabled"
+          [disabled]="!actionButtonEnabled || discussNeedsReview"
+          [disabledInteractive]="actionButtonEnabled && discussNeedsReview"
+          [matTooltip]="discussNeedsReview ? reviewHint : 'Mark as ' + discussActionLabel"
           [ngClass]="discussActionClass"
           (click)="selectedTask?.updateTaskStatus(discussActionStatus)"
         >
@@ -102,8 +113,8 @@
 
         <div
           [matTooltip]="
-            !selectedTask?.canMarkComplete
-              ? 'This task must be discussed in class before it can marked complete'
+            !pendingReview && !selectedTask?.canMarkComplete
+              ? 'This task must be discussed in class before it can be marked complete'
               : ''
           "
         >
@@ -111,9 +122,10 @@
             aria-label="Mark as Complete"
             class="button status-chip complete"
             mat-icon-button
-            matTooltip="Mark as Complete"
             matTooltipPosition="above"
-            [disabled]="!completeButtonEnabled"
+            [disabled]="!completeButtonEnabled || pendingReview"
+            [disabledInteractive]="actionButtonEnabled && pendingReview"
+            [matTooltip]="pendingReview ? reviewHint : 'Mark as Complete'"
             (click)="selectedTask?.updateTaskStatus('complete')"
           >
             <mat-icon>done</mat-icon>
@@ -259,7 +271,7 @@
         mat-icon-button
         matTooltip="Submission Options"
         matTooltipPosition="above"
-        [disabled]="!selectedTask"
+        [disabled]="!selectedTask || selectedTask.historicalModuleTask"
         [matMenuTriggerFor]="aboveMenu"
       >
         <mat-icon class="small-icon">more_vert</mat-icon>
@@ -300,12 +312,14 @@
           <mat-icon aria-label="Mark task as discussed" matListItemIcon>group</mat-icon>
           Mark Discussed in Class
         </button>
-        <button mat-menu-item (click)="selectedTask?.updateTaskStatus('assess_in_portfolio')">
-          <mat-icon aria-label="Switch to Assess in Portfolio" matListItemIcon
-            >folder_open</mat-icon
-          >
-          Mark as Assess in Portfolio
-        </button>
+        @if (!selectedTask?.isModuleTask) {
+          <button mat-menu-item (click)="selectedTask?.updateTaskStatus('assess_in_portfolio')">
+            <mat-icon aria-label="Switch to Assess in Portfolio" matListItemIcon
+              >folder_open</mat-icon
+            >
+            Mark as Assess in Portfolio
+          </button>
+        }
         @if (!selectedTask?.hasPdf && selectedTask?.status === 'ready_for_feedback') {
           <button mat-menu-item (click)="selectedTask?.updateTaskStatus('not_started')">
             <mat-icon aria-label="Return to Not Started" matListItemIcon>pause</mat-icon>

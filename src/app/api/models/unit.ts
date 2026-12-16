@@ -1,3 +1,4 @@
+import {formatISO} from 'date-fns';
 import {Entity, EntityCache, EntityMapping} from 'ngx-entity-service';
 import {HttpClient, HttpParams} from '@angular/common/http';
 import {
@@ -61,12 +62,32 @@ import {SidekiqJob} from './sidekiq-job';
 import {expandTaskCompletionSnapshot} from './task-completion-snapshot';
 import {TaskPrerequisite} from './task-prerequisite';
 import {UnitContentLink, UnitContentSite} from './unit-content-link';
+import type {UnitDefinition} from './unit-definition';
 
 export interface GradeDefinition {
   id: string;
   value: number;
   label: string;
   abbreviation: string;
+}
+
+interface TaWorkloadRow {
+  user_id: number;
+  minutes: number;
+  students_marked: number;
+}
+
+interface TaskTurnaroundReport {
+  unit_id: number;
+  // A cold report returns 202 with null rows until Sidekiq finishes.
+  task_definitions:
+    | {
+        task_definition_id: number;
+        abbreviation: string;
+        feedback_wait: {average_seconds: number | null; assessed_attempt_count: number};
+        estimated_marking_time: {average_seconds: number | null; measured_attempt_count: number};
+      }[]
+    | null;
 }
 
 export class Unit extends Entity {
@@ -76,8 +97,11 @@ export class Unit extends Entity {
   code: string;
   name: string;
   description: string;
+  unitDefinitionId: number | null;
+  unitDefinition?: UnitDefinition;
 
   active: boolean;
+  learningModule: boolean;
 
   myRole: string; //TODO: add more type details?
   unitRole: UnitRole; // mapped unit role during admin edits
@@ -173,18 +197,28 @@ export class Unit extends Entity {
   }
 
   public get nameAndPeriod(): string {
+    if (this.learningModule) {
+      return this.name;
+    }
     return `${this.name} (${
       this.teachingPeriod ? this.teachingPeriod.name : this.startDate.toLocaleDateString()
     })`;
   }
 
   public get codeAndPeriod(): string {
+    if (this.learningModule) {
+      return this.code;
+    }
     return `${this.code} (${
       this.teachingPeriod ? this.teachingPeriod.name : this.startDate.toLocaleDateString()
     })`;
   }
 
   public get periodLabel(): string {
+    if (this.learningModule) {
+      return 'Learning Module';
+    }
+
     if (this.teachingPeriod?.name) {
       return this.teachingPeriod.name;
     }
@@ -838,6 +872,19 @@ export class Unit extends Entity {
   public downloadTutorAssessmentCsv(): Observable<SidekiqJob> {
     return AppInjector.get(HttpClient).get<SidekiqJob>(
       `${AppInjector.get(DoubtfireConstants).API_URL}/csv/units/${this.id}/tutor_assessments`,
+    );
+  }
+
+  public getTaWorkload(monday: Date, timezone: string): Observable<TaWorkloadRow[]> {
+    return AppInjector.get(HttpClient).get<TaWorkloadRow[]>(
+      `${AppInjector.get(DoubtfireConstants).API_URL}/units/${this.id}/ta_workload`,
+      {params: {week_start: formatISO(monday, {representation: 'date'}), timezone}},
+    );
+  }
+
+  public getTaskTurnaround(): Observable<TaskTurnaroundReport> {
+    return AppInjector.get(HttpClient).get<TaskTurnaroundReport>(
+      `${AppInjector.get(DoubtfireConstants).API_URL}/units/${this.id}/task_turnaround`,
     );
   }
 

@@ -53,6 +53,10 @@ export class ScormAdapterService {
     return this.xhr.status >= 200 && this.xhr.status < 300;
   }
 
+  private get attemptUpdateUrl(): string {
+    return `${API_URL}/test_attempts/${this.context.attemptId}?project_id=${this.context.projectId}`;
+  }
+
   Initialize(): string {
     // console.log('API_1484_11: Initialize');
     this.refreshUserContext();
@@ -141,7 +145,7 @@ export class ScormAdapterService {
     }
 
     if (!startNewTest) {
-      this.xhr.open('PATCH', `${API_URL}/test_attempts/${this.context.attemptId}`, false);
+      this.xhr.open('PATCH', this.attemptUpdateUrl, false);
       this.xhr.setRequestHeader('ngsw-bypass', 'true');
       this.xhr.setRequestHeader('Auth-Token', this.context.user.authenticationToken);
       this.xhr.setRequestHeader('Username', this.context.user.username);
@@ -190,6 +194,10 @@ export class ScormAdapterService {
 
   Terminate(): string {
     // console.log('API_1484_11: Terminate');
+    if (this.context.mode === 'review') {
+      this.context.state = 'Terminated';
+      return 'true';
+    }
     this.refreshUserContext();
 
     // TODO: error handling and reporting
@@ -204,7 +212,7 @@ export class ScormAdapterService {
         break;
     }
 
-    this.xhr.open('PATCH', `${API_URL}/test_attempts/${this.context.attemptId}`, false);
+    this.xhr.open('PATCH', this.attemptUpdateUrl, false);
     this.xhr.setRequestHeader('ngsw-bypass', 'true');
     this.xhr.setRequestHeader('Auth-Token', this.context.user.authenticationToken);
     this.xhr.setRequestHeader('Username', this.context.user.username);
@@ -214,7 +222,10 @@ export class ScormAdapterService {
       terminated: true,
     };
     this.xhr.send(JSON.stringify(requestData));
-    // console.log(this.xhr.responseText);
+    if (!this.hasSuccessfulResponse()) {
+      this.context.errorCode = 111;
+      return 'false';
+    }
 
     // all done, clearing datamodel and setting state to terminated
     this.dataModel = new ScormDataModel();
@@ -264,6 +275,9 @@ export class ScormAdapterService {
 
   Commit(): string {
     // console.log('API_1484_11: Commit');
+    if (this.context.mode === 'review') {
+      return 'true';
+    }
     this.refreshUserContext();
 
     // TODO: error reporting
@@ -279,7 +293,7 @@ export class ScormAdapterService {
         break;
     }
 
-    this.xhr.open('PATCH', `${API_URL}/test_attempts/${this.context.attemptId}`, true);
+    this.xhr.open('PATCH', this.attemptUpdateUrl, true);
     this.xhr.setRequestHeader('ngsw-bypass', 'true');
     this.xhr.setRequestHeader('Auth-Token', this.context.user.authenticationToken);
     this.xhr.setRequestHeader('Username', this.context.user.username);

@@ -1,22 +1,81 @@
 <div class="mx-auto flex w-full flex-col gap-3">
   <div class="header">
-    <h3>Unit Details</h3>
-    <p>Edit and configure all details and settings for this unit.</p>
+    <h3>{{ unit.learningModule ? 'Learning Module Details' : 'Unit Details' }}</h3>
   </div>
   <mat-card appearance="outlined" class="gap-1 p-4">
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Code</mat-label>
-      <input matInput required [(ngModel)]="unit.code" />
+      <input
+        matInput
+        required
+        [disabled]="unitDefinitionLoading || unitDefinitionSaving || unitDefinitionId !== null"
+        [(ngModel)]="unit.code"
+      />
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Name</mat-label>
-      <input matInput required [(ngModel)]="unit.name" />
+      <input
+        matInput
+        required
+        [disabled]="unitDefinitionLoading || unitDefinitionSaving || unitDefinitionId !== null"
+        [(ngModel)]="unit.name"
+      />
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="w-full">
       <mat-label>Description</mat-label>
-      <textarea matInput required [(ngModel)]="unit.description"></textarea>
+      <textarea
+        matInput
+        required
+        [disabled]="unitDefinitionLoading || unitDefinitionSaving || unitDefinitionId !== null"
+        [(ngModel)]="unit.description"
+      ></textarea>
+    </mat-form-field>
+    @if (unitDefinitionId !== null) {
+      <p class="text-sm text-gray-600">
+        Code, name and description are managed by the linked unit definition. Unlink it to edit
+        these details for this offering.
+      </p>
+    }
+  </mat-card>
+
+  @if (!unit.learningModule) {
+    <ng-container *ngTemplateOutlet="teachingSettings"></ng-container>
+  }
+</div>
+
+<ng-template #teachingSettings>
+  @let extensionsDisabledHint = 'Extensions are disabled when flexible dates are enabled.';
+  <mat-card appearance="outlined" class="gap-1 p-4">
+    <div>
+      <h4 class="mb-1">Unit definition</h4>
+      <p class="text-sm text-gray-600">
+        The curriculum version this offering teaches. Its required skill levels, and those of the
+        courses that include it, are suggested when mapping skills to tasks.
+      </p>
+    </div>
+    <mat-form-field appearance="outline" class="w-full">
+      <mat-label>Unit definition version</mat-label>
+      <mat-select
+        [disabled]="unitDefinitionLoading || unitDefinitionSaving"
+        [value]="unitDefinitionId"
+        (selectionChange)="setUnitDefinition($event)"
+      >
+        <mat-option [value]="null">None</mat-option>
+        @for (option of unitDefinitionOptions; track option.id) {
+          <mat-option [value]="option.id">
+            {{ option.version }} · {{ option.name }} · {{ option.requiredSkillCount }} skill levels
+          </mat-option>
+        }
+      </mat-select>
+      <mat-hint>
+        @if (unitDefinitionOptions.length) {
+          Moving to another version requires confirmation.
+        } @else {
+          No unit definition versions exist for {{ unit.code }} yet.
+        }
+      </mat-hint>
     </mat-form-field>
   </mat-card>
 
@@ -123,11 +182,19 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline">
-      <mat-label>Extension duration onresubmit </mat-label>
-      <input matInput required [(ngModel)]="unit.extensionWeeksOnResubmitRequest" />
+      <mat-label>Extension duration on resubmission (weeks)</mat-label>
+      <input
+        matInput
+        required
+        [disabled]="unit.allowFlexibleDates"
+        [(ngModel)]="unit.extensionWeeksOnResubmitRequest"
+      />
       <mat-hint>
-        When tutors request resubmission of a task, this setting determines how many weeks the task
-        will be extended to allow students to fix and resubmit their work.
+        @if (unit.allowFlexibleDates) {
+          {{ extensionsDisabledHint }}
+        } @else {
+          How many extra weeks students get when a tutor asks them to fix and resubmit a task.
+        }
       </mat-hint>
     </mat-form-field>
 
@@ -322,18 +389,30 @@
     <f-setting-toggle
       class="border-t border-gray-200"
       label="Allow student extensions"
+      [disabled]="unit.allowFlexibleDates"
       [(checked)]="unit.allowStudentExtensionRequests"
     >
-      When false only staff can request extensions on behalf of students.
+      @if (unit.allowFlexibleDates) {
+        Neither students nor staff can request extensions while flexible dates are enabled.
+      } @else {
+        When disabled, only staff can request extensions on behalf of students.
+      }
     </f-setting-toggle>
 
     <f-setting-toggle
       class="border-t border-gray-200"
       label="Auto apply extensions"
+      [disabled]="unit.allowFlexibleDates || !unit.allowStudentExtensionRequests"
       [(checked)]="unit.autoApplyExtensionBeforeDeadline"
     >
-      When true, extensions will be automatically applied when they result in a date that is between
-      the task's due date and deadline.
+      @if (unit.allowFlexibleDates) {
+        {{ extensionsDisabledHint }}
+      } @else if (!unit.allowStudentExtensionRequests) {
+        Turn on “Allow student extensions” to change this setting.
+      } @else {
+        Automatically apply extensions when the new due date falls between the task's due date and
+        deadline.
+      }
     </f-setting-toggle>
 
     <f-setting-toggle
@@ -480,7 +559,7 @@
       Copy
     </button>
   </div>
-</div>
+</ng-template>
 <div class="fixed right-[50px] bottom-[50px] z-50">
   <div>
     <button color="primary" mat-fab (click)="saveUnit()">

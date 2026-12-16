@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  Input,
-  OnChanges,
-  OnInit,
-  SimpleChanges,
-} from '@angular/core';
+import {ChangeDetectionStrategy, Component, Input} from '@angular/core';
 import {Task} from 'src/app/api/models/task';
 import {TaskService} from 'src/app/api/services/task.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
@@ -18,12 +11,15 @@ import {AlertService} from 'src/app/common/services/alert.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class TaskSubmissionCardComponent implements OnChanges, OnInit {
+export class TaskSubmissionCardComponent {
   @Input() task: Task;
   @Input() isTutor = false;
 
   public get canManageSubmission(): boolean {
-    return !this.task?.definition.staffManagedTask || this.isTutor;
+    return (
+      !this.task?.moduleProgressReadOnly &&
+      (!this.task?.definition.staffManagedTask || this.isTutor)
+    );
   }
 
   public get canRegeneratePdf(): boolean {
@@ -45,22 +41,6 @@ export class TaskSubmissionCardComponent implements OnChanges, OnInit {
     private alerts: AlertService,
     private fileDownloader: FileDownloaderService,
   ) {}
-
-  ngOnInit(): void {
-    if (this.task) {
-      this.reapplySubmissionData();
-    }
-  }
-
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes.task) {
-      this.reapplySubmissionData();
-    }
-  }
-
-  reapplySubmissionData(): void {
-    this.task.getSubmissionDetails().subscribe();
-  }
 
   uploadAlternateFiles(): void {
     this.task.presentTaskSubmissionModal(this.task.status, true);

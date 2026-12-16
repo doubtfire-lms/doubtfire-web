@@ -35,6 +35,7 @@ export interface TaskDefinitionGradeDueDate {
 
 export class TaskDefinition extends Entity {
   id: number;
+  moduleTaskDefinitionId?: number;
   seq: number;
   abbreviation: string;
   name: string;
@@ -51,6 +52,7 @@ export class TaskDefinition extends Entity {
   plagiarismWarnPct: number;
   restrictStatusUpdates: boolean;
   staffManagedTask: boolean;
+  allowStudentSkillSelection: boolean = false;
   // groupSetId: number;
   groupSet: GroupSet = null;
   hasTaskSheet: boolean;
@@ -97,6 +99,7 @@ export class TaskDefinition extends Entity {
   constructor(unit: Unit) {
     super();
     this.unit = unit;
+    this.taskPrerequisitesCache.cacheExpiryMilliseconds = 60 * 60 * 1000;
   }
 
   public toJson<T extends Entity>(mappingData: EntityMapping<T>, ignoreKeys?: string[]): object {
@@ -129,7 +132,7 @@ export class TaskDefinition extends Entity {
           unitId: this.unit.id,
           id: this.id,
         },
-        {entity: this},
+        {entity: this, cache: this.unit.taskDefinitionCache},
       );
     }
   }

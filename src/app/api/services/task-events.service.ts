@@ -8,6 +8,8 @@ import {CableService} from './cable.service';
 export type TaskEvent =
   | 'comment_created'
   | 'status_changed'
+  | 'skill_claims_changed'
+  | 'skill_claims_verified'
   | 'submission_processed'
   | 'submission_failed'
   | 'reconnected';

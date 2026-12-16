@@ -1,5 +1,9 @@
 <div class="flex flex-col gap-2.5">
-  <f-setting-toggle label="Enable test for task" [(checked)]="taskDefinition.scormEnabled">
+  <f-setting-toggle
+    label="Enable test for task"
+    [disabled]="readOnly"
+    [(checked)]="taskDefinition.scormEnabled"
+  >
     Students complete a SCORM test as part of this task.
   </f-setting-toggle>
 
@@ -8,17 +12,36 @@
       accept="application/zip"
       mode="event"
       [desiredFileName]="'SCORM zip'"
+      [disabled]="readOnly"
       (filesDropped)="uploadScormData($event)"
     />
     @if (taskDefinition.hasScormData) {
       <div class="flex flex-row gap-2.5 pt-2.5">
-        <button class="me-4 grow" color="warn" mat-flat-button (click)="removeScormData()">
+        <button
+          class="me-4 grow"
+          color="warn"
+          mat-flat-button
+          [disabled]="readOnly"
+          (click)="removeScormData()"
+        >
           Delete SCORM Zip
         </button>
-        <button class="mx-4 grow" color="accent" mat-flat-button (click)="downloadScormData()">
+        <button
+          class="mx-4 grow"
+          color="accent"
+          mat-flat-button
+          [disabled]="readOnly"
+          (click)="downloadScormData()"
+        >
           Download SCORM Zip
         </button>
-        <button class="me-4 grow" color="accent" mat-flat-button (click)="previewScormTest()">
+        <button
+          class="me-4 grow"
+          color="accent"
+          mat-flat-button
+          [disabled]="readOnly"
+          (click)="previewScormTest()"
+        >
           Preview SCORM Test
         </button>
       </div>
@@ -27,12 +50,14 @@
     <div class="flex flex-col pt-2.5">
       <f-setting-toggle
         label="Allow students to review completed test attempt"
+        [disabled]="readOnly"
         [(checked)]="taskDefinition.scormAllowReview"
       />
 
       <f-setting-toggle
         class="border-t border-gray-200"
         label="Allow file upload regardless of test pass status"
+        [disabled]="readOnly"
         [(checked)]="taskDefinition.scormBypassTest"
       />
 
@@ -54,6 +79,7 @@
             max="100"
             min="0"
             type="number"
+            [disabled]="readOnly"
             [(ngModel)]="taskDefinition.scormAttemptLimit"
           />
           <mat-hint>0 is unlimited.</mat-hint>

@@ -10,6 +10,6 @@ export class IsActiveUnitRole implements PipeTransform {
     if (array == null) {
       return;
     }
-    return array.filter((ur) => ur.unit?.active);
+    return array.filter((ur) => ur.unit?.active && !ur.unit.learningModule);
   }
 }
