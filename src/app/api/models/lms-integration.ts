@@ -100,6 +100,7 @@ export interface LmsOverview {
   link: LmsLink | null;
   linkError: string | null;
   canManage: boolean;
+  gradeRationaleEnabled: boolean;
   integration: LmsIntegration;
 }
 

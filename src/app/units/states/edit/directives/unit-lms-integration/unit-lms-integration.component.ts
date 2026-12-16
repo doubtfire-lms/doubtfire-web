@@ -48,6 +48,7 @@ export class UnitLmsIntegrationComponent implements OnInit {
   @Input({required: true}) unit: Unit;
 
   public canManage = false;
+  public gradeRationaleEnabled = false;
   public loading = true;
   public refreshing = false;
   public link: LmsLink | null = null;
@@ -156,6 +157,7 @@ export class UnitLmsIntegrationComponent implements OnInit {
 
   private applyOverview(overview: LmsOverview, keepUnsavedSettings: boolean): void {
     this.canManage = overview.canManage;
+    this.gradeRationaleEnabled = overview.gradeRationaleEnabled;
     this.link = overview.link;
     this.linkError = overview.linkError;
     if (!this.canManage || !keepUnsavedSettings) {
@@ -362,7 +364,7 @@ export class UnitLmsIntegrationComponent implements OnInit {
   }
 
   public saveToggle(setting: LmsToggleSetting, value: boolean): void {
-    if (!this.canManage) {
+    if (!this.canManage || (setting === 'sendGradeRationale' && !this.gradeRationaleEnabled)) {
       return;
     }
     const label = TOGGLE_LABELS[setting];

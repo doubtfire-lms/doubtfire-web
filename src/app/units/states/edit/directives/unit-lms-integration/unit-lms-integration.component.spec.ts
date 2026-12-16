@@ -110,6 +110,16 @@ describe('UnitLmsIntegrationComponent setting toggles', () => {
     expect(lmsService.updateToggle).not.toHaveBeenCalled();
   });
 
+  it('does not save grade rationale feedback when the deployment disables it', () => {
+    const {component, lmsService} = buildComponent(of(new LmsIntegration({id: 42} as Unit)));
+    component.gradeRationaleEnabled = false;
+
+    component.saveToggle('sendGradeRationale', true);
+
+    expect(component.integration.sendGradeRationale).toBe(false);
+    expect(lmsService.updateToggle).not.toHaveBeenCalled();
+  });
+
   it('loads live data without prefilling new groups or clearing the saved assignment for viewers', () => {
     const {component, lmsService} = buildComponent(of(new LmsIntegration({id: 42} as Unit)));
     component.canManage = false;
