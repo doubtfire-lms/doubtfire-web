@@ -270,11 +270,17 @@
             </f-setting-toggle>
             <f-setting-toggle
               label="Send grade rationale as feedback"
-              [checked]="integration.sendGradeRationale"
-              [disabled]="!canManage || togglesSaving.has('sendGradeRationale')"
+              [checked]="gradeRationaleEnabled && integration.sendGradeRationale"
+              [disabled]="
+                !gradeRationaleEnabled || !canManage || togglesSaving.has('sendGradeRationale')
+              "
               (changed)="saveToggle('sendGradeRationale', $event.checked)"
             >
-              Students see the grade rationale as feedback on their LMS grade.
+              @if (gradeRationaleEnabled) {
+                Students see the grade rationale as feedback on their LMS grade.
+              } @else {
+                Sending grade rationale to the LMS is disabled for this OnTrack deployment.
+              }
             </f-setting-toggle>
           </div>
           <div class="mt-3 flex flex-wrap justify-end gap-3">
