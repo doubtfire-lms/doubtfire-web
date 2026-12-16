@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-9](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-8...v11.2.0-9) (2026-12-16)
+
+
+### Features
+
+* display end dates for daily LMS syncs ([8ee5b13](https://github.com/b0ink/doubtfire-deploy/commit/8ee5b13554c990dab5af783532840b059df59f9e))
+* make the LMS grade rationale toggle read-only when disabled ([314c758](https://github.com/b0ink/doubtfire-deploy/commit/314c75835a37536205d31d91d0191ddd735dfdda))
+* show the LMS tab in read-only mode for non-main convenors ([a8a524e](https://github.com/b0ink/doubtfire-deploy/commit/a8a524e99094426bb0930fd65e932c251fdaf078))
+
 ## [11.2.0-8](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-7...v11.2.0-8) (2026-12-16)
 
 
