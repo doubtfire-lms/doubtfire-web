@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [11.1.2](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.1...v11.1.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* preserve component context when handling CSV download errors ([a89266b](https://github.com/b0ink/doubtfire-deploy/commit/a89266bdcb1453d4e5f48f9e25a95c5301976ffd))
+
 ### [11.1.1](https://github.com/b0ink/doubtfire-deploy/compare/v11.1.0...v11.1.1) (2026-12-14)
 
 
