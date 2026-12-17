@@ -144,7 +144,11 @@ export class UnitAnalyticsComponent
     );
   }
 
-  public downloadCsv(newJob: Observable<SidekiqJob>, title: string, filename: string) {
+  public readonly downloadCsv = (
+    newJob: Observable<SidekiqJob>,
+    title: string,
+    filename: string,
+  ) => {
     newJob.subscribe({
       next: (job) => {
         if (!job || !job.id) {
@@ -161,5 +165,5 @@ export class UnitAnalyticsComponent
         this.alertsService.error(`Could not download ${title}: ${error}`, 6000);
       },
     });
-  }
+  };
 }
