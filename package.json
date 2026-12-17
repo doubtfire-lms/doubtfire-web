@@ -123,7 +123,7 @@
     "@nx/nx-linux-arm64-gnu": "^24.1.1",
     "@nx/nx-linux-x64-gnu": "^24.0.6",
     "@nx/nx-win32-x64-msvc": "^24.1.1",
-    "@rollup/rollup-linux-arm64-gnu": "^4.68.2",
+    "@rollup/rollup-linux-arm64-gnu": "^4.71.0",
     "@rollup/rollup-linux-x64-gnu": "^4.70.2"
   }
 }
