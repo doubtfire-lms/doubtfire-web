@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [10.0.6](https://github.com/b0ink/doubtfire-deploy/compare/v10.0.5...v10.0.6) (2026-12-17)
+
+
+### Bug Fixes
+
+* guard against projects without a unit on home page ([1648726](https://github.com/b0ink/doubtfire-deploy/commit/16487263afafa6ca044754deec5c96e3cbf02e8c))
+* preserve component context when handling CSV download errors ([d01dd59](https://github.com/b0ink/doubtfire-deploy/commit/d01dd59a1dc69da4cfafe1d163651c4cf47c999a))
+* reveal session download to admins ([955fd6f](https://github.com/b0ink/doubtfire-deploy/commit/955fd6fbe31246cc75a55652ae0ade7d5ff20484))
+* revert status select when transition is rejected ([fe3744a](https://github.com/b0ink/doubtfire-deploy/commit/fe3744a764ec3c3186e2ede17afca10bfe9bc97a))
+
 ### [10.0.5](https://github.com/b0ink/doubtfire-deploy/compare/v10.0.4...v10.0.5) (2026-12-03)
 
 
