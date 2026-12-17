@@ -143,6 +143,8 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
   /** True once kept files are in place and must have at least one change before upload. */
   private enforceChangedFile = false;
   private previousFilesLoadToken = 0;
+  /** Saved files only: the last submission became available while the saved files loaded. */
+  private fillSavedFilesWhenLoaded = false;
   private uploadRequestedAt: Date | null = null;
   private externalName = 'OnTrack';
   private externalNameSubscription?: Subscription;
@@ -187,7 +189,15 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
     // Submission details may arrive after the modal opens.
     const previousFiles = changes['previousFilesUrl'];
     if (!this.readOnly && previousFiles && !previousFiles.firstChange && this.previousFilesUrl) {
-      void this.loadPreviousFiles(this.previousFilesUrl);
+      if (this.savedFilesTask) {
+        // Saved files never download the old archive: the server fills them from it instead.
+        this.fillSavedFilesWhenLoaded = true;
+        if (!this.loadingPreviousFiles) {
+          void this.loadSavedFiles(this.savedFilesTask);
+        }
+      } else {
+        void this.loadPreviousFiles(this.previousFilesUrl);
+      }
     }
   }
 
@@ -535,10 +545,15 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
 
     try {
       let markers = await firstValueFrom(this.workingFiles.requiredFiles(task));
-      if (markers.every((marker) => !marker.uploaded) && this.previousFilesUrl) {
-        markers = (await firstValueFrom(this.workingFiles.fillFromLastSubmission(task)))
-          .required_files;
-      }
+      // The last submission's address may arrive while this is loading; check it once more
+      // after each step so an older task still gets filled from its last submission.
+      do {
+        this.fillSavedFilesWhenLoaded = false;
+        if (markers.every((marker) => !marker.uploaded) && this.previousFilesUrl) {
+          markers = (await firstValueFrom(this.workingFiles.fillFromLastSubmission(task)))
+            .required_files;
+        }
+      } while (this.fillSavedFilesWhenLoaded);
 
       this.applyMarkers(markers);
       this.enforceChangedFile = this.requireChangedFile && this.rows.some((row) => row.canRestore);

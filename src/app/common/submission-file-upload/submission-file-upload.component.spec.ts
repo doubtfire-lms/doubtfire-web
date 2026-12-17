@@ -763,6 +763,26 @@ describe('SubmissionFileUploadComponent', () => {
       expect(component.isReady).toBe(true);
     });
 
+    it('fills from the last submission when it becomes available after opening', async () => {
+      const workingFiles = fakeWorkingFiles(
+        markers(),
+        markers(ALL_SAVED, {changed_since_submission: false, can_restore: true}),
+      );
+      buildSaved(workingFiles);
+      await settle();
+      expect(workingFiles.fillFromLastSubmission).not.toHaveBeenCalled();
+
+      component.previousFilesUrl = PREVIOUS_FILES_URL;
+      component.ngOnChanges({
+        previousFilesUrl: new SimpleChange(undefined, PREVIOUS_FILES_URL, false),
+      });
+      await settle();
+
+      expect(workingFiles.fillFromLastSubmission).toHaveBeenCalledWith(TASK);
+      expect(component.selectedCount).toBe(3);
+      expect(TestBed.inject(FileDownloaderService).downloadBlob).not.toHaveBeenCalled();
+    });
+
     it('submits the saved files by sending only the submission details', async () => {
       buildSaved(fakeWorkingFiles(markers(ALL_SAVED)));
       component.payload = {trigger: 'ready_for_feedback', comment: 'Done'};
