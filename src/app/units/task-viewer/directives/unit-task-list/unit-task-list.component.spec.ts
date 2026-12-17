@@ -10,7 +10,6 @@ import {MatIconModule} from '@angular/material/icon';
 import {MatListModule} from '@angular/material/list';
 import {MatMenuModule} from '@angular/material/menu';
 import {MatTooltipModule} from '@angular/material/tooltip';
-import {NoopAnimationsModule} from '@angular/platform-browser/animations';
 import {ActivatedRoute, Router, convertToParamMap} from '@angular/router';
 import {BehaviorSubject, Subject, of} from 'rxjs';
 import {Project, Task, TaskDefinition} from 'src/app/api/models/doubtfire-model';
@@ -54,7 +53,6 @@ describe('FUnitTaskListComponent', () => {
         MatListModule,
         MatMenuModule,
         MatTooltipModule,
-        NoopAnimationsModule,
       ],
       providers: [
         {provide: Router, useValue: emptyProvider},

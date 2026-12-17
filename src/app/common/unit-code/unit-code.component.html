@@ -1,11 +1,22 @@
 <f-chip>
   <div class="flex flex-row items-center justify-center px-2" [style.minWidth.px]="width">
     @if (isDualBadge && shiftBetweenBadges) {
-      @for (part of unitCodeParts; track part; let i = $index) {
-        @if (i === currentIndex) {
-          <span [@flip]="showState">{{ part }}</span>
+      <span class="grid overflow-hidden text-center">
+        @for (part of unitCodeParts; track part; let i = $index) {
+          @if (i === currentIndex) {
+            <span
+              animate.enter="code-enter"
+              animate.leave="code-leave"
+              class="col-start-1 row-start-1"
+            >
+              {{ part }}
+            </span>
+          } @else {
+            <!-- Keep the badge sized to its widest code throughout the rotation. -->
+            <span aria-hidden="true" class="invisible col-start-1 row-start-1">{{ part }}</span>
+          }
         }
-      }
+      </span>
     } @else {
       {{ unitCodeParts }}
     }

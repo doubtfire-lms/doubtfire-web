@@ -1,6 +1,5 @@
 import {EmojiSearch} from '@ctrl/ngx-emoji-mart';
 import {EmojiData} from '@ctrl/ngx-emoji-mart/ngx-emoji';
-import {animate, style, transition, trigger} from '@angular/animations';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -72,12 +71,6 @@ const ACCEPTED_FILE_TYPES = [
   selector: 'task-comment-composer',
   templateUrl: './task-comment-composer.component.html',
   styleUrls: ['./task-comment-composer.component.scss'],
-  animations: [
-    trigger('shrinkgrow', [
-      transition('true => false', [style({width: 38.4}), animate('150ms 0ms ease-in-out')]),
-      transition('false => true', [style({width: 80}), animate('150ms 0ms ease-in-out')]),
-    ]),
-  ],
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })

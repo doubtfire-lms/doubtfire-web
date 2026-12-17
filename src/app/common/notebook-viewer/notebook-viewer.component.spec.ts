@@ -7,7 +7,6 @@ import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
-import {NoopAnimationsModule} from '@angular/platform-browser/animations';
 import {markNotebookMatches, renderNotebookPreview} from './notebook-preview';
 import {NotebookViewerComponent} from './notebook-viewer.component';
 
@@ -169,7 +168,6 @@ describe('NotebookViewerComponent security', () => {
         MatIconModule,
         MatInputModule,
         MatProgressSpinnerModule,
-        NoopAnimationsModule,
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
