@@ -90,6 +90,9 @@ export class UploadSubmissionModalComponent implements OnInit, OnDestroy {
   public readonly uploadUrl = this.data.isTestSubmission
     ? this.task.testSubmissionUrl()
     : this.task.submissionUrl();
+  // Save each file on the server as it's chosen, except for convenor test submissions, which
+  // keep sending all files together to their own endpoint.
+  public readonly savedFilesTask = this.data.isTestSubmission ? undefined : this.task;
   // A student may need to fix only their skill claims on the next step.
   private readonly fixingSubmission =
     !this.data.isTestSubmission && this.data.originalTaskStatus === 'fix_and_resubmit';

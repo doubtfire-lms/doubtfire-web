@@ -332,6 +332,7 @@ import {SignInComponent} from './sessions/states/sign-in/sign-in.component';
 import {ExistingSubmissionChoiceModalComponent} from './tasks/modals/existing-submission-choice-modal/existing-submission-choice-modal.component';
 import {FeedbackAppealModalComponent} from './tasks/modals/feedback-appeal-modal/feedback-appeal-modal.component';
 import {GradeTaskModalComponent} from './tasks/modals/grade-task-modal/grade-task-modal.component';
+import {ResubmitFilesModalComponent} from './tasks/modals/resubmit-files-modal/resubmit-files-modal.component';
 import {SubmissionRequestDeniedModalComponent} from './tasks/modals/submission-request-denied-modal/submission-request-denied-modal.component';
 import {SubmissionTypeModalComponent} from './tasks/modals/submission-type-modal/submission-type-modal.component';
 import {UploadSubmissionModalComponent} from './tasks/modals/upload-submission-modal/upload-submission-modal.component';
@@ -731,6 +732,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     ExistingSubmissionChoiceModalComponent,
     SubmissionRequestDeniedModalComponent,
     UploadSubmissionModalComponent,
+    ResubmitFilesModalComponent,
     ConfirmModerationModalComponent,
     TaskClaimComponent,
     ChangeTargetGradeActionComponent,
