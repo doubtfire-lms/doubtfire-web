@@ -7,17 +7,26 @@
   </h2>
   <!-- <small>Please confirm that you want to perform this action</small> -->
 </div>
-<mat-dialog-content>
-  <p class="mx-auto max-w-prose text-center text-sm">
-    {{ message }}
-  </p>
-</mat-dialog-content>
+<mat-dialog-content
+  class="mx-auto max-w-prose text-center text-sm [&>p]:mt-3"
+  [innerHTML]="message"
+/>
+@if (data.acknowledgement) {
+  <mat-checkbox class="mx-6 mt-3 block" (change)="acknowledgementChecked = $event.checked">
+    {{ data.acknowledgement }}
+  </mat-checkbox>
+}
 <mat-dialog-actions>
   <div class="flex w-full justify-center gap-2">
     @if (!hideCancel) {
       <button color="warn" mat-button (click)="cancelAction()">{{ cancelText }}</button>
     }
-    <button color="primary" mat-raised-button (click)="confirmAction()">
+    <button
+      color="primary"
+      mat-raised-button
+      [disabled]="!!data.acknowledgement && !acknowledgementChecked"
+      (click)="confirmAction()"
+    >
       <mat-icon class="size-4! text-base! leading-4!">check</mat-icon>
       {{ confirmText }}
     </button>

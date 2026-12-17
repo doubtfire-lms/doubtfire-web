@@ -302,12 +302,19 @@ export class UnitLmsIntegrationComponent implements OnInit {
   }
 
   public syncGrades(): void {
+    const gradeItemLabel = this.gradeLineItem?.lineItem?.label ?? 'OnTrack';
+    const platformName = this.link?.platformName || 'the LMS';
+
     this.confirmationModal.show(
       'Send grades to the LMS?',
-      `Enrolled students' OnTrack grades will be sent to the ${this.gradeLineItem?.lineItem?.label ?? 'OnTrack'} grade item in ${this.courseTitle}. Run Preview grade sync first to check each LMS student is matched to the right OnTrack student. Check in the LMS gradebook that the grade item is hidden from students unless grades are approved for release.`,
+      `Enrolled students' OnTrack grades will be sent to the ${gradeItemLabel} grade item in ${this.courseTitle}. Run Preview grade sync first to check each LMS student is matched to the right OnTrack student.<p><b>Check in the LMS gradebook that the grade item is hidden from students unless grades are approved for release.</b></p>`,
       () => this.startGradeSync(false),
       undefined,
       'Send grades',
+      undefined,
+      undefined,
+      undefined,
+      `I confirm the ${gradeItemLabel} grade item in ${platformName} is hidden from students or the grades are approved for release.`,
     );
   }
 
