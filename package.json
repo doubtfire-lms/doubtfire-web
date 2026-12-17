@@ -90,7 +90,7 @@
     "@angular/language-service": "^22.3.3",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@trivago/prettier-plugin-sort-imports": "^6.0.3",
+    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
     "@types/canvas-confetti": "^1.6.0",
     "@types/d3": "^7.4.3",
     "@types/dompurify": "^3.2.0",
