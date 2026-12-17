@@ -242,8 +242,16 @@ export class FooterComponent implements OnInit {
     if (filesToFix === undefined) {
       return;
     }
-    const markAsResubmit = (recursive = false) =>
-      task.updateTaskStatus('fix_and_resubmit', false, recursive, undefined, undefined, filesToFix);
+    const markAsResubmit = (recursive = false) => {
+      void task.updateTaskStatus(
+        'fix_and_resubmit',
+        false,
+        recursive,
+        undefined,
+        undefined,
+        filesToFix,
+      );
+    };
 
     try {
       const hasReadyDependents = await task.hasReadyForFeedbackDependents();
