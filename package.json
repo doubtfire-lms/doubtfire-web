@@ -93,16 +93,13 @@
     "@trivago/prettier-plugin-sort-imports": "^7.0.0",
     "@types/canvas-confetti": "^1.6.0",
     "@types/d3": "^7.4.3",
-    "@types/dompurify": "^3.2.0",
     "@types/node": "^26.6.12",
     "@types/rails__actioncable": "^8.0.3",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.75.0",
     "angular-eslint": "^22.8.0",
     "autoprefixer": "^10.7.1",
-    "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
-    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-tailwindcss": "^4.0.4",
     "husky": "^9.1.7",
@@ -113,17 +110,7 @@
     "prettier": "^3.10.2",
     "sass": "^1.109.0",
     "tailwindcss": "^4.3.4",
-    "ts-node": "~10.9",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
-  },
-  "optionalDependencies": {
-    "@nx/nx-darwin-arm64": "^24.1.1",
-    "@nx/nx-darwin-x64": "^24.1.1",
-    "@nx/nx-linux-arm64-gnu": "^24.1.1",
-    "@nx/nx-linux-x64-gnu": "^24.0.6",
-    "@nx/nx-win32-x64-msvc": "^24.1.1",
-    "@rollup/rollup-linux-arm64-gnu": "^4.71.0",
-    "@rollup/rollup-linux-x64-gnu": "^4.70.2"
   }
 }
