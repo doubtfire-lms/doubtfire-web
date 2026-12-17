@@ -12,6 +12,7 @@ jobs:
     steps:
       - name: Check custom institution deployment secrets
         id: custom_config
+        shell: bash
         env:
           INSTITUTION_DOCKERHUB_USERNAME: ${{ secrets.INSTITUTION_DOCKERHUB_USERNAME }}
           INSTITUTION_DOCKERHUB_TOKEN: ${{ secrets.INSTITUTION_DOCKERHUB_TOKEN }}
@@ -20,7 +21,12 @@ jobs:
           if [ -n "$INSTITUTION_DOCKERHUB_USERNAME" ] && [ -n "$INSTITUTION_DOCKERHUB_TOKEN" ] && [ -n "$INSTITUTION" ]; then
             image="${INSTITUTION_DOCKERHUB_USERNAME,,}/${INSTITUTION,,}"
             echo "::add-mask::$image"
-            echo "cache_ref=$image:buildcache-deps" >> "$GITHUB_OUTPUT"
+            scope=nonrelease
+            if [[ $GITHUB_REF =~ ^refs/tags/v([0-9]+\.[0-9]+)(\.|$) ||
+                  $GITHUB_REF =~ ^refs/heads/([0-9]+\.[0-9]+)\.x$ ]]; then
+              scope="${BASH_REMATCH[1]}"
+            fi
+            echo "cache_ref=$image:buildcache-deps-$scope" >> "$GITHUB_OUTPUT"
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"

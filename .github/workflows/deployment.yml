@@ -72,6 +72,16 @@ jobs:
             type=semver,pattern=prod-{{version}}
             type=semver,pattern=prod-{{major}}.{{minor}}
             type=semver,pattern=prod-{{major}}
+      - name: Resolve build cache for the release line
+        id: build_cache
+        shell: bash
+        run: |
+          scope=nonrelease
+          if [[ $GITHUB_REF =~ ^refs/tags/v([0-9]+\.[0-9]+)(\.|$) ||
+                $GITHUB_REF =~ ^refs/heads/([0-9]+\.[0-9]+)\.x$ ]]; then
+            scope="${BASH_REMATCH[1]}"
+          fi
+          echo "ref=lmsdoubtfire/doubtfire-web:buildcache-$scope" >> "$GITHUB_OUTPUT"
       - name: Build and push web server
         id: docker_build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -81,7 +91,7 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.docker_meta.outputs.tags }}
           labels: ${{ steps.docker_meta.outputs.labels }}
-          cache-from: type=registry,ref=lmsdoubtfire/doubtfire-web:buildcache
-          cache-to: type=registry,ref=lmsdoubtfire/doubtfire-web:buildcache,mode=max
+          cache-from: type=registry,ref=${{ steps.build_cache.outputs.ref }}
+          cache-to: type=registry,ref=${{ steps.build_cache.outputs.ref }},mode=max
       - name: Image digest
         run: echo ${{ steps.docker_build.outputs.digest }}
