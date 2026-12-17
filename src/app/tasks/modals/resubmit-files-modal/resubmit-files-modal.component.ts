@@ -26,11 +26,11 @@ export class ResubmitFilesModalComponent {
     private readonly dialogRef: MatDialogRef<ResubmitFilesModalComponent, string[]>,
   ) {}
 
-  public toggle(key: string, checked: boolean): void {
-    if (checked) {
-      this.selected.add(key);
-    } else {
+  public toggle(key: string): void {
+    if (this.selected.has(key)) {
       this.selected.delete(key);
+    } else {
+      this.selected.add(key);
     }
   }
 

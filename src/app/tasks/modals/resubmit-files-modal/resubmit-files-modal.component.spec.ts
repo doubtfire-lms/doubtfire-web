@@ -23,10 +23,10 @@ describe('ResubmitFilesModalComponent', () => {
       dialogRef as unknown as MatDialogRef<ResubmitFilesModalComponent, string[]>,
     );
 
-    component.toggle('file2', true);
-    component.toggle('file0', true);
-    component.toggle('file1', true);
-    component.toggle('file1', false);
+    component.toggle('file2');
+    component.toggle('file0');
+    component.toggle('file1');
+    component.toggle('file1');
     component.confirm();
 
     expect(dialogRef.close).toHaveBeenCalledWith(['file0', 'file2']);

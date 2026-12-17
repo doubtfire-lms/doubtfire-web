@@ -15,10 +15,10 @@ export class ResubmitFilesModalService {
    * Ask which of the task's files need fixing. Tasks with fewer than two files skip the
    * question and accept any changed file. Resolves to undefined when the tutor cancels.
    */
-  public async chooseFilesToFix(task: Task): Promise<string[] | undefined> {
+  public chooseFilesToFix(task: Task): Promise<string[] | undefined> {
     const requirements = task.definition.uploadRequirements ?? [];
     if (requirements.length < 2) {
-      return [];
+      return Promise.resolve([]);
     }
 
     const dialogRef = this.dialog.open<

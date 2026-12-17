@@ -6,10 +6,7 @@
   </p>
   <div class="flex flex-col gap-1">
     @for (requirement of data.requirements; track requirement.key) {
-      <mat-checkbox
-        [checked]="selected.has(requirement.key)"
-        (change)="toggle(requirement.key, $event.checked)"
-      >
+      <mat-checkbox [checked]="selected.has(requirement.key)" (change)="toggle(requirement.key)">
         {{ requirement.name }}
       </mat-checkbox>
     }

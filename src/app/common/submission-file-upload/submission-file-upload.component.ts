@@ -243,9 +243,7 @@ export class SubmissionFileUploadComponent implements OnInit, OnChanges, OnDestr
       return null;
     }
     const list =
-      names.length === 1
-        ? names[0]
-        : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+      names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
     return `Replace ${list} before resubmitting based on your tutor's feedback.`;
   }
 
