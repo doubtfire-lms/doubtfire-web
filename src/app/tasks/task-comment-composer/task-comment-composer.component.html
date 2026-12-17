@@ -78,18 +78,22 @@
       (templateSelected)="addFeedback($event)"
     ></f-task-feedback-templates>
   }
+  @let isTyping = $userIsTyping | async;
+  @let expandedActionCount = isEditing ? 0 : isStaff ? 3 : 2;
   <div class="composer-container flex flex-row items-center justify-around">
-    <div class="composer-action-group" [@shrinkgrow]="$userIsTyping | async">
-      <!-- if active -->
+    <div
+      class="composer-action-group min-w-0 shrink-0"
+      [class.is-typing]="isTyping"
+      [style.--action-count]="isTyping ? 1 : expandedActionCount"
+    >
       <div class="flex flex-row items-center justify-start">
-        @if ($userIsTyping | async) {
+        @if (isTyping) {
           <button
             aria-label="Expand action buttons"
             class="btn-no-outline"
             mat-icon-button
             matTooltip="Expand action buttons"
             matTooltipShowDelay="400"
-            style="margin-right: -4px; margin-left: -4px"
             type="button"
             (click)="$userIsTyping.next(false); recording = false"
           >
@@ -106,7 +110,7 @@
               matTooltip="Create a Real Talk discussion"
               matTooltipShowDelay="400"
               type="button"
-              [hidden]="$userIsTyping | async"
+              [hidden]="isTyping"
               (click)="openDiscussionComposer()"
             >
               <mat-icon class="message-inbox-icon">mark_chat_read</mat-icon>
@@ -122,7 +126,7 @@
             matTooltip="Attach a file"
             matTooltipShowDelay="400"
             type="button"
-            [hidden]="$userIsTyping | async"
+            [hidden]="isTyping"
             (click)="openFile()"
           >
             <mat-icon class="message-inbox-icon">attach_file</mat-icon>
@@ -145,7 +149,7 @@
             matTooltip="Send a recording"
             matTooltipShowDelay="400"
             type="button"
-            [hidden]="$userIsTyping | async"
+            [hidden]="isTyping"
             (click)="recordingMode()"
           >
             <mat-icon class="message-inbox-icon">mic</mat-icon>
@@ -155,7 +159,7 @@
     </div>
     <div
       id="textFieldContainer"
-      [class.active]="$userIsTyping | async"
+      [class.active]="isTyping"
       [ngClass]="{recording: recording, 'draft-loaded': isDraftLoaded}"
     >
       <div
@@ -165,7 +169,7 @@
         name="commentComposer"
         placeholder="Aa"
         [attr.contenteditable]="contentEditableValue() && !recording"
-        [class.active]="($userIsTyping | async) === false"
+        [class.active]="isTyping === false"
         [hidden]="recording"
         (beforeinput)="handleBeforeInput($event)"
         (blur)="onComposerBlur()"

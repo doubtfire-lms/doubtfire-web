@@ -1,4 +1,3 @@
-import {animate, state, style, transition, trigger} from '@angular/animations';
 import {ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit} from '@angular/core';
 import {Subscription} from 'rxjs';
 import {UnitCodeService} from './unit-code.service';
@@ -7,19 +6,6 @@ import {UnitCodeService} from './unit-code.service';
   selector: 'f-unit-code',
   templateUrl: './unit-code.component.html',
   styleUrls: ['./unit-code.component.css'],
-  animations: [
-    trigger('flip', [
-      state('in', style({transform: 'translateX(0%)', opacity: 1})),
-      state('out', style({transform: 'translateX(-100%)', opacity: 0})),
-      transition('void => in', [
-        style({transform: 'translateX(100%)', opacity: 0}),
-        animate('500ms ease-in-out'),
-      ]),
-      transition('in => out', [
-        animate('500ms ease-in-out', style({transform: 'translateX(-100%)', opacity: 0})),
-      ]),
-    ]),
-  ],
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
@@ -30,7 +16,6 @@ export class UnitCodeComponent implements OnInit, OnDestroy {
   @Input() shiftBetweenBadges = true;
 
   currentIndex = 0; // Index of the currently displayed code part
-  showState = 'in'; // Animation state
   subscription: Subscription;
 
   constructor(private unitCodeService: UnitCodeService) {}
@@ -60,16 +45,10 @@ export class UnitCodeComponent implements OnInit, OnDestroy {
     }
 
     this.subscription = this.unitCodeService.getInterval().subscribe(() => {
-      this.flip();
+      if (this.isDualBadge && this.shiftBetweenBadges) {
+        this.currentIndex = (this.currentIndex + 1) % this.unitCodeParts.length;
+      }
     });
-  }
-
-  flip() {
-    this.showState = 'out'; // Trigger animation out
-    setTimeout(() => {
-      this.currentIndex = (this.currentIndex + 1) % (this.unitCodeParts?.length || 1);
-      this.showState = 'in'; // Trigger animation in after a delay
-    }, 200); // Delay to match the animation duration
   }
 
   ngOnDestroy() {

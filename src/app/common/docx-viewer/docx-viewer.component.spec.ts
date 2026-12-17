@@ -7,7 +7,6 @@ import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
 import {MatInputModule} from '@angular/material/input';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
-import {NoopAnimationsModule} from '@angular/platform-browser/animations';
 import {sanitizeDocxInlineStyles, sanitizeDocxStyles} from './docx-css-sanitizer';
 import {DocxViewerComponent} from './docx-viewer.component';
 
@@ -112,7 +111,6 @@ describe('DocxViewerComponent security', () => {
         MatIconModule,
         MatInputModule,
         MatProgressSpinnerModule,
-        NoopAnimationsModule,
       ],
     }).compileComponents();
 

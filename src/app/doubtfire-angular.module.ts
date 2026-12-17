@@ -80,7 +80,6 @@ import {
 } from '@angular/material/tooltip';
 import {MatTreeModule} from '@angular/material/tree';
 import {BrowserModule, DomSanitizer, Title} from '@angular/platform-browser';
-import {BrowserAnimationsModule} from '@angular/platform-browser/animations';
 import {Router, RouterModule} from '@angular/router';
 import {ServiceWorkerModule} from '@angular/service-worker';
 import {interval} from 'rxjs';
@@ -899,7 +898,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     FrameworkEditorComponent,
     FlexLayoutModule,
     BrowserModule,
-    BrowserAnimationsModule,
     RouterModule.forRoot(routes, {
       initialNavigation: 'enabledNonBlocking',
     }),
