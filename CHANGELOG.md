@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-10](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-9...v11.2.0-10) (2026-12-17)
+
+
+### Features
+
+* require gradebook visibility acknowledgement before LMS grade sync ([9abd0de](https://github.com/b0ink/doubtfire-deploy/commit/9abd0dedc4bdec7c77fada84434221fcfd180a5b))
+
+
+### Bug Fixes
+
+* preserve component context when handling CSV download errors ([8e9efc3](https://github.com/b0ink/doubtfire-deploy/commit/8e9efc3466d15cd574229f6285f56e696324d1e3))
+
 ## [11.2.0-9](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-8...v11.2.0-9) (2026-12-16)
 
 
