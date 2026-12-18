@@ -156,7 +156,8 @@ describe('Word document layout', () => {
     expect(floating.style.position).toBe('absolute');
     expect(floating.style.top).toBe('-6pt');
     expect(photo.style.width).toBe('300pt');
-    expect(photo.style.aspectRatio).toBe('0.75');
+    const [width, height = 1] = photo.style.aspectRatio.split('/').map(Number);
+    expect(width / height).toBe(0.75);
     expect(image.style.transform).toBe('rotate(90deg)');
   });
 });
