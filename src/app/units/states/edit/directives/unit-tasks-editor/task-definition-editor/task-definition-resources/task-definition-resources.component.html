@@ -1,38 +1,178 @@
-<div class="flex flex-row gap-2.5">
-  <div class="flex basis-1/2 flex-col">
-    <f-file-drop
-      accept="application/pdf"
-      mode="event"
-      [desiredFileName]="'Task ' + taskDefinition.abbreviation + ' pdf'"
-      (filesDropped)="uploadTaskSheet($event)"
-    />
-    @if (taskDefinition.hasTaskSheet) {
-      <div class="flex flex-row gap-2.5 pt-2.5">
-        <button class="me-4 grow" color="warn" mat-flat-button (click)="removeTaskSheet()">
-          Delete Task Sheet
-        </button>
-        <button class="ms-4 grow" color="accent" mat-flat-button (click)="downloadTaskSheet()">
-          Download Task Sheet
-        </button>
+@if (loading) {
+  <p role="status">Loading content sites…</p>
+} @else {
+  @if (loadFailed) {
+    <p role="alert">
+      Couldn’t load content sites.
+      <button mat-button type="button" (click)="loadSites()">Retry</button>
+    </p>
+  } @else if (sites.length) {
+    <p class="pb-1 font-normal text-gray-500">
+      Choose an upload or a unit content site for each item. Save the task to apply link changes.
+    </p>
+  } @else {
+    <p class="pb-1 font-normal text-gray-500">
+      Upload files here or
+      <a [routerLink]="['/units', unit.id, 'admin', 'content']">add a unit content site</a>
+      to link a page or file.
+    </p>
+  }
+
+  <div class="@container flex flex-col gap-5">
+    @for (item of sources; track item.context) {
+      @let sheet = item.context === 'task_definition';
+      @let uploaded = sheet ? taskDefinition.hasTaskSheet : taskDefinition.hasUploadedTaskResources;
+      @let saved = sheet ? taskDefinition.contentLink : taskDefinition.taskResourceLink;
+      @let draft = taskDefinition.contentLinkChanges[item.context];
+      @let source = draft ?? saved;
+      <div class="flex min-w-0 flex-col gap-3 @2xl:flex-row @2xl:items-start">
+        @if (sites.length && !loadFailed) {
+          <mat-form-field
+            appearance="outline"
+            class="w-full @2xl:w-56 @2xl:shrink-0"
+            subscriptSizing="dynamic"
+          >
+            <mat-label>{{ item.label }} source</mat-label>
+            <mat-select
+              [canSelectNullableOptions]="true"
+              [value]="source?.unitContentSiteId ?? null"
+              (selectionChange)="selectSite(item.context, $event.value)"
+            >
+              <mat-option [value]="null"
+                >{{ uploaded ? 'Uploaded' : 'Upload' }} {{ item.format }}</mat-option
+              >
+              <mat-optgroup label="Unit content sites">
+                @for (site of sites; track site.id) {
+                  <mat-option [value]="site.id">{{ site.name }}</mat-option>
+                }
+              </mat-optgroup>
+            </mat-select>
+          </mat-form-field>
+        } @else {
+          <h4 class="m-0 @2xl:w-56 @2xl:shrink-0 @2xl:pt-4">{{ item.label }}</h4>
+        }
+
+        <div class="flex min-w-0 flex-1 flex-col gap-2">
+          @if (source?.unitContentSiteId) {
+            @if (loadFailed) {
+              <span class="break-all">{{ saved?.site?.name }} · {{ source.route }}</span>
+            } @else if (sheet) {
+              <div class="flex items-center gap-2">
+                <mat-form-field
+                  appearance="outline"
+                  class="min-w-0 flex-1"
+                  subscriptSizing="dynamic"
+                >
+                  <mat-label>Task sheet route</mat-label>
+                  <input
+                    matInput
+                    [ngModel]="source.route"
+                    [placeholder]="defaultSheetRoute"
+                    (ngModelChange)="updateSource(item.context, source.unitContentSiteId, $event)"
+                  />
+                </mat-form-field>
+                <button
+                  aria-label="Preview task sheet"
+                  mat-icon-button
+                  matTooltip="Preview task sheet"
+                  type="button"
+                  (click)="previewSheet(source)"
+                >
+                  <mat-icon>open_in_new</mat-icon>
+                </button>
+              </div>
+            } @else {
+              @let paths = filePaths(source.unitContentSiteId);
+              <div class="flex items-center gap-2">
+                <mat-form-field
+                  appearance="outline"
+                  class="min-w-0 flex-1"
+                  subscriptSizing="dynamic"
+                >
+                  <mat-label>Resource file</mat-label>
+                  <mat-select
+                    required
+                    [value]="source.route"
+                    (selectionChange)="
+                      updateSource(item.context, source.unitContentSiteId, $event.value)
+                    "
+                  >
+                    @for (path of paths; track path) {
+                      <mat-option [value]="path">{{ path }}</mat-option>
+                    }
+                  </mat-select>
+                  @if (!paths.includes(source.route)) {
+                    <mat-hint class="text-red-600" role="alert">
+                      @if (!paths.length) {
+                        This site has no files. Choose another source.
+                      } @else if (source.route) {
+                        {{ source.route }} is missing. Select another file.
+                      } @else {
+                        Select a file from this site before saving.
+                      }
+                    </mat-hint>
+                  }
+                </mat-form-field>
+                @if (!draft && paths.includes(source.route)) {
+                  <button
+                    aria-label="Download linked resource"
+                    mat-icon-button
+                    matTooltip="Download linked resource"
+                    type="button"
+                    (click)="downloadTaskResources()"
+                  >
+                    <mat-icon>download</mat-icon>
+                  </button>
+                }
+              </div>
+            }
+          } @else if (taskDefinition.isNew) {
+            <span class="text-gray-600 @2xl:pt-4"
+              >Save the task before uploading a {{ item.format }}.</span
+            >
+          } @else {
+            <div class="grid grid-cols-[1fr_3rem_3rem] items-center gap-2">
+              <f-file-drop
+                class="min-w-0"
+                mode="event"
+                [accept]="
+                  sheet ? 'application/pdf' : 'application/zip,application/x-zip-compressed'
+                "
+                [desiredFileName]="
+                  taskDefinition.abbreviation + ' ' + item.label + ' ' + item.format
+                "
+                (filesDropped)="sheet ? uploadTaskSheet($event) : uploadTaskResources($event)"
+              />
+              @if (uploaded && !saved) {
+                <button
+                  attr.aria-label="Download {{ item.format }}"
+                  mat-icon-button
+                  matTooltip="Download {{ item.format }}"
+                  type="button"
+                  (click)="sheet ? downloadTaskSheet() : downloadTaskResources()"
+                >
+                  <mat-icon>download</mat-icon>
+                </button>
+                <button
+                  attr.aria-label="Delete {{ item.format }}"
+                  color="warn"
+                  mat-icon-button
+                  matTooltip="Delete {{ item.format }}"
+                  type="button"
+                  (click)="sheet ? removeTaskSheet() : removeTaskResources()"
+                >
+                  <mat-icon>delete</mat-icon>
+                </button>
+              }
+            </div>
+            @if (saved) {
+              <span class="text-sm text-gray-600"
+                >Save the task to stop using the content site.</span
+              >
+            }
+          }
+        </div>
       </div>
     }
   </div>
-  <div class="flex basis-1/2 flex-col">
-    <f-file-drop
-      accept="application/zip,application/x-zip-compressed"
-      mode="event"
-      [desiredFileName]="'Task ' + taskDefinition.abbreviation + ' zip'"
-      (filesDropped)="uploadTaskResources($event)"
-    />
-    @if (taskDefinition.hasTaskResources) {
-      <div class="flex flex-row gap-2.5 pt-2.5">
-        <button class="me-4 grow" color="warn" mat-flat-button (click)="removeTaskResources()">
-          Delete Task Zip
-        </button>
-        <button class="ms-4 grow" color="accent" mat-flat-button (click)="downloadTaskResources()">
-          Download Task Zip
-        </button>
-      </div>
-    }
-  </div>
-</div>
+}
