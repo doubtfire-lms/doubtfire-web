@@ -154,11 +154,13 @@ describe('Staff task viewer', () => {
   });
 
   it('keeps Task Sheet selected across linked content, missing sheets and PDFs', async () => {
+    definition.hasTaskSheet = true;
     definition.contentLink = Object.assign(new UnitContentLink(unit), {
       unitContentSiteId: 9,
       route: '/chart',
     });
     const page = await select(definition);
+    expect(page.querySelector('f-task-description-card')?.textContent).not.toContain('Task Sheet');
     const tabs = page.querySelectorAll<HTMLElement>('[role="tab"]');
     expect(tabs).toHaveLength(2);
     expect(page.querySelector('f-task-details-view')?.closest('mat-tab-group')).toBeNull();
@@ -167,6 +169,7 @@ describe('Staff task viewer', () => {
     await render();
     expect(page.querySelector('f-task-details-view')).toBeNull();
     expect(page.querySelector('f-unit-content-viewer')).not.toBeNull();
+    expect(page.querySelector('f-pdf-viewer')).toBeNull();
     expect(page.querySelector('f-task-sheet-view')?.closest('mat-tab-group')).toBeNull();
 
     await select(new TaskDefinition(unit));

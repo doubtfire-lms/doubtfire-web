@@ -151,8 +151,7 @@
       class="mb-0 scroll-mt-28 rounded-xl bg-white p-2.5"
       data-section-id="task-resources"
     >
-      <h3>Task Resources</h3>
-      <p class="pb-1 font-normal text-gray-500">Upload task descriptions and resources</p>
+      <h3>Task Sheet &amp; Resources</h3>
       <f-task-definition-resources [readOnly]="readOnly" [taskDefinition]="taskDefinition" />
       <ng-container [ngTemplateOutlet]="managedNote" />
     </section>
@@ -244,7 +243,13 @@
 </div>
 <div class="fixed right-[50px] bottom-[50px] z-50">
   <div>
-    <button aria-label="Save task" color="primary" mat-fab (click)="save()">
+    <button
+      aria-label="Save task"
+      color="primary"
+      mat-fab
+      [disabled]="taskDefinition.needsResourceFile"
+      (click)="save()"
+    >
       <mat-icon>save</mat-icon>
     </button>
   </div>
