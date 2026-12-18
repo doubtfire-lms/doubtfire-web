@@ -1,7 +1,7 @@
 import {CachedEntityService} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {Observable, map} from 'rxjs';
+import {Observable, map, of} from 'rxjs';
 import {
   LearningOutcomeService,
   TaskDefinition,
@@ -22,6 +22,8 @@ import {MappingFunctions} from './mapping-fn';
 import {OverseerStepService} from './overseer-step.service';
 import {TaskPrerequisiteService} from './task-prerequisite.service';
 import {UnitContentLinkService} from './unit-content-link.service';
+
+type TaskDates = Pick<TaskDefinition, 'startDate' | 'targetDate' | 'dueDate' | 'gradeDueDates'>;
 
 @Injectable()
 export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
@@ -235,21 +237,6 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
               : undefined,
           }));
         },
-        toJsonFn: (taskDefinition: TaskDefinition) => {
-          // The API rejects grade overrides when flexible dates are disabled.
-          if (!taskDefinition.unit.allowFlexibleDates) {
-            return undefined;
-          }
-          return taskDefinition.gradeDueDates.map((gradeDate) => ({
-            target_grade: gradeDate.targetGrade,
-            target_due_date: gradeDate.targetDueDate
-              ? MappingFunctions.mapDayToJson(gradeDate, 'targetDueDate')
-              : undefined,
-            start_date: gradeDate.startDate
-              ? MappingFunctions.mapDayToJson(gradeDate, 'startDate')
-              : undefined,
-          }));
-        },
       },
       {
         keys: ['submissionOpensOn', 'submission_opens_on'],
@@ -271,6 +258,7 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
       'hasScormData',
       'contentLink',
       'taskResourceLink',
+      'gradeDueDates', // Saved directly by Manage Due Dates.
     );
   }
 
@@ -292,6 +280,51 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
 
   public override createInstanceFrom(_json: object, other?: Unit): TaskDefinition {
     return new TaskDefinition(other);
+  }
+
+  public updateDates(task: TaskDefinition, previous: TaskDates): Observable<void> {
+    const dates: Record<string, unknown> = {};
+    if (task.startDate !== previous.startDate) {
+      dates.start_date = MappingFunctions.mapDayToJson(task, 'startDate') ?? null;
+    }
+    if (task.targetDate !== previous.targetDate) {
+      dates.target_date = MappingFunctions.mapDayToJson(task, 'targetDate') ?? null;
+    }
+    if (task.dueDate !== previous.dueDate) {
+      dates.due_date = MappingFunctions.mapDayToJson(task, 'dueDate') ?? null;
+    }
+
+    if (task.unit.allowFlexibleDates) {
+      // The API replaces both dates for each submitted grade, including resets.
+      const changedGrades = task.gradeDueDates.filter((row) => {
+        const old = previous.gradeDueDates.find((date) => date.targetGrade === row.targetGrade);
+        return !old || old.startDate !== row.startDate || old.targetDueDate !== row.targetDueDate;
+      });
+      if (changedGrades.length) {
+        dates.grade_due_dates = changedGrades.map((row) => ({
+          target_grade: row.targetGrade,
+          target_due_date: MappingFunctions.mapDayToJson(row, 'targetDueDate'),
+          start_date: MappingFunctions.mapDayToJson(row, 'startDate'),
+        }));
+      }
+    }
+
+    const keys = Object.keys(dates);
+    if (!keys.length) {
+      return of(undefined);
+    }
+
+    return this.put<Record<string, unknown>>(
+      {unitId: task.unitId, id: task.id},
+      {body: {task_def: dates}},
+    ).pipe(
+      map((response) => {
+        // The response is a full task, which can include older values for other edits.
+        const saved = Object.fromEntries(keys.map((key) => [key, response[key]]));
+        task.updateFromJson(saved, this.mapping);
+        task.unit.taskDefinitionCache.add(task);
+      }),
+    );
   }
 
   public uploadTaskSheet(taskDefinition: TaskDefinition, file: File): Observable<boolean> {

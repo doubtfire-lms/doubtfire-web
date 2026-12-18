@@ -176,12 +176,21 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     };
     applyTaskDateChange(change);
     this.savingDates.add(task.id);
-    this.saveTaskDefinition(task, () => Object.assign(task, previous)).add(() => {
-      this.savingDates.delete(task.id);
-      // Rebuild the chart from the saved or restored dates.
-      this.dueDateSource.data = [...this.dueDateSource.data];
-      this.changeDetector.markForCheck();
-    });
+    this.taskDefinitionService
+      .updateDates(task, previous)
+      .subscribe({
+        next: () => this.alerts.success('Task dates saved'),
+        error: (error) => {
+          Object.assign(task, previous);
+          this.alerts.error(`Failed to update task dates: ${error}`, 6000);
+        },
+      })
+      .add(() => {
+        this.savingDates.delete(task.id);
+        // Rebuild the chart from the saved or restored dates.
+        this.dueDateSource.data = [...this.dueDateSource.data];
+        this.changeDetector.markForCheck();
+      });
   }
 
   constructor(
@@ -207,16 +216,13 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     );
   }
 
-  public saveTaskDefinition(taskDefinition: TaskDefinition, rollback?: () => void): Subscription {
-    return taskDefinition.save().subscribe({
+  public saveTaskDefinition(taskDefinition: TaskDefinition): void {
+    taskDefinition.save().subscribe({
       next: () => {
         this.alerts.success('Task Saved');
         taskDefinition.setOriginalSaveData(this.taskDefinitionService.mapping);
       },
-      error: (error) => {
-        rollback?.();
-        this.alerts.error(`Failed to update task: ${error}`, 6000);
-      },
+      error: (error) => this.alerts.error(`Failed to update task: ${error}`, 6000),
     });
   }
 
