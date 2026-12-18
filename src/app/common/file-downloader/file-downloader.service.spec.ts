@@ -51,4 +51,15 @@ describe('FileDownloaderService.downloadNativeFile', () => {
     expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
     expect(TestBed.inject(AlertService).error).toHaveBeenCalledOnce();
   });
+
+  it('does not start the download if Rails rejects the authorization POST', () => {
+    downloader.downloadNativeFile(url);
+    http.expectOne({method: 'GET', url: accessUrl}).flush({csrf_token: 'download-token'});
+    http
+      .expectOne({method: 'POST', url: accessUrl})
+      .flush(null, {status: 422, statusText: 'Unprocessable Content'});
+
+    expect(HTMLAnchorElement.prototype.click).not.toHaveBeenCalled();
+    expect(TestBed.inject(AlertService).error).toHaveBeenCalledOnce();
+  });
 });
