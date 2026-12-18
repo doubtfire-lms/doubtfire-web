@@ -13,6 +13,11 @@ import API_URL from 'src/app/config/constants/apiUrl';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {SidekiqJob} from '../models/sidekiq-job';
 import {TaskPrerequisite} from '../models/task-prerequisite';
+import {
+  UnitContentLink,
+  defaultTaskSheetRoute,
+  normalizeContentRoute,
+} from '../models/unit-content-link';
 import {MappingFunctions} from './mapping-fn';
 import {OverseerStepService} from './overseer-step.service';
 import {TaskPrerequisiteService} from './task-prerequisite.service';
@@ -143,45 +148,39 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
       },
       'hasTaskSheet',
       'hasTaskResources',
+      'hasUploadedTaskResources',
       'hasTaskAssessmentResources',
       'hasTaskAssessmentScript',
       'scormEnabled',
       'hasScormData',
       {
-        keys: ['contentLink', 'content_link'],
-        toEntityFn: (data: object, key: string, taskDefinition: TaskDefinition) => {
-          const linkData = data[key] as {id?: number};
-          if (!linkData) {
+        keys: ['contentLinkChanges', 'content_links'],
+        toJsonFn: (task: TaskDefinition) => {
+          const changes = Object.entries(task.contentLinkChanges);
+          if (!changes.length || task.moduleTaskDefinitionId) {
             return undefined;
           }
 
-          return taskDefinition.unit.unitContentLinkCache.getOrCreate(
-            linkData.id,
-            this.unitContentLinkService,
-            linkData,
-            {
-              constructorParams: taskDefinition.unit,
-            },
-          );
+          return changes.map(([contextType, {unitContentSiteId, route}]) => {
+            const defaultRoute =
+              contextType === 'task_definition' ? defaultTaskSheetRoute(task.abbreviation) : '';
+            return {
+              context_type: contextType,
+              unit_content_site_id: unitContentSiteId,
+              route: unitContentSiteId ? normalizeContentRoute(route || defaultRoute) : undefined,
+            };
+          });
         },
       },
       {
+        keys: ['contentLink', 'content_link'],
+        toEntityFn: (data, key, task) =>
+          this.mapContentLink(task.unit, task.contentLink, data[key]),
+      },
+      {
         keys: ['taskResourceLink', 'task_resource_link'],
-        toEntityFn: (data: object, key: string, taskDefinition: TaskDefinition) => {
-          const linkData = data[key] as {id?: number};
-          if (!linkData) {
-            return undefined;
-          }
-
-          return taskDefinition.unit.unitContentLinkCache.getOrCreate(
-            linkData.id,
-            this.unitContentLinkService,
-            linkData,
-            {
-              constructorParams: taskDefinition.unit,
-            },
-          );
-        },
+        toEntityFn: (data, key, task) =>
+          this.mapContentLink(task.unit, task.taskResourceLink, data[key]),
       },
       'scormAllowReview',
       'scormBypassTest',
@@ -267,11 +266,28 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
       'id',
       'hasTaskSheet',
       'hasTaskResources',
+      'hasUploadedTaskResources',
       'hasTaskAssessmentResources',
       'hasScormData',
       'contentLink',
       'taskResourceLink',
     );
+  }
+
+  private mapContentLink(
+    unit: Unit,
+    previous: UnitContentLink | undefined,
+    data: {id: number} | null,
+  ): UnitContentLink | undefined {
+    if (previous && previous.id !== data?.id) {
+      unit.unitContentLinkCache.delete(previous);
+    }
+    if (!data) {
+      return undefined;
+    }
+    return unit.unitContentLinkCache.getOrCreate(data.id, this.unitContentLinkService, data, {
+      constructorParams: unit,
+    });
   }
 
   public override createInstanceFrom(_json: object, other?: Unit): TaskDefinition {

@@ -1,6 +1,6 @@
 import {Entity, EntityCache, EntityMapping} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
-import {Observable, tap} from 'rxjs';
+import {Observable, tap, throwError} from 'rxjs';
 import {AppInjector} from 'src/app/app-injector';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
@@ -10,7 +10,7 @@ import {GroupSet, LearningOutcome, Project, TutorialStream, Unit} from './doubtf
 import {Task} from './doubtfire-model';
 import {OverseerStep} from './overseer/overseer-step';
 import {TaskPrerequisite} from './task-prerequisite';
-import {UnitContentLink} from './unit-content-link';
+import {ContentRoute, TaskContentContext, UnitContentLink} from './unit-content-link';
 
 export interface UploadRequirement {
   key: string;
@@ -57,6 +57,7 @@ export class TaskDefinition extends Entity {
   groupSet: GroupSet = null;
   hasTaskSheet: boolean;
   hasTaskResources: boolean;
+  hasUploadedTaskResources: boolean;
   scormEnabled: boolean;
   hasScormData: boolean;
   scormAllowReview: boolean;
@@ -78,6 +79,8 @@ export class TaskDefinition extends Entity {
   discussionPromptsCount: number;
   contentLink?: UnitContentLink;
   taskResourceLink?: UnitContentLink;
+  // Keep drafts separate from the saved links used by the viewer and download endpoints.
+  contentLinkChanges: Partial<Record<TaskContentContext, ContentRoute>> = {};
   overseerResourceFiles: string[] = [];
   submissionOpensOn: Date | null;
 
@@ -112,29 +115,24 @@ export class TaskDefinition extends Entity {
    * Save the task definition
    */
   public save(): Observable<TaskDefinition> {
-    const svc = AppInjector.get(TaskDefinitionService);
-
-    if (this.isNew) {
-      // TODO: add progress modal
-      return svc.create(
-        {
-          unitId: this.unit.id,
-        },
-        {
-          entity: this,
-          cache: this.unit.taskDefinitionCache,
-          constructorParams: this.unit,
-        },
-      );
-    } else {
-      return svc.update(
-        {
-          unitId: this.unit.id,
-          id: this.id,
-        },
-        {entity: this, cache: this.unit.taskDefinitionCache},
-      );
+    if (this.needsResourceFile) {
+      return throwError(() => 'Select a resource file from the content site before saving.');
     }
+
+    const svc = AppInjector.get(TaskDefinitionService);
+    const options = {entity: this, cache: this.unit.taskDefinitionCache};
+    const changes = this.contentLinkChanges;
+    const request = this.isNew
+      ? svc.create({unitId: this.unit.id}, {...options, constructorParams: this.unit})
+      : svc.update({unitId: this.unit.id, id: this.id}, options);
+
+    return request.pipe(
+      tap(() => {
+        if (changes === this.contentLinkChanges) {
+          this.contentLinkChanges = {};
+        }
+      }),
+    );
   }
 
   private originalSaveData: string;
@@ -151,7 +149,7 @@ export class TaskDefinition extends Entity {
    * @param mapping the mapping to get changes
    */
   public setOriginalSaveData(mapping: EntityMapping<TaskDefinition>) {
-    this.originalSaveData = JSON.stringify(this.toJson(mapping));
+    this.originalSaveData = JSON.stringify(this.toJson(mapping, ['contentLinkChanges']));
   }
 
   public hasChanges<T extends Entity>(mapping: EntityMapping<T>): boolean {
@@ -263,6 +261,15 @@ export class TaskDefinition extends Entity {
     return !!this.taskResourceLink?.unitContentSiteId;
   }
 
+  public get needsResourceFile(): boolean {
+    const resource = this.contentLinkChanges.task_definition_resource;
+    if (!resource?.unitContentSiteId) {
+      return false;
+    }
+    const paths = this.unit.unitContentSiteCache.get(resource.unitContentSiteId)?.filePaths;
+    return !resource.route || paths?.includes(resource.route) === false;
+  }
+
   public getTaskPDFUrl(asAttachment: boolean = false): string {
     const constants = AppInjector.get(DoubtfireConstants);
     return `${constants.API_URL}/units/${this.unit.id}/task_definitions/${this.id}/task_pdf.json${
@@ -366,9 +373,12 @@ export class TaskDefinition extends Entity {
 
   public deleteTaskResources(): Observable<void> {
     const httpClient = AppInjector.get(HttpClient);
-    return httpClient
-      .delete<void>(this.taskResourcesUploadUrl)
-      .pipe(tap(() => (this.hasTaskResources = false)));
+    return httpClient.delete<void>(this.taskResourcesUploadUrl).pipe(
+      tap(() => {
+        this.hasUploadedTaskResources = false;
+        this.hasTaskResources = this.hasTaskResourceLink;
+      }),
+    );
   }
 
   public deleteScormData(): Observable<void> {

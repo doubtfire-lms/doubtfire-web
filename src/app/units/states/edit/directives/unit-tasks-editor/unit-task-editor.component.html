@@ -481,6 +481,7 @@
                               aria-label="Save task definition"
                               color="primary"
                               mat-icon-button
+                              [disabled]="taskDefinition.needsResourceFile"
                               (click)="saveTaskDefinition(taskDefinition)"
                             >
                               <mat-icon>save</mat-icon>

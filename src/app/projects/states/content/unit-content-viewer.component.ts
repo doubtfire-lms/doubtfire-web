@@ -10,7 +10,7 @@ import {
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
-import {MAT_DIALOG_DATA} from '@angular/material/dialog';
+import {MAT_DIALOG_DATA, MatDialog} from '@angular/material/dialog';
 import {ActivatedRoute, Router} from '@angular/router';
 import {Subscription, combineLatest, firstValueFrom} from 'rxjs';
 import {AuthenticationService, Project, Task, Unit} from 'src/app/api/models/doubtfire-model';
@@ -33,6 +33,16 @@ export interface UnitContentViewerDialogData {
   standalone: false,
 })
 export class UnitContentViewerComponent implements OnChanges, OnInit, OnDestroy {
+  public static openPreview(dialog: MatDialog, data: UnitContentViewerDialogData): void {
+    dialog.open(UnitContentViewerComponent, {
+      data,
+      height: '90vh',
+      maxWidth: 'calc(100vw - 32px)',
+      panelClass: 'overflow-hidden',
+      width: 'calc(100vw - 32px)',
+    });
+  }
+
   @ViewChild('primaryContentIframe')
   private set primaryContentIframeRef(element: ElementRef<HTMLIFrameElement> | undefined) {
     this.contentIframes[0] = element?.nativeElement;

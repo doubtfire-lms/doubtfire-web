@@ -67,7 +67,7 @@ export class TaskDefinitionEditorComponent implements OnInit, AfterViewInit, OnC
     {id: 'submission-open-date', label: 'Submission Open Date'},
     {id: 'due-dates', label: 'Due Dates'},
     {id: 'upload-requirements', label: 'Upload Requirements'},
-    {id: 'task-resources', label: 'Task Resources'},
+    {id: 'task-resources', label: 'Task Sheet & Resources'},
     {id: 'prerequisite-tasks', label: 'Prerequisite Tasks'},
     {id: 'discussion-prompts', label: 'Discussion Prompts'},
     {id: 'task-assessment-automation', label: 'Overseer'},
