@@ -145,36 +145,44 @@
               >Save the task before uploading a {{ item.format }}.</span
             >
           } @else {
-            <f-file-drop
-              mode="event"
-              [accept]="sheet ? 'application/pdf' : 'application/zip,application/x-zip-compressed'"
-              [desiredFileName]="taskDefinition.abbreviation + ' ' + item.label + ' ' + item.format"
-              (filesDropped)="sheet ? uploadTaskSheet($event) : uploadTaskResources($event)"
-            />
-            @if (saved) {
-              <span class="text-sm text-gray-600"
-                >Save the task to stop using the content site.</span
-              >
-            } @else if (uploaded) {
-              <div class="flex flex-wrap gap-2">
+            <div class="grid grid-cols-[1fr_3rem_3rem] items-center gap-2">
+              <f-file-drop
+                class="min-w-0"
+                mode="event"
+                [accept]="
+                  sheet ? 'application/pdf' : 'application/zip,application/x-zip-compressed'
+                "
+                [desiredFileName]="
+                  taskDefinition.abbreviation + ' ' + item.label + ' ' + item.format
+                "
+                (filesDropped)="sheet ? uploadTaskSheet($event) : uploadTaskResources($event)"
+              />
+              @if (uploaded && !saved) {
                 <button
-                  mat-stroked-button
+                  attr.aria-label="Download {{ item.format }}"
+                  mat-icon-button
+                  matTooltip="Download {{ item.format }}"
                   type="button"
                   (click)="sheet ? downloadTaskSheet() : downloadTaskResources()"
                 >
                   <mat-icon>download</mat-icon>
-                  Download {{ item.format }}
                 </button>
                 <button
+                  attr.aria-label="Delete {{ item.format }}"
                   color="warn"
-                  mat-button
+                  mat-icon-button
+                  matTooltip="Delete {{ item.format }}"
                   type="button"
                   (click)="sheet ? removeTaskSheet() : removeTaskResources()"
                 >
                   <mat-icon>delete</mat-icon>
-                  Delete {{ item.format }}
                 </button>
-              </div>
+              }
+            </div>
+            @if (saved) {
+              <span class="text-sm text-gray-600"
+                >Save the task to stop using the content site.</span
+              >
             }
           }
         </div>
