@@ -6,6 +6,12 @@ import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 
 export type Tutor = User;
 
+// "-" is a placeholder for a blank name (e.g. from imports).
+function cleanName(value?: string | null): string {
+  const trimmed = (value ?? '').trim();
+  return trimmed === '-' ? '' : trimmed;
+}
+
 export class User extends Entity {
   public id: number;
   public firstName: string;
@@ -50,21 +56,16 @@ export class User extends Entity {
     return ['Tutor', 'Convenor', 'Admin'].includes(this.systemRole);
   }
 
-  public get name(): string {
-    const fn = (this.firstName ?? '').slice(0, 11).trim();
-    const sn = (this.lastName ?? '').slice(0, 11).trim();
-    const nn =
-      this.nickname && this.nickname.trim() ? ` (${this.nickname.trim().slice(0, 11).trim()})` : '';
-    return `${fn} ${sn}${nn}`.trim();
+  /** Nickname, then first name, then last name. Placeholders count as blank. */
+  public get preferredName(): string {
+    return cleanName(this.nickname) || cleanName(this.firstName) || cleanName(this.lastName);
   }
 
-  public get preferredName(): string {
-    const nickname = this.nickname?.trim();
-    const firstName = this.firstName?.trim() ?? '';
-    if (nickname) {
-      return nickname;
-    }
-    return firstName;
+  /** Short display name: given name (nickname or first name) plus surname, once. */
+  public get name(): string {
+    const given = (cleanName(this.nickname) || cleanName(this.firstName)).slice(0, 11).trim();
+    const surname = cleanName(this.lastName).slice(0, 11).trim();
+    return `${given} ${surname}`.trim();
   }
 
   /**
