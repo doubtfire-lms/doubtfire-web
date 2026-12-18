@@ -55,7 +55,7 @@ export class TargetGradeSankeyComponent implements OnChanges {
 
   setLayout(layout: SankeyLayout): void {
     this.layout = layout;
-    // A new results reference makes ng-charts rebuild the default layout before ordering.
+    // A new results reference makes ng-charts rebuild the nodes for the selected layout.
     this.data = [...this.data];
   }
 
@@ -79,9 +79,12 @@ export class TargetGradeSankeyComponent implements OnChanges {
           : (transitions.campuses[this.campusFilter] ?? {});
 
       for (const [sourceGrade, targets] of Object.entries(counts)) {
+        const total = Object.values(targets).reduce((sum, count) => sum + count, 0);
+        if (total === 0) {
+          continue;
+        }
         weeks.add(sourceWeek);
         weeks.add(targetWeek);
-        const total = Object.values(targets).reduce((sum, count) => sum + count, 0);
         this.sourceTotals.set(`${sourceWeek}|${this.gradeLabel(sourceGrade)}`, total);
         for (const [targetGrade, count] of Object.entries(targets)) {
           this.addLink(links, sourceWeek, sourceGrade, targetWeek, targetGrade, count);
