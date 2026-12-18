@@ -1,52 +1,45 @@
-#docxContainer {
-  position: relative;
-  flex-direction: column;
-  height: 100%;
-  min-height: 100%;
-  min-width: 0;
-  max-width: 100%;
-  width: 100%;
-  box-sizing: border-box;
-  display: flex;
-  place-content: center;
-  align-items: center;
-}
+.viewer-tools {
+  button[mat-icon-button] {
+    --mat-icon-button-state-layer-size: 36px;
+    --mat-icon-button-touch-target-size: 36px;
+    --mat-icon-button-icon-size: 20px;
 
-.search-bar {
-  ::ng-deep .mdc-notched-outline__leading {
-    min-width: 28px !important;
-    border-top-left-radius: 28px !important;
-    border-bottom-left-radius: 28px !important;
-  }
-  ::ng-deep .mdc-notched-outline__notch {
-    border-radius: 28px 0 0 28px !important;
-  }
-  ::ng-deep .mdc-notched-outline__trailing {
-    border-radius: 0 28px 28px 0 !important;
-  }
-  ::ng-deep .mat-form-field-outline-end {
-    border-radius: 0 28px 28px 0 !important;
-  }
-  ::ng-deep .mat-mdc-form-field-flex {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
+    padding: 8px;
   }
 
-  button {
-    margin-left: -12px;
+  button[aria-pressed='true'] {
+    color: #4338ca;
+    background-color: #eef2ff;
+  }
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+  }
+
+  @container (width < 440px) {
+    .page-step {
+      display: none;
+    }
+  }
+
+  @container (width < 330px) {
+    button[mat-icon-button] {
+      --mat-icon-button-state-layer-size: 30px;
+      --mat-icon-button-touch-target-size: 30px;
+
+      padding: 5px;
+    }
   }
 }
 
 .docx-preview-container {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  height: 100%;
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow-x: hidden;
-  overflow-y: auto;
   contain: inline-size paint;
+  scrollbar-gutter: stable;
+
+  > div {
+    overflow: clip;
+    overflow-clip-margin: 16px;
+  }
 }
