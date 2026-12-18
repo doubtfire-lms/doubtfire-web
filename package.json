@@ -95,7 +95,7 @@
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-tailwindcss": "^4.0.4",
     "husky": "^9.1.7",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "npm-run-all2": "^9.1.0",
     "prettier": "^3.10.2",
     "sass": "^1.109.0",
