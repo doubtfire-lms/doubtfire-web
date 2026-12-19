@@ -25,8 +25,12 @@ import {
   LayerAlignment,
 } from 'src/app/api/services/campus-locations.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {
+  FloorLayerPreview,
+  FloorRoomOutline,
+  PlanCanvasComponent,
+} from 'src/app/common/tutorial-room/plan-canvas/plan-canvas.component';
 import {LocationDrafts} from './location-drafts';
-import {FloorLayerPreview, FloorRoomOutline, PlanCanvasComponent} from './plan-canvas.component';
 
 export const PLAN_IMAGE_TYPES =
   '.png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml';

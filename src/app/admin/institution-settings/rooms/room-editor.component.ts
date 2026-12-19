@@ -37,10 +37,17 @@ import {
 } from 'src/app/api/services/campus-locations.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {
+  FloorLayerPreview,
+  PlanCanvasComponent,
+} from 'src/app/common/tutorial-room/plan-canvas/plan-canvas.component';
+import {
+  OutlineMode,
+  pointInRoomOutline,
+  validRoomOutline,
+} from 'src/app/common/tutorial-room/plan-canvas/room-outline';
 import {PLAN_IMAGE_TYPES} from './floor-layers.component';
 import {LocationDrafts, RoomDraft} from './location-drafts';
-import {FloorLayerPreview, PlanCanvasComponent} from './plan-canvas.component';
-import {OutlineMode, pointInRoomOutline, validRoomOutline} from './room-outline';
 
 export interface RoomEditorPlan {
   layout: RoomPlan | null;

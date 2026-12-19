@@ -93,6 +93,7 @@ export class PlanCanvasComponent {
   private readonly draggedTable = signal<Pick<RoomTable, 'id' | 'x' | 'y'> | null>(null);
 
   readonly images = input.required<PlanImage[]>();
+  readonly imageFailed = output<string>();
   readonly panPreviews = input<ReadonlyMap<string, string>>(new Map());
   readonly highlightedImageUrl = input<string | null>(null);
   readonly leftInset = input(0);
@@ -368,6 +369,9 @@ export class PlanCanvasComponent {
     this.imageStatus.update((status) =>
       status.has(url) ? new Map(status).set(url, loaded) : status,
     );
+    if (!loaded) {
+      this.imageFailed.emit(url);
+    }
   }
 
   imageTransform(image: PlanImage): string {
@@ -742,7 +746,21 @@ export class PlanCanvasComponent {
     this.keyboardPosition.set(null);
   }
 
-  private zoomAt(point: PlanPoint, factor: number): boolean {
+  zoomCentre(factor: number, table?: PlanPoint): void {
+    const {x, y, width, height} = this.frame();
+    const centre = {x: x + width / 2, y: y + height / 2};
+    if (!table) {
+      this.zoomAt(centre, factor);
+      return;
+    }
+
+    const point = this.roomRotation().project({x: table.x * SIZE, y: table.y * SIZE});
+    const view = this.orientedView();
+    const marker = {x: view.x + point.x * view.zoom, y: view.y + point.y * view.zoom};
+    this.zoomAt(marker, factor, centre);
+  }
+
+  private zoomAt(point: PlanPoint, factor: number, target = point): boolean {
     const view = this.view();
     const zoom = Math.min(64, Math.max(0.25, view.zoom * factor));
     const scale = zoom / view.zoom;
@@ -750,8 +768,8 @@ export class PlanCanvasComponent {
       return false;
     }
     this.view.set({
-      x: point.x - (point.x - view.x) * scale,
-      y: point.y - (point.y - view.y) * scale,
+      x: target.x - (point.x - view.x) * scale,
+      y: target.y - (point.y - view.y) * scale,
       zoom,
     });
     this.keyboardPosition.set(null);
@@ -801,9 +819,7 @@ export class PlanCanvasComponent {
     }
     if (['+', '=', '-'].includes(event.key)) {
       event.preventDefault();
-      const {x, y, width, height} = this.frame();
-      const factor = event.key === '-' ? 1 / 1.2 : 1.2;
-      this.zoomAt({x: x + width / 2, y: y + height / 2}, factor);
+      this.zoomCentre(event.key === '-' ? 1 / 1.2 : 1.2);
       return;
     }
     if (this.mode() === 'preview' || this.mode() === 'edit-outline') {

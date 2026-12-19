@@ -35,11 +35,11 @@ import {
 import {LocationRoomService} from 'src/app/api/services/locations/location-room.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {FloorLayerPreview} from 'src/app/common/tutorial-room/plan-canvas/plan-canvas.component';
 import {BuildingFormComponent} from './building-form.component';
 import {FloorLayersComponent} from './floor-layers.component';
 import {LocationDrafts} from './location-drafts';
 import {LocationListComponent} from './location-list.component';
-import {FloorLayerPreview} from './plan-canvas.component';
 import {createPlanPanPreview} from './plan-pan-preview';
 import {RoomEditorComponent, RoomEditorPlan} from './room-editor.component';
 

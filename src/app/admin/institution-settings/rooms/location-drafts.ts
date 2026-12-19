@@ -5,7 +5,7 @@ import {
   RoomPlan,
   RoomTable,
 } from 'src/app/api/services/campus-locations.service';
-import {OutlineMode} from './room-outline';
+import {OutlineMode} from 'src/app/common/tutorial-room/plan-canvas/room-outline';
 
 export interface RoomDraft {
   source: RoomPlan['source'] | null;

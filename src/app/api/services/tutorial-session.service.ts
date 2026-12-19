@@ -1,14 +1,27 @@
 import {EntityMapping, EntityService} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {Observable, map} from 'rxjs';
+import {Observable, catchError, forkJoin, map, of, switchMap} from 'rxjs';
 import API_URL from 'src/app/config/constants/apiUrl';
+import {RoomPlanOrientation} from '../models/locations/room-plan-orientation';
 import {
   TutorialSession,
   TutorialSessionParticipant,
   TutorialSessionTable,
 } from '../models/tutorial-session';
+import {FloorLayer, LayerAlignment, PlanPoint} from './campus-locations.service';
 import {MappingFunctions} from './mapping-fn';
+
+interface SessionLayout extends RoomPlanOrientation {
+  source: 'image' | 'floor';
+  mask_points: PlanPoint[];
+  layers: FloorLayer[];
+}
+
+export interface SessionRoomPlan extends RoomPlanOrientation {
+  mask: PlanPoint[];
+  images: (Omit<LayerAlignment, 'name'> & {blob: Blob | null})[];
+}
 
 @Injectable({providedIn: 'root'})
 export class TutorialSessionService extends EntityService<TutorialSession> {
@@ -76,6 +89,48 @@ export class TutorialSessionService extends EntityService<TutorialSession> {
 
   getSession(id: number): Observable<TutorialSession> {
     return this.get(id);
+  }
+
+  getRoomPlan(id: number): Observable<SessionRoomPlan | null> {
+    const path = this.buildEndpoint(`${this.endpointFormat}/layout`, {id});
+    return this.http.get<SessionLayout | null>(path).pipe(
+      switchMap((layout) => {
+        if (!layout) {
+          return of(null);
+        }
+
+        const layers =
+          layout.source === 'floor'
+            ? layout.layers.map((layer) => ({...layer, path: `${path}/layers/${layer.id}/image`}))
+            : [
+                {
+                  path: `${path}/image`,
+                  rotation: 0,
+                  scale: 1,
+                  offset_x: 0,
+                  offset_y: 0,
+                  opacity: 1,
+                },
+              ];
+        const requests = layers.map(({path, ...alignment}) =>
+          this.http.get(path, {responseType: 'blob'}).pipe(
+            catchError(() => of(null)),
+            map((blob) => ({...alignment, blob})),
+          ),
+        );
+        const images$: Observable<SessionRoomPlan['images']> = requests.length
+          ? forkJoin(requests)
+          : of([]);
+        return images$.pipe(
+          map((images) => ({
+            rotation: layout.rotation,
+            scale: layout.scale,
+            mask: layout.mask_points,
+            images,
+          })),
+        );
+      }),
+    );
   }
 
   setPersonalQueueOpen(id: number, open: boolean): Observable<TutorialSessionParticipant> {

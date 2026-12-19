@@ -3,9 +3,9 @@ import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {of, throwError} from 'rxjs';
 import {CampusLocationsService} from 'src/app/api/services/campus-locations.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {FloorLayerPreview} from 'src/app/common/tutorial-room/plan-canvas/plan-canvas.component';
 import {FloorLayersComponent} from './floor-layers.component';
 import {LocationDrafts} from './location-drafts';
-import {FloorLayerPreview} from './plan-canvas.component';
 
 const location = {campusId: 1, buildingId: 1, floorId: 1};
 const floorPlan: FloorLayerPreview = {
