@@ -13,6 +13,7 @@ interface WordNode {
   charType?: string;
   cssStyle?: Record<string, string>;
   src?: string;
+  srcRect?: number[];
 }
 
 interface WordPart {
@@ -34,6 +35,28 @@ function* descendants(node: WordNode): Generator<WordNode> {
     yield child;
     yield* descendants(child);
   }
+}
+
+// docx-preview scales a crop about the centre of the original image. Centre
+// the visible rectangle first, before scaling and applying Word's rotation.
+function alignCrop(image: WordNode): void {
+  if (!image.srcRect) {
+    return;
+  }
+  const [left, top, right, bottom] = image.srcRect;
+  const width = 1 - left - right;
+  const height = 1 - top - bottom;
+  if (width <= 0 || height <= 0 || (left === right && top === bottom)) {
+    return;
+  }
+
+  image.cssStyle['clip-path'] =
+    `inset(${top * 100}% ${right * 100}% ${bottom * 100}% ${left * 100}%)`;
+  image.cssStyle.transform =
+    `scale(${1 / width}, ${1 / height}) ` +
+    `translate(${(right - left) * 50}%, ${(bottom - top) * 50}%)`;
+  // The renderer still supplies the rotation. Don't apply the crop twice.
+  delete image.srcRect;
 }
 
 // docx-preview discards table indentation (w:w) and the reference frames of
@@ -75,6 +98,9 @@ function restoreFormatting(part: WordPart, root: WordNode): void {
         node.cssStyle ??= {};
         node.cssStyle['margin-inline-start'] = twips / 20 + 'pt';
       }
+    }
+    if (node.type === 'image') {
+      alignCrop(node);
     }
     if (node.type !== 'drawing') {
       continue;

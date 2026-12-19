@@ -7,12 +7,15 @@
     padding: 8px;
   }
 
-  button[aria-pressed='true'] {
+  button[aria-pressed='true'] mat-icon {
     color: #4338ca;
+    border-radius: 50%;
     background-color: #eef2ff;
+    box-shadow: 0 0 0 4px #eef2ff;
   }
 
   mat-icon {
+    display: block;
     width: 20px;
     height: 20px;
     font-size: 20px;

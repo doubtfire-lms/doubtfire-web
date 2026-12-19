@@ -115,8 +115,66 @@ function setLineMetrics(root: ShadowRoot): void {
   }
 }
 
+// A single answer cell can contain several pages of scans, even within one
+// run. Split only between stacked pictures. Leave multi-column rows intact.
+function splitPictureRow(row: HTMLTableRowElement, height: number): void {
+  const cell = row.cells[0];
+  if (row.cells.length !== 1 || cell.querySelector('table') || row.offsetHeight <= height) {
+    return;
+  }
+  const pictures = Array.from(cell.querySelectorAll('.inline-picture'));
+  if (pictures.length < 2) {
+    return;
+  }
+
+  const rects = pictures.map((picture) => picture.getBoundingClientRect());
+  const bounds = row.getBoundingClientRect();
+  const padding = bounds.bottom - rects.at(-1).bottom;
+  let start = bounds.top;
+  const breaks: Element[] = [];
+  for (let i = 1; i < pictures.length; i++) {
+    const rect = rects[i];
+    if (rect.top >= rects[i - 1].bottom - 1 && rect.bottom + padding - start > height) {
+      breaks.push(pictures[i]);
+      start = rect.top - (rects[0].top - bounds.top);
+    }
+  }
+
+  for (let first of breaks.reverse()) {
+    while (first.parentElement !== cell && !first.previousSibling) {
+      first = first.parentElement;
+    }
+    const tail = document.createRange();
+    tail.selectNodeContents(cell);
+    tail.setStartBefore(first);
+    const next = row.cloneNode(false) as HTMLTableRowElement;
+    const continuation = cell.cloneNode(false) as HTMLTableCellElement;
+    continuation.append(tail.extractContents());
+    next.append(continuation);
+    row.after(next);
+  }
+}
+
+// If a single picture fills the sheet, leave room for its cell padding and
+// surrounding text. The picture box already preserves the rotated aspect ratio.
+function fitPicture(block: Element, height: number): void {
+  const excess = block.getBoundingClientRect().height - height;
+  if (excess <= 0) {
+    return;
+  }
+  const pictures = block.querySelectorAll<HTMLElement>('.inline-picture');
+  if (pictures.length !== 1) {
+    return;
+  }
+  const rect = pictures[0].getBoundingClientRect();
+  const available = rect.height - excess - 1;
+  if (available > 0) {
+    pictures[0].style.width = (rect.width * available) / rect.height + 'px';
+  }
+}
+
 // Some producers don't save any automatic breaks. Use measured blocks to
-// paginate those long sections, keeping a table row and its pictures together.
+// paginate those long sections, keeping ordinary table rows together.
 function paginateOverflow(page: HTMLElement): void {
   const article = page.querySelector('article');
   if (
@@ -136,12 +194,20 @@ function paginateOverflow(page: HTMLElement): void {
   const blocks = Array.from(article.children).flatMap((block) => {
     // Don't break through a vertical merge. Word's saved boundaries are
     // handled earlier, before rendering the table.
-    if (
-      block instanceof HTMLTableElement &&
-      block.rows.length > 1 &&
-      !block.querySelector('[rowspan]')
-    ) {
-      return Array.from(block.rows, (row) => ({element: row as Element, table: block}));
+    if (block instanceof HTMLTableElement && !block.querySelector('[rowspan]')) {
+      for (const row of Array.from(block.rows)) {
+        splitPictureRow(row, height);
+      }
+      for (const row of block.rows) {
+        if (row.cells.length === 1) {
+          fitPicture(row, height);
+        }
+      }
+      if (block.rows.length > 1) {
+        return Array.from(block.rows, (row) => ({element: row as Element, table: block}));
+      }
+    } else if (block instanceof HTMLParagraphElement) {
+      fitPicture(block, height);
     }
     return [{element: block, table: null}];
   });
@@ -155,6 +221,11 @@ function paginateOverflow(page: HTMLElement): void {
     const {element, table} = blocks[index];
     const rect = boundaries[index];
     if (hasContent && rect.bottom - start > height + 2 && rect.height > 0) {
+      // An empty spacer spilling over the bottom should not create a sheet.
+      if (element.matches('p:empty:not([id], [class*="docx-num-"])')) {
+        element.remove();
+        continue;
+      }
       const next = page.cloneNode(false) as HTMLElement;
       container = article.cloneNode(false) as HTMLElement;
       for (const child of page.children) {

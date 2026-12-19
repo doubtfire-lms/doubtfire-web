@@ -84,6 +84,91 @@ async function maliciousDocument(): Promise<Blob> {
 }
 
 describe('Word document layout', () => {
+  it('centres an asymmetric crop before rotating the image', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/media/image.png',
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6OoAAAAASUVORK5CYII=',
+      {base64: true},
+    );
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${relationshipNamespace}">
+        <Relationship Id="photo" Type="${officeRelationshipNamespace}/image" Target="media/image.png"/>
+      </Relationships>`,
+    );
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}" xmlns:r="${officeRelationshipNamespace}"
+        xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+        xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+        <w:body><w:p><w:r><w:drawing><wp:inline>
+          <wp:extent cx="914400" cy="457200"/>
+          <a:graphic><a:graphicData><pic:pic>
+            <pic:blipFill><a:blip r:embed="photo"/><a:srcRect b="50000"/></pic:blipFill>
+            <pic:spPr><a:xfrm rot="5400000"><a:ext cx="914400" cy="457200"/></a:xfrm></pic:spPr>
+          </pic:pic></a:graphicData></a:graphic>
+        </wp:inline></w:drawing></w:r></w:p></w:body>
+      </w:document>`,
+    );
+    const {rendered} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    sanitizeDocxInlineStyles(rendered);
+    const {style} = rendered.querySelector('img');
+    expect(style.clipPath).toContain('50%');
+    expect(style.transform.replaceAll(' ', '')).toBe('rotate(90deg)scale(1,2)translate(0%,25%)');
+  });
+
+  it('continues a tall answer cell between photos without adding an empty sheet', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    const page = document.createElement('section');
+    page.className = 'docx';
+    page.style.cssText = 'min-height:100px;padding:0px';
+    const article = document.createElement('article');
+    Object.defineProperty(article, 'offsetHeight', {value: 210});
+    const table = document.createElement('table');
+    const row = table.insertRow();
+    Object.defineProperty(row, 'offsetHeight', {value: 190});
+    const cell = row.insertCell();
+    const paragraph = document.createElement('p');
+    paragraph.append('Start');
+    for (const top of [0, 95]) {
+      const photo = document.createElement('div');
+      photo.className = 'inline-picture';
+      photo.getBoundingClientRect = () => new DOMRect(0, top, 80, 95);
+      paragraph.append(photo);
+    }
+    paragraph.append('End');
+    cell.append(paragraph);
+    const spacer = document.createElement('p');
+    spacer.getBoundingClientRect = () => new DOMRect(0, 190, 80, 20);
+    article.append(table, spacer);
+    page.append(article);
+    root.append(page);
+
+    // The test DOM does not lay out rows. Measure the original row and the
+    // continuation from their contents as the renderer moves the pictures.
+    const rows = vi
+      .spyOn(HTMLTableRowElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLTableRowElement) {
+        return new DOMRect(
+          0,
+          this.rowIndex * 95,
+          80,
+          this.querySelectorAll('.inline-picture').length * 95,
+        );
+      });
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages.map((sheet) => sheet.querySelector('td').textContent)).toEqual(['Start', 'End']);
+      expect(pages.map((sheet) => sheet.querySelectorAll('.inline-picture').length)).toEqual([
+        1, 1,
+      ]);
+    } finally {
+      rows.mockRestore();
+    }
+  });
+
   it('coalesces hard and saved breaks, splits rows and updates repeated page fields', async () => {
     const zip = wordPackage();
     zip.file(
