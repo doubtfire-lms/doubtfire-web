@@ -3,11 +3,11 @@ import {describe, expect, it, vi} from 'vitest';
 import {TestBed} from '@angular/core/testing';
 import {FormsModule} from '@angular/forms';
 import {MatButtonModule} from '@angular/material/button';
-import {MatFormFieldModule} from '@angular/material/form-field';
 import {MatIconModule} from '@angular/material/icon';
-import {MatInputModule} from '@angular/material/input';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
 import {sanitizeDocxInlineStyles, sanitizeDocxStyles} from './docx-css-sanitizer';
+import {layoutPages} from './docx-layout';
+import {renderWordDocument} from './docx-renderer';
 import {DocxViewerComponent} from './docx-viewer.component';
 
 const relationshipNamespace = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -15,7 +15,7 @@ const officeRelationshipNamespace =
   'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const wordNamespace = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 
-async function maliciousDocument(): Promise<Blob> {
+function wordPackage(): JSZip {
   const zip = new JSZip();
   zip.file(
     '[Content_Types].xml',
@@ -31,6 +31,11 @@ async function maliciousDocument(): Promise<Blob> {
       <Relationship Id="rIdDoc" Type="${officeRelationshipNamespace}/officeDocument" Target="word/document.xml"/>
     </Relationships>`,
   );
+  return zip;
+}
+
+async function maliciousDocument(): Promise<Blob> {
+  const zip = wordPackage();
   zip.file(
     'word/_rels/document.xml.rels',
     `<Relationships xmlns="${relationshipNamespace}">
@@ -78,7 +83,186 @@ async function maliciousDocument(): Promise<Blob> {
   return zip.generateAsync({type: 'blob'});
 }
 
+describe('Word document layout', () => {
+  it('centres an asymmetric crop before rotating the image', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/media/image.png',
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a6OoAAAAASUVORK5CYII=',
+      {base64: true},
+    );
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${relationshipNamespace}">
+        <Relationship Id="photo" Type="${officeRelationshipNamespace}/image" Target="media/image.png"/>
+      </Relationships>`,
+    );
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}" xmlns:r="${officeRelationshipNamespace}"
+        xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+        xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+        <w:body><w:p><w:r><w:drawing><wp:inline>
+          <wp:extent cx="914400" cy="457200"/>
+          <a:graphic><a:graphicData><pic:pic>
+            <pic:blipFill><a:blip r:embed="photo"/><a:srcRect b="50000"/></pic:blipFill>
+            <pic:spPr><a:xfrm rot="5400000"><a:ext cx="914400" cy="457200"/></a:xfrm></pic:spPr>
+          </pic:pic></a:graphicData></a:graphic>
+        </wp:inline></w:drawing></w:r></w:p></w:body>
+      </w:document>`,
+    );
+    const {rendered} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    sanitizeDocxInlineStyles(rendered);
+    const {style} = rendered.querySelector('img');
+    expect(style.clipPath).toContain('50%');
+    expect(style.transform.replaceAll(' ', '')).toBe('rotate(90deg)scale(1,2)translate(0%,25%)');
+  });
+
+  it('continues a tall answer cell between photos without adding an empty sheet', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    const page = document.createElement('section');
+    page.className = 'docx';
+    page.style.cssText = 'min-height:100px;padding:0px';
+    const article = document.createElement('article');
+    Object.defineProperty(article, 'offsetHeight', {value: 210});
+    const table = document.createElement('table');
+    const row = table.insertRow();
+    Object.defineProperty(row, 'offsetHeight', {value: 190});
+    const cell = row.insertCell();
+    const paragraph = document.createElement('p');
+    paragraph.append('Start');
+    for (const top of [0, 95]) {
+      const photo = document.createElement('div');
+      photo.className = 'inline-picture';
+      photo.getBoundingClientRect = () => new DOMRect(0, top, 80, 95);
+      paragraph.append(photo);
+    }
+    paragraph.append('End');
+    cell.append(paragraph);
+    const spacer = document.createElement('p');
+    spacer.getBoundingClientRect = () => new DOMRect(0, 190, 80, 20);
+    article.append(table, spacer);
+    page.append(article);
+    root.append(page);
+
+    // The test DOM does not lay out rows. Measure the original row and the
+    // continuation from their contents as the renderer moves the pictures.
+    const rows = vi
+      .spyOn(HTMLTableRowElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLTableRowElement) {
+        return new DOMRect(
+          0,
+          this.rowIndex * 95,
+          80,
+          this.querySelectorAll('.inline-picture').length * 95,
+        );
+      });
+    try {
+      // jsdom only computes the page height and padding for a connected host.
+      document.body.append(root.host);
+      const pages = layoutPages(root, 1);
+      expect(pages.map((sheet) => sheet.querySelector('td').textContent)).toEqual(['Start', 'End']);
+      expect(pages.map((sheet) => sheet.querySelectorAll('.inline-picture').length)).toEqual([
+        1, 1,
+      ]);
+    } finally {
+      root.host.remove();
+      rows.mockRestore();
+    }
+  });
+
+  it('coalesces hard and saved breaks, splits rows and updates repeated page fields', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${relationshipNamespace}">
+        <Relationship Id="footer" Type="${officeRelationshipNamespace}/footer" Target="footer1.xml"/>
+      </Relationships>`,
+    );
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}" xmlns:r="${officeRelationshipNamespace}">
+        <w:body>
+          <w:p><w:r><w:t>Cover</w:t><w:br w:type="page"/></w:r></w:p>
+          <w:p><w:r><w:lastRenderedPageBreak/><w:t>Chapter</w:t></w:r></w:p>
+          <w:tbl>
+            <w:tblPr><w:tblInd w:type="dxa" w:w="480"/></w:tblPr>
+            <w:tr><w:tc><w:p><w:r><w:t>One</w:t></w:r></w:p></w:tc></w:tr>
+            <w:tr><w:tc><w:p><w:r><w:lastRenderedPageBreak/><w:t>Two</w:t></w:r></w:p></w:tc></w:tr>
+          </w:tbl>
+          <w:sectPr><w:footerReference w:type="default" r:id="footer"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+    );
+    zip.file(
+      'word/footer1.xml',
+      `<w:ftr xmlns:w="${wordNamespace}"><w:p>
+        <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+        <w:r><w:instrText> PAGE </w:instrText></w:r>
+        <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+        <w:r><w:t>1</w:t></w:r>
+        <w:r><w:fldChar w:fldCharType="end"/></w:r>
+      </w:p></w:ftr>`,
+    );
+    const {rendered, firstPage} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.append(rendered);
+    const pages = layoutPages(root, firstPage);
+    expect(pages.map((page) => page.querySelector('article').textContent)).toEqual([
+      'Cover',
+      'ChapterOne',
+      'Two',
+    ]);
+    expect(pages.map((page) => page.querySelector('footer').textContent)).toEqual(['1', '2', '3']);
+    expect(pages[2].querySelector('table').style.marginInlineStart).toBe('24pt');
+  });
+
+  it('anchors floating images independently of header text and reserves space for rotated pictures', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    const header = document.createElement('header');
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'A long header title';
+    const floating = document.createElement('div');
+    floating.style.cssText = 'width:0;height:0;left:100pt;top:-6pt';
+    floating.append(document.createElement('img'));
+    paragraph.append(floating);
+    header.append(paragraph);
+    const photo = document.createElement('div');
+    photo.style.cssText = 'width:400pt;height:300pt';
+    const image = document.createElement('img');
+    image.style.transform = 'rotate(90deg)';
+    photo.append(image);
+    const body = document.createElement('p');
+    body.append(photo);
+    const page = document.createElement('section');
+    page.className = 'docx';
+    page.append(header, body);
+    root.append(page);
+
+    layoutPages(root, 1);
+    expect(floating.style.position).toBe('absolute');
+    expect(floating.style.top).toBe('-6pt');
+    expect(photo.style.width).toBe('300pt');
+    const [width, height = 1] = photo.style.aspectRatio.split('/').map(Number);
+    expect(width / height).toBe(0.75);
+    expect(image.style.transform).toBe('rotate(90deg)');
+  });
+});
+
 describe('DocxViewerComponent security', () => {
+  it('preserves list marker spacing and isolates embedded font families', () => {
+    const [css] = sanitizeDocxStyles(
+      [
+        'p::before {content: "●\\9"; font-family: Sample; background: u\\72l(https://example.invalid)}',
+      ],
+      new Map([['sample', 'docx-embedded-1']]),
+    );
+    expect(css).toContain('●');
+    expect(css).toContain('docx-embedded-1, Sample');
+    expect(css).not.toContain('example.invalid');
+  });
+
   it('drops resource-loading CSS while preserving ordinary formatting', () => {
     const [css] = sanitizeDocxStyles([
       '.docx { color: red; background-image: url(https://example.invalid/a) }' +
@@ -104,14 +288,7 @@ describe('DocxViewerComponent security', () => {
   it('removes active links and HTML while containing document CSS', async () => {
     await TestBed.configureTestingModule({
       declarations: [DocxViewerComponent],
-      imports: [
-        FormsModule,
-        MatButtonModule,
-        MatFormFieldModule,
-        MatIconModule,
-        MatInputModule,
-        MatProgressSpinnerModule,
-      ],
+      imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(DocxViewerComponent);

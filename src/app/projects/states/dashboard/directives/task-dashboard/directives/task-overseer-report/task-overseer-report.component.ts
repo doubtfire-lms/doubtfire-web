@@ -1,5 +1,5 @@
 import Convert from 'ansi-to-html';
-import DOMPurify from 'dompurify';
+import createDOMPurify from 'dompurify';
 import {ChangeDetectionStrategy, Component, Input, OnInit} from '@angular/core';
 import {MatDialog} from '@angular/material/dialog';
 import {MatMenuTrigger} from '@angular/material/menu';
@@ -29,6 +29,9 @@ export class TaskOverseerReportComponent implements OnInit {
   public comparisonSourceHistoryId: number | null = null;
   public loading = false;
 
+  // Keep the ANSI style filter local so it cannot strip layout styles from DOCX previews.
+  private readonly outputPurifier = createDOMPurify();
+
   constructor(
     private alerts: AlertService,
     private submissionHistoryService: SubmissionHistoryService,
@@ -38,7 +41,7 @@ export class TaskOverseerReportComponent implements OnInit {
     private readonly sanitizer: DomSanitizer,
     private userService: UserService,
   ) {
-    DOMPurify.addHook('uponSanitizeAttribute', (_node, data) => {
+    this.outputPurifier.addHook('uponSanitizeAttribute', (_node, data) => {
       if (data.attrName !== 'style') {
         return;
       }
@@ -112,7 +115,7 @@ export class TaskOverseerReportComponent implements OnInit {
   protected renderOutput(output?: string | null): SafeHtml {
     const html = this.ansi.toHtml(output ?? '');
 
-    const clean = DOMPurify.sanitize(html, {
+    const clean = this.outputPurifier.sanitize(html, {
       ALLOWED_TAGS: ['span', 'br', 'i', 'b', 'strong', 'em', 'code'],
       ALLOWED_ATTR: ['style'],
     });

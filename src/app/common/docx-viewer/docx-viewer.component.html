@@ -1,85 +1,175 @@
-<div id="docxContainer">
-  <!-- Floats over the document, so the tools take no height of their own. -->
-  <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start p-2">
-    <div class="pointer-events-auto mr-auto flex" [hidden]="!documentBlob">
-      <button
-        aria-label="Switch viewer"
-        class="rounded-full bg-transparent transition-colors duration-150 hover:bg-gray-200 focus-visible:bg-gray-200"
-        mat-icon-button
-        (click)="toggleReadingView()"
-      >
-        @if (useReadingView) {
-          <mat-icon>toggle_on</mat-icon>
-        } @else {
-          <mat-icon>toggle_off</mat-icon>
-        }
-      </button>
-    </div>
-    <div class="pointer-events-auto ml-auto" [hidden]="isLoading || errorMessage">
+<div class="@container relative flex size-full min-h-0 min-w-0 flex-col bg-white text-slate-700">
+  @if (documentBlob && !isLoading && !errorMessage) {
+    <div
+      class="viewer-tools flex shrink-0 items-center justify-between gap-1 border-b border-slate-200 bg-white px-2 py-1 text-sm tabular-nums"
+    >
       @if (searchOpen) {
         <form
-          class="search-bar flex w-80 justify-end overflow-hidden rounded-full bg-white shadow-md transition-[width,opacity] duration-200 ease-out starting:w-10 starting:opacity-0"
-          (focusout)="onSearchFocusOut($event)"
+          class="flex min-w-0 flex-1 items-center gap-1 rounded-full inset-ring inset-ring-slate-300 transition-shadow focus-within:inset-ring-2 focus-within:inset-ring-indigo-600"
           (keydown.escape)="closeSearch()"
           (ngSubmit)="findNextDocxMatch()"
         >
-          <mat-form-field
-            appearance="outline"
-            class="w-80 shrink-0"
-            floatLabel="auto"
-            subscriptSizing="dynamic"
+          <mat-icon class="shrink-0 translate-x-2 text-slate-500">search</mat-icon>
+          <input
+            #searchInput
+            aria-label="Find in document"
+            class="min-w-0 flex-1 bg-transparent py-1.5 pr-2 pl-3 text-slate-900 placeholder:text-slate-500 focus:outline-hidden"
+            name="docxSearchString"
+            placeholder="Find in document"
+            type="text"
+            [(ngModel)]="docxSearchString"
+            (keydown.shift.enter)="$event.preventDefault(); findNextDocxMatch(-1)"
+            (ngModelChange)="searchDocx($event)"
+          />
+          @if (docxSearchString) {
+            <span aria-live="polite" class="shrink-0 text-xs text-slate-600">
+              {{ searchMatchIndex + 1 }} / {{ searchMatches.length }}
+            </span>
+          }
+          <button
+            aria-label="Previous match"
+            mat-icon-button
+            type="button"
+            [disabled]="!searchMatches.length"
+            (click)="findNextDocxMatch(-1)"
           >
-            <mat-icon matPrefix>search</mat-icon>
-            <input
-              #searchInput
-              matInput
-              name="docxSearchString"
-              placeholder="Search DOCX"
-              type="text"
-              [(ngModel)]="docxSearchString"
-              (ngModelChange)="searchDocx(docxSearchString)"
-            />
-
-            <button
-              aria-label="Zoom out Word document"
-              mat-icon-button
-              matSuffix
-              type="button"
-              (click)="zoomOut()"
-            >
-              <mat-icon>zoom_out</mat-icon>
-            </button>
-            <button
-              aria-label="Zoom in Word document"
-              mat-icon-button
-              matSuffix
-              type="button"
-              (click)="zoomIn()"
-            >
-              <mat-icon>zoom_in</mat-icon>
-            </button>
-          </mat-form-field>
+            <mat-icon>keyboard_arrow_up</mat-icon>
+          </button>
+          <button
+            aria-label="Next match"
+            mat-icon-button
+            type="submit"
+            [disabled]="!searchMatches.length"
+          >
+            <mat-icon>keyboard_arrow_down</mat-icon>
+          </button>
+          <button aria-label="Close search" mat-icon-button type="button" (click)="closeSearch()">
+            <mat-icon>close</mat-icon>
+          </button>
         </form>
       } @else {
-        <button
-          aria-label="Search and zoom"
-          class="rounded-full bg-transparent transition-colors duration-150 hover:bg-gray-200 focus-visible:bg-gray-200"
-          mat-icon-button
-          (click)="openSearch()"
-        >
-          <mat-icon>search</mat-icon>
-        </button>
+        @if (!useReadingView) {
+          <div
+            class="flex items-center rounded-full inset-ring-slate-300/80 @min-[440px]:inset-ring"
+          >
+            <button
+              aria-label="Previous page"
+              class="page-step"
+              mat-icon-button
+              [disabled]="pageNumber <= 1"
+              (click)="goToPage(pageNumber - 1)"
+            >
+              <mat-icon>chevron_left</mat-icon>
+            </button>
+            <input
+              #pageInput
+              aria-label="Page number"
+              class="w-9 rounded-full border border-slate-300/80 py-1 text-center font-medium text-slate-900 transition-colors hover:bg-slate-100 focus:bg-indigo-50 focus:text-indigo-700 focus:outline-indigo-600 @min-[440px]:border-transparent"
+              inputmode="numeric"
+              type="text"
+              [value]="pageNumber"
+              (change)="goToPage(+pageInput.value); pageInput.value = pageNumber.toString()"
+              (focus)="pageInput.select()"
+              (keydown.enter)="pageInput.blur()"
+            />
+            <span class="mx-1 text-slate-500">/ {{ pageCount }}</span>
+            <button
+              aria-label="Next page"
+              class="page-step"
+              mat-icon-button
+              [disabled]="pageNumber >= pageCount"
+              (click)="goToPage(pageNumber + 1)"
+            >
+              <mat-icon>chevron_right</mat-icon>
+            </button>
+          </div>
+        } @else {
+          <span class="pl-1 text-xs font-medium text-indigo-700">Reading</span>
+        }
+        <div class="flex items-center rounded-full inset-ring inset-ring-slate-300/80">
+          <button
+            aria-label="Zoom out"
+            mat-icon-button
+            [disabled]="zoomPercent <= 25"
+            (click)="setZoom(zoomValue - 0.1)"
+          >
+            <mat-icon>zoom_out</mat-icon>
+          </button>
+          <button
+            aria-label="Actual size"
+            class="min-w-11 rounded-full py-1 text-xs font-medium text-slate-900 transition-colors hover:bg-slate-100 focus-visible:outline-indigo-500"
+            title="Actual size"
+            type="button"
+            (click)="setZoom(1)"
+          >
+            {{ zoomPercent }}%
+          </button>
+          <button
+            aria-label="Zoom in"
+            mat-icon-button
+            [disabled]="zoomPercent >= 250"
+            (click)="setZoom(zoomValue + 0.1)"
+          >
+            <mat-icon>zoom_in</mat-icon>
+          </button>
+          @if (!useReadingView) {
+            <button
+              aria-label="Fit width"
+              mat-icon-button
+              title="Fit width"
+              [attr.aria-pressed]="fitWidth"
+              (click)="setZoom()"
+            >
+              <mat-icon>fit_screen</mat-icon>
+            </button>
+          }
+        </div>
+        <div class="flex items-center rounded-full inset-ring inset-ring-slate-300/80">
+          <button
+            aria-label="Reading view"
+            mat-icon-button
+            [attr.aria-pressed]="useReadingView"
+            [title]="useReadingView ? 'Page view' : 'Reading view'"
+            (click)="toggleReadingView()"
+          >
+            <mat-icon>{{ useReadingView ? 'description' : 'menu_book' }}</mat-icon>
+          </button>
+          <button
+            aria-label="Find in document"
+            mat-icon-button
+            title="Find in document"
+            (click)="openSearch()"
+          >
+            <mat-icon>search</mat-icon>
+          </button>
+        </div>
       }
     </div>
-  </div>
+  }
   @if (errorMessage) {
-    <div class="flex min-h-[350px] w-full flex-1 items-center justify-center px-4 text-slate-600">
+    <div
+      class="flex flex-1 items-center justify-center p-6 text-center text-slate-600"
+      role="alert"
+    >
       {{ errorMessage }}
     </div>
   } @else if (isLoading) {
-    <mat-spinner color="accent" diameter="100" strokeWidth="2"></mat-spinner>
+    <div class="absolute inset-0 flex items-center justify-center" role="status">
+      <mat-spinner diameter="36" strokeWidth="3"></mat-spinner>
+      <span class="sr-only">Opening Word document</span>
+    </div>
   }
-  <div class="docx-preview-container" [hidden]="isLoading || errorMessage">
-    <div #documentContainer [style.zoom]="zoomValue"></div>
+  <div
+    #viewport
+    aria-label="Word document"
+    class="docx-preview-container min-h-0 min-w-0 flex-1 overflow-auto p-4"
+    role="region"
+    tabindex="0"
+    [class.bg-slate-50]="!useReadingView"
+    [class.invisible]="isLoading"
+    [hidden]="!!errorMessage"
+    (scroll)="onScroll()"
+  >
+    <div #documentContainer></div>
   </div>
 </div>

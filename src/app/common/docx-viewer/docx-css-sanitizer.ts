@@ -17,7 +17,33 @@ function safeDeclaration(property: string, value: string): boolean {
   );
 }
 
-export function sanitizeDocxStyles(styles: string[]): string[] {
+function formatValue(property: string, value: string, fonts?: Map<string, string>): string {
+  // Word's automatic spacing multiplies a font's normal line box, whereas a
+  // unitless CSS line-height multiplies its em size.
+  if (property === 'line-height' && /^\d+(?:\.\d+)?$/.test(value)) {
+    return 'calc(' + value + ' * var(--word-line, 1.2))';
+  }
+  if (!fonts || (property !== 'font-family' && !property.endsWith('-font'))) {
+    return value;
+  }
+  return value
+    .split(',')
+    .map((family) => {
+      const name = family
+        .trim()
+        .replace(/^["']|["']$/g, '')
+        .toLowerCase();
+      const exact = fonts.get(name);
+      if (exact) {
+        return exact + ', ' + family;
+      }
+      const base = fonts.get(name.replace(/ (light|medium|semibold|bold)$/i, ''));
+      return base ? family + ', ' + base : family;
+    })
+    .join(', ');
+}
+
+export function sanitizeDocxStyles(styles: string[], fonts?: Map<string, string>): string[] {
   return styles.map((css) => {
     try {
       const parsed = postcss.parse(css);
@@ -32,8 +58,19 @@ export function sanitizeDocxStyles(styles: string[]): string[] {
 
         const rule = postcss.rule({selector: node.selector});
         for (const child of node.nodes) {
-          if (child.type === 'decl' && safeDeclaration(child.prop, child.value)) {
-            rule.append(postcss.decl({prop: child.prop, value: child.value}));
+          if (child.type !== 'decl') {
+            continue;
+          }
+          // The numbering renderer terminates bullets/counters with an
+          // escaped tab or space. Normalise just that suffix before filtering.
+          const value =
+            child.prop === 'content'
+              ? child.value.replace(/\\(?:9|a0)"$/i, '\u00a0"')
+              : child.value;
+          if (safeDeclaration(child.prop, value)) {
+            rule.append(
+              postcss.decl({prop: child.prop, value: formatValue(child.prop, value, fonts)}),
+            );
           }
         }
         if (rule.nodes.length > 0) {
@@ -47,7 +84,7 @@ export function sanitizeDocxStyles(styles: string[]): string[] {
   });
 }
 
-export function sanitizeDocxInlineStyles(root: HTMLElement): void {
+export function sanitizeDocxInlineStyles(root: HTMLElement, fonts?: Map<string, string>): void {
   for (const element of root.querySelectorAll<HTMLElement>('[style]')) {
     const original = element.style;
     const safe = document.createElement('span').style;
@@ -55,7 +92,7 @@ export function sanitizeDocxInlineStyles(root: HTMLElement): void {
       const property = original.item(index);
       const value = original.getPropertyValue(property);
       if (safeDeclaration(property, value)) {
-        safe.setProperty(property, value);
+        safe.setProperty(property, formatValue(property, value, fonts));
       }
     }
     if (safe.length > 0) {
