@@ -16,6 +16,7 @@ import {
 } from 'src/app/api/models/doubtfire-model';
 import {NotificationService} from 'src/app/api/services/notification.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {TutorialRemindersService} from 'src/app/common/tutorial-timetable/tutorial-reminders.service';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
 import {UnitDashboardComponent} from './unit-dashboard.component';
 
@@ -25,9 +26,13 @@ describe('UnitDashboardComponent', () => {
   let otherStaff: UnitRole;
   let currentView: BehaviorSubject<{entity: UnitRole} | null>;
   const getStaffWeeklySummary = vi.fn(() => NEVER);
+  const rooms = vi.fn(() => []);
+  const enterRoom = vi.fn();
 
   beforeEach(async () => {
     getStaffWeeklySummary.mockClear();
+    rooms.mockReset();
+    enterRoom.mockClear();
     currentView = new BehaviorSubject<{entity: UnitRole} | null>(null);
     unit = Object.assign(new Unit(), {id: 1, getUserMarkingSessions: () => of([])});
     unit.getTaWorkload = () => of([]);
@@ -62,6 +67,10 @@ describe('UnitDashboardComponent', () => {
         {provide: UserService, useValue: {currentUser: {id: 10}}},
         {provide: NotificationService, useValue: {getStaffWeeklySummary}},
         {provide: AlertService, useValue: {}},
+        {
+          provide: TutorialRemindersService,
+          useValue: {rooms, staff: {joining: () => false, enterRoom}},
+        },
         {provide: GlobalStateService, useValue: {currentViewAndEntitySubject$: currentView}},
       ],
     }).compileComponents();
@@ -82,6 +91,20 @@ describe('UnitDashboardComponent', () => {
     harness = await RouterTestingHarness.create('/units/1/dashboard');
     return harness.routeNativeElement;
   }
+
+  it('offers entry only for reminders in the current unit', async () => {
+    const tutorial = {id: 10, unitId: 1, abbreviation: 'T03', location: 'Room B2.14'};
+    rooms.mockReturnValue([
+      {tutorial, message: 'Your tutorial is starting soon'},
+      {tutorial: {id: 11, unitId: 2, abbreviation: 'T04'}, message: 'Other unit'},
+    ]);
+    const page = await openDashboard('Tutor');
+    expect(page.textContent).toContain('Your tutorial is starting soon');
+    expect(page.textContent).toContain('Room B2.14');
+    expect(page.textContent).not.toContain('Other unit');
+    page.querySelector<HTMLButtonElement>('section[role="status"] button').click();
+    expect(enterRoom).toHaveBeenCalledWith(tutorial);
+  });
 
   it('renders the tutor dashboard loading state for a tutor', async () => {
     const page = await openDashboard('Tutor');
