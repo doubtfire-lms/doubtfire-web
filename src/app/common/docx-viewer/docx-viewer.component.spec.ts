@@ -159,12 +159,15 @@ describe('Word document layout', () => {
         );
       });
     try {
+      // jsdom only computes the page height and padding for a connected host.
+      document.body.append(root.host);
       const pages = layoutPages(root, 1);
       expect(pages.map((sheet) => sheet.querySelector('td').textContent)).toEqual(['Start', 'End']);
       expect(pages.map((sheet) => sheet.querySelectorAll('.inline-picture').length)).toEqual([
         1, 1,
       ]);
     } finally {
+      root.host.remove();
       rows.mockRestore();
     }
   });
