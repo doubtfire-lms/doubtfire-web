@@ -139,6 +139,7 @@ export class TutorialTimetableComponent {
   readonly loadWeek = input<(weekStart: string) => Observable<UnitTimetableTutorial[]>>();
   readonly weekChange = output<number>();
   readonly studentActions = input<TemplateRef<unknown>>();
+  readonly staffActions = input<TemplateRef<unknown>>();
 
   private readonly dialog = inject(MatDialog);
   private readonly tutorialDetails = viewChild.required<TemplateRef<unknown>>('tutorialDetails');

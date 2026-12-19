@@ -234,8 +234,10 @@
             context: {$implicit: tutorial, inSession, close: details.close}
           "
         />
-      } @else if (details.canEnterRoom$ | async) {
-        <button disabled mat-flat-button type="button">Enter room</button>
+      } @else if (staffActions() && (details.canEnterRoom$ | async)) {
+        <ng-container
+          *ngTemplateOutlet="staffActions(); context: {$implicit: tutorial, close: details.close}"
+        />
       }
     }
   </mat-dialog-actions>

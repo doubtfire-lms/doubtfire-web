@@ -1,0 +1,37 @@
+<main class="mx-auto max-w-4xl px-4 py-6 md:px-8">
+  <a mat-button routerLink="../../tutorials">
+    <mat-icon>arrow_back</mat-icon>
+    Back to tutorials
+  </a>
+  @if (page$ | async; as page) {
+    @if ('error' in page) {
+      <p class="mt-6" role="alert">{{ page.error }}</p>
+    } @else {
+      <h1 class="mt-6 mb-2">{{ page.unit.code }} · {{ page.tutorial.abbreviation }}</h1>
+      @if (page.tutorial.displayLocation) {
+        <p>{{ page.tutorial.displayLocation }}</p>
+      }
+      @if (page.session.startsAt && page.session.endsAt) {
+        <p>
+          {{ page.session.startsAt | date: 'EEEE d MMM, h:mm a' }} –
+          {{ page.session.endsAt | date: 'h:mm a' }} (local time)
+        </p>
+      }
+      @if (page.status$ | async; as status) {
+        <p class="font-medium" role="status">{{ status }}</p>
+        @if (status === 'Starting soon' || status === 'In progress') {
+          @if (page.joined) {
+            <p>You’ve joined this tutorial as a tutor.</p>
+          } @else {
+            <p>To join this session, select Enter room in the tutorial timetable.</p>
+          }
+        }
+      }
+    }
+  } @else {
+    <div class="mt-6 flex items-center gap-3" role="status">
+      <mat-spinner diameter="24"></mat-spinner>
+      Loading tutorial session…
+    </div>
+  }
+</main>

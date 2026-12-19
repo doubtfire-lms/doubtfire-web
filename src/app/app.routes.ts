@@ -37,6 +37,7 @@ import {RolloverComponent} from './units/states/rollover/rollover.component';
 import {StudentsListComponent} from './units/states/students-list/students-list.component';
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
 import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
+import {TutorialSessionComponent} from './units/states/tutorial-session/tutorial-session.component';
 import {StaffTutorialTimetableComponent} from './units/states/tutorial-timetable/staff-tutorial-timetable.component';
 import {UnitDashboardComponent} from './units/states/unit-dashboard/unit-dashboard.component';
 import {TaskViewerStateComponent} from './units/task-viewer/task-viewer-state.component';
@@ -318,6 +319,12 @@ export const routes: Routes = [
             component: StaffTutorialTimetableComponent,
             canActivate: [roleWhitelistGuard],
             data: {task: 'Tutorials', roleWhitelist: ['Admin', 'Tutor', 'Convenor']},
+          },
+          {
+            path: 'tutorial-sessions/:sessionId',
+            component: TutorialSessionComponent,
+            canActivate: [roleWhitelistGuard],
+            data: {task: 'Tutorial session', roleWhitelist: ['Admin', 'Tutor', 'Convenor']},
           },
           {
             path: 'students',
