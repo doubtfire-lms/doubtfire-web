@@ -15,6 +15,7 @@ import {ProjectService} from 'src/app/api/services/project.service';
 import {TaskService} from 'src/app/api/services/task.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {SelectedTaskService} from 'src/app/projects/states/dashboard/selected-task.service';
+import {ResubmitFilesModalService} from 'src/app/tasks/modals/resubmit-files-modal/resubmit-files-modal.service';
 import {FileDownloaderService} from '../file-downloader/file-downloader.service';
 import {ConfirmationModalService} from '../modals/confirmation-modal/confirmation-modal.service';
 import {DiscussedInClassReasonModalService} from '../modals/discussed-in-class-reason-modal/discussed-in-class-reason-modal.service';
@@ -41,6 +42,7 @@ export class FooterComponent implements OnInit {
     private confirmationModalService: ConfirmationModalService,
     private discussedInClassReasonModal: DiscussedInClassReasonModalService,
     private alertService: AlertService,
+    private resubmitFilesModal: ResubmitFilesModalService,
   ) {}
 
   @Input() viewType: 'inbox' | 'explorer' | 'moderation' | 'overflow';
@@ -236,10 +238,25 @@ export class FooterComponent implements OnInit {
       return;
     }
 
+    const filesToFix = await this.resubmitFilesModal.chooseFilesToFix(task);
+    if (filesToFix === undefined) {
+      return;
+    }
+    const markAsResubmit = (recursive = false) => {
+      void task.updateTaskStatus(
+        'fix_and_resubmit',
+        false,
+        recursive,
+        undefined,
+        undefined,
+        filesToFix,
+      );
+    };
+
     try {
       const hasReadyDependents = await task.hasReadyForFeedbackDependents();
       if (!hasReadyDependents) {
-        task.updateTaskStatus('fix_and_resubmit');
+        markAsResubmit();
         return;
       }
 
@@ -247,17 +264,17 @@ export class FooterComponent implements OnInit {
         'Move dependent tasks to Fix and Resubmit?',
         'This task is a prerequisite for one or more other tasks submitted by this student that are Ready for Feedback. Do you want to move those tasks to Fix and Resubmit as well?',
         () => {
-          task.updateTaskStatus('fix_and_resubmit', false, true);
+          markAsResubmit(true);
         },
         () => {
-          task.updateTaskStatus('fix_and_resubmit');
+          markAsResubmit();
         },
         'Yes, update dependent tasks',
         'No, just this task',
       );
     } catch (error) {
       this.alertService.error(`Failed to check dependent task statuses: ${error}`, 6000);
-      task.updateTaskStatus('fix_and_resubmit');
+      markAsResubmit();
     }
   }
 

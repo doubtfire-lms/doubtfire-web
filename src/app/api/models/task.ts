@@ -1132,6 +1132,7 @@ export class Task extends Entity {
     triggerRecursiveFix?: boolean,
     onSuccess?: () => void,
     onFailure?: () => void,
+    resubmitFileKeys?: string[],
   ) {
     const oldStatus = this.status;
     const oldGrade = this.grade;
@@ -1168,6 +1169,11 @@ export class Task extends Entity {
 
       if (triggerRecursiveFix === true) {
         options.body['trigger_recursive_fix'] = true;
+      }
+
+      // Fix and Resubmit: the files the tutor asked the student to replace.
+      if (resubmitFileKeys) {
+        options.body['resubmit_file_keys'] = resubmitFileKeys;
       }
 
       const hasId: boolean = this.id > 0;
