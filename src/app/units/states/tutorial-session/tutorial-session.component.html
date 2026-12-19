@@ -7,7 +7,16 @@
     @if ('error' in page) {
       <p class="mt-6" role="alert">{{ page.error }}</p>
     } @else {
-      <h1 class="mt-6 mb-2">{{ page.unit.code }} · {{ page.tutorial.abbreviation }}</h1>
+      @let status = page.status$ | async;
+      <div class="mt-6 mb-2 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="m-0">{{ page.unit.code }} · {{ page.tutorial.abbreviation }}</h1>
+        @if (page.me && status?.accessible) {
+          <button mat-stroked-button type="button" [disabled]="!!pending()" (click)="leaveRoom(page.session.id)">
+            <mat-icon>logout</mat-icon>
+            {{ pending() === 'leave' ? 'Leaving…' : 'Leave room' }}
+          </button>
+        }
+      </div>
       @if (page.tutorial.displayLocation) {
         <p>{{ page.tutorial.displayLocation }}</p>
       }
@@ -17,15 +26,56 @@
           {{ page.session.endsAt | date: 'h:mm a' }} (local time)
         </p>
       }
-      @if (page.status$ | async; as status) {
-        <p class="font-medium" role="status">{{ status }}</p>
-        @if (status === 'Starting soon' || status === 'In progress') {
-          @if (page.joined) {
-            <p>You’ve joined this tutorial as a tutor.</p>
-          } @else {
-            <p>To join this session, select Enter room in the tutorial timetable.</p>
-          }
+      <p class="font-medium" role="status">{{ status?.label }}</p>
+      @if (status?.accessible) {
+        @if (page.me; as me) {
+          <div class="my-6 rounded-lg bg-slate-50 p-4">
+            <mat-slide-toggle
+              [checked]="me.personalQueueOpen"
+              [disabled]="!!pending()"
+              (change)="setPersonalQueue(page.session.id, me, $event)"
+            >
+              My personal queue
+            </mat-slide-toggle>
+            <p class="mt-2 mb-0 text-sm text-slate-700" role="status">
+              @if (pending() === 'queue') {
+                Updating your queue…
+              } @else if (status.queueOpen) {
+                {{ me.personalQueueOpen ? 'Shared and personal queues open' : 'Shared queue only' }}
+              } @else {
+                {{ me.personalQueueOpen ? 'Your personal queue opens when class starts.' : 'Queues are closed until class starts.' }}
+              }
+            </p>
+          </div>
+        } @else {
+          <p>To join this session, select Enter room in the tutorial timetable.</p>
         }
+
+        <section aria-labelledby="tutors-heading" class="mt-6">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="tutors-heading" class="m-0">Tutors in the room ({{ page.tutors.length }})</h2>
+            <button mat-button type="button" [disabled]="!!pending()" (click)="refresh.next()">
+              <mat-icon>refresh</mat-icon>
+              Refresh
+            </button>
+          </div>
+          <ul class="m-0 list-none p-0">
+            @for (tutor of page.tutors; track tutor.id) {
+              <li class="flex flex-wrap items-center justify-between gap-2 border-0 border-b border-solid border-slate-200 py-3">
+                <span class="font-medium">{{ tutor.name }}{{ tutor === page.me ? ' (you)' : '' }}</span>
+                <span class="text-sm text-slate-700">
+                  @if (tutor.personalQueueOpen) {
+                    {{ status.queueOpen ? 'Personal queue open' : 'Personal queue opens at start' }}
+                  } @else {
+                    Personal queue closed
+                  }
+                </span>
+              </li>
+            } @empty {
+              <li class="py-3">No tutors are in the room.</li>
+            }
+          </ul>
+        </section>
       }
     }
   } @else {
