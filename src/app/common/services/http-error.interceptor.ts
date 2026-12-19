@@ -130,7 +130,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
 
   private requestError(error: HttpErrorResponse, request: HttpRequest<any>): Observable<never> {
     const message = this.extractErrorMessage(error, request);
-    return throwError(() => request.context.get(PRESERVE_HTTP_ERROR) ? error : message);
+    return throwError(() => (request.context.get(PRESERVE_HTTP_ERROR) ? error : message));
   }
 
   private isAuthError(error: HttpErrorResponse) {

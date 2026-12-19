@@ -287,6 +287,24 @@ describe('PlanCanvasComponent', () => {
     expect(place).toHaveBeenCalledWith({x: 0.5, y: 0.5});
   });
 
+  it('centres a selected table on a rotated and scaled plan when zooming in and out', () => {
+    const table = {id: 4, label: 'A', x: 0.25, y: 0.35};
+    fixture.componentRef.setInput('mode', 'tables');
+    fixture.componentRef.setInput('orientation', {rotation: -90, scale: 1.2});
+    fixture.componentRef.setInput('tables', [table]);
+    const place = vi.fn();
+    fixture.componentInstance.placePoint.subscribe(place);
+    fixture.detectChanges();
+    const canvas = canvasWithScreenCoordinates();
+    for (const factor of [1.2, 1 / 1.2]) {
+      fixture.componentInstance.zoomCentre(factor, table);
+      canvas.dispatchEvent(new MouseEvent('click', {clientX: 500, clientY: 500}));
+      expect(place.mock.lastCall?.[0].x).toBeCloseTo(table.x);
+      expect(place.mock.lastCall?.[0].y).toBeCloseTo(table.y);
+    }
+    expect(place).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the plan point under the cursor while zooming with the wheel', () => {
     fixture.componentRef.setInput('mode', 'outline');
     const place = vi.fn();

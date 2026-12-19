@@ -35,10 +35,16 @@
       @if (status?.accessible) {
         @if (failures()) {
           <p class="rounded-lg bg-amber-50 p-3 text-amber-950" role="status">
-            {{ connectionInterrupted() ? 'Connection interrupted. Retrying every 30 seconds.' : 'Reconnecting…' }}
+            {{
+              connectionInterrupted()
+                ? 'Connection interrupted. Retrying every 30 seconds.'
+                : 'Reconnecting…'
+            }}
             Showing the last available session details.
             @if (connectionInterrupted()) {
-              <button mat-button type="button" [disabled]="!!pending()" (click)="retry.next()">Retry now</button>
+              <button mat-button type="button" [disabled]="!!pending()" (click)="retry.next()">
+                Retry now
+              </button>
             }
           </p>
         }
@@ -100,9 +106,7 @@
             }
 
             <section aria-labelledby="tutors-heading" class="mt-6">
-              <h2 class="m-0" id="tutors-heading">
-                Tutors in the room ({{ page.tutors.length }})
-              </h2>
+              <h2 class="m-0" id="tutors-heading">Tutors in the room ({{ page.tutors.length }})</h2>
               <ul class="m-0 list-none p-0">
                 @for (tutor of page.tutors; track tutor.id) {
                   <li

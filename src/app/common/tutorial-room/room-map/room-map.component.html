@@ -40,21 +40,21 @@
         @let zoomOut = table ? 'Zoom out around table ' + table.label : 'Zoom out';
         @let zoomIn = table ? 'Zoom in on table ' + table.label : 'Zoom in';
         <button
-          [attr.aria-label]="zoomOut"
-          [title]="zoomOut"
           mat-icon-button
           type="button"
+          [attr.aria-label]="zoomOut"
           [disabled]="canvas.zoom() <= 0.25"
+          [title]="zoomOut"
           (click)="canvas.zoomCentre(1 / 1.2, table)"
         >
           <mat-icon>remove</mat-icon>
         </button>
         <button
-          [attr.aria-label]="zoomIn"
-          [title]="zoomIn"
           mat-icon-button
           type="button"
+          [attr.aria-label]="zoomIn"
           [disabled]="canvas.zoom() >= 64"
+          [title]="zoomIn"
           (click)="canvas.zoomCentre(1.2, table)"
         >
           <mat-icon>add</mat-icon>

@@ -1,6 +1,13 @@
 import {AsyncPipe, DOCUMENT, DatePipe} from '@angular/common';
 import {HttpErrorResponse} from '@angular/common/http';
-import {ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
@@ -70,7 +77,7 @@ export class TutorialSessionComponent {
   private readonly alerts = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
-  private readonly action = new BehaviorSubject<SessionAction | null>(null);
+  private readonly action: BehaviorSubject<SessionAction | null> = new BehaviorSubject(null);
   readonly retry: Subject<void> = new Subject();
   readonly pending = toSignal(this.action, {requireSync: true});
   readonly failures = signal(0);
@@ -118,7 +125,7 @@ export class TutorialSessionComponent {
   );
 
   private watchSession(id: number): Observable<TutorialSession> {
-    const end = new Subject<number>();
+    const end: Subject<number> = new Subject();
     const expired$ = end.pipe(
       distinctUntilChanged(),
       switchMap((endsAt) => timer(new Date(endsAt))),
@@ -136,29 +143,35 @@ export class TutorialSessionComponent {
           filter((tick) => tick === 0 || Date.now() >= retryAfter),
         );
         return merge(ticks, this.retry).pipe(
-          exhaustMap(() => this.sessions.getSession(id).pipe(
-            timeout(15_000),
-            tap((session) => {
-              this.failures.set(0);
-              retryAfter = 0;
-              if (session.endsAt) {
-                end.next(session.endsAt.getTime());
-              }
-            }),
-            catchError((error: HttpErrorResponse) => {
-              if ([401, 403, 404, 419].includes(error.status)) {
-                return throwError(() => error);
-              }
-              this.failures.update((count) => count + 1);
-              if (this.connectionInterrupted()) {
-                retryAfter = Date.now() + RETRY_INTERVAL_MS;
-              }
-              return EMPTY;
-            }),
-          )),
+          exhaustMap(() =>
+            this.sessions.getSession(id).pipe(
+              timeout(15_000),
+              tap((session) => {
+                this.failures.set(0);
+                retryAfter = 0;
+                if (session.endsAt) {
+                  end.next(session.endsAt.getTime());
+                }
+              }),
+              catchError((error: HttpErrorResponse) => {
+                if ([401, 403, 404, 419].includes(error.status)) {
+                  return throwError(() => error);
+                }
+                this.failures.update((count) => count + 1);
+                if (this.connectionInterrupted()) {
+                  retryAfter = Date.now() + RETRY_INTERVAL_MS;
+                }
+                return EMPTY;
+              }),
+            ),
+          ),
         );
       }),
-      takeWhile((session) => session.tutorAccessible && !!session.startsAt && session.endsAt?.getTime() > Date.now(), true),
+      takeWhile(
+        (session) =>
+          session.tutorAccessible && !!session.startsAt && session.endsAt?.getTime() > Date.now(),
+        true,
+      ),
       takeUntil(expired$),
       finalize(() => this.failures.set(0)),
     );
@@ -210,12 +223,18 @@ export class TutorialSessionComponent {
     }
 
     this.action.next(action);
-    request.pipe(
-      timeout(30_000),
-      takeUntil(this.route.paramMap.pipe(filter((params) => Number(params.get('sessionId')) !== sessionId))),
-      takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.action.next(null)),
-    ).subscribe({next: onSuccess, error: onError});
+    request
+      .pipe(
+        timeout(30_000),
+        takeUntil(
+          this.route.paramMap.pipe(
+            filter((params) => Number(params.get('sessionId')) !== sessionId),
+          ),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.action.next(null)),
+      )
+      .subscribe({next: onSuccess, error: onError});
   }
 
   setPersonalQueue(
@@ -232,7 +251,9 @@ export class TutorialSessionComponent {
       },
       (error) => {
         change.source.checked = me.personalQueueOpen;
-        this.alerts.error(typeof error === 'string' ? error : 'Could not update your personal queue.');
+        this.alerts.error(
+          typeof error === 'string' ? error : 'Could not update your personal queue.',
+        );
       },
     );
   }
@@ -247,14 +268,17 @@ export class TutorialSessionComponent {
           this.router.navigate(['../', joined.id], {relativeTo: this.route});
         }
       },
-      (error) => this.alerts.error(typeof error === 'string' ? error : 'Could not enter the tutorial room.'),
+      (error) =>
+        this.alerts.error(typeof error === 'string' ? error : 'Could not enter the tutorial room.'),
     );
   }
 
   leaveRoom(sessionId: number): void {
-    const leave$ = this.sessions.leave(sessionId).pipe(
-      switchMap(() => from(this.router.navigate(['../../tutorials'], {relativeTo: this.route}))),
-    );
+    const leave$ = this.sessions
+      .leave(sessionId)
+      .pipe(
+        switchMap(() => from(this.router.navigate(['../../tutorials'], {relativeTo: this.route}))),
+      );
     this.performAction(
       'leave',
       sessionId,
@@ -264,7 +288,8 @@ export class TutorialSessionComponent {
           this.alerts.error('You left the room. Use Back to tutorials to return to the timetable.');
         }
       },
-      (error) => this.alerts.error(typeof error === 'string' ? error : 'Could not leave the tutorial room.'),
+      (error) =>
+        this.alerts.error(typeof error === 'string' ? error : 'Could not leave the tutorial room.'),
     );
   }
 }
