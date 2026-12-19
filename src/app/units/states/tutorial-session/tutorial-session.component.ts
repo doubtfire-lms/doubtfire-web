@@ -1,23 +1,36 @@
-import {AsyncPipe, DatePipe} from '@angular/common';
+import {AsyncPipe, DOCUMENT, DatePipe} from '@angular/common';
 import {HttpErrorResponse} from '@angular/common/http';
-import {ChangeDetectionStrategy, Component, DestroyRef, inject, signal} from '@angular/core';
-import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal} from '@angular/core';
+import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
 import {MatSlideToggleChange, MatSlideToggleModule} from '@angular/material/slide-toggle';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {
+  BehaviorSubject,
+  EMPTY,
+  Observable,
   Subject,
   catchError,
   combineLatest,
+  distinctUntilChanged,
+  exhaustMap,
+  filter,
   finalize,
+  from,
+  fromEvent,
   map,
+  merge,
   of,
   shareReplay,
   startWith,
   switchMap,
+  takeUntil,
   takeWhile,
+  tap,
+  throwError,
+  timeout,
   timer,
 } from 'rxjs';
 import {
@@ -29,6 +42,10 @@ import {
 import {TutorialSessionService} from 'src/app/api/services/tutorial-session.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {RoomMapComponent} from 'src/app/common/tutorial-room/room-map/room-map.component';
+
+const POLL_INTERVAL_MS = 5_000;
+const RETRY_INTERVAL_MS = 30_000;
+type SessionAction = 'queue' | 'leave' | 'join';
 
 @Component({
   selector: 'f-tutorial-session',
@@ -52,8 +69,12 @@ export class TutorialSessionComponent {
   private readonly router = inject(Router);
   private readonly alerts = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly refresh: Subject<void> = new Subject();
-  readonly pending = signal<'queue' | 'leave' | null>(null);
+  private readonly document = inject(DOCUMENT);
+  private readonly action = new BehaviorSubject<SessionAction | null>(null);
+  readonly retry: Subject<void> = new Subject();
+  readonly pending = toSignal(this.action, {requireSync: true});
+  readonly failures = signal(0);
+  readonly connectionInterrupted = computed(() => this.failures() >= 4);
 
   readonly page$ = combineLatest([this.route.parent.data, this.route.paramMap]).pipe(
     switchMap(([{unit}, params]) => {
@@ -68,9 +89,7 @@ export class TutorialSessionComponent {
         shareReplay({bufferSize: 1, refCount: true}),
         catchError(() => of({plan: null, message: 'Could not load the room plan.'})),
       );
-      return this.refresh.pipe(
-        startWith(null),
-        switchMap(() => this.sessions.getSession(id)),
+      return this.watchSession(id).pipe(
         map((session) => ({
           ...this.sessionDetails(unit, session),
           plan$:
@@ -83,8 +102,9 @@ export class TutorialSessionComponent {
                     : 'No room is assigned to this session.',
                 }),
         })),
+        takeWhile((page) => !('error' in page), true),
         catchError((error: HttpErrorResponse) => {
-          if (error.status === 403) {
+          if (error.status === 401 || error.status === 403 || error.status === 419) {
             return of({error: 'You do not have permission to view this tutorial session.'});
           }
           if (error.status === 404) {
@@ -96,6 +116,53 @@ export class TutorialSessionComponent {
       );
     }),
   );
+
+  private watchSession(id: number): Observable<TutorialSession> {
+    const end = new Subject<number>();
+    const expired$ = end.pipe(
+      distinctUntilChanged(),
+      switchMap((endsAt) => timer(new Date(endsAt))),
+    );
+    let retryAfter = 0;
+
+    // Starting a write cancels any older read. Clearing it starts a fresh read immediately.
+    return merge(this.action, fromEvent(this.document, 'visibilitychange')).pipe(
+      switchMap(() => {
+        if (this.document.hidden || this.action.value) {
+          return EMPTY;
+        }
+
+        const ticks = timer(0, POLL_INTERVAL_MS).pipe(
+          filter((tick) => tick === 0 || Date.now() >= retryAfter),
+        );
+        return merge(ticks, this.retry).pipe(
+          exhaustMap(() => this.sessions.getSession(id).pipe(
+            timeout(15_000),
+            tap((session) => {
+              this.failures.set(0);
+              retryAfter = 0;
+              if (session.endsAt) {
+                end.next(session.endsAt.getTime());
+              }
+            }),
+            catchError((error: HttpErrorResponse) => {
+              if ([401, 403, 404, 419].includes(error.status)) {
+                return throwError(() => error);
+              }
+              this.failures.update((count) => count + 1);
+              if (this.connectionInterrupted()) {
+                retryAfter = Date.now() + RETRY_INTERVAL_MS;
+              }
+              return EMPTY;
+            }),
+          )),
+        );
+      }),
+      takeWhile((session) => session.tutorAccessible && !!session.startsAt && session.endsAt?.getTime() > Date.now(), true),
+      takeUntil(expired$),
+      finalize(() => this.failures.set(0)),
+    );
+  }
 
   private sessionDetails(unit: Unit, session: TutorialSession) {
     const tutorial = unit.tutorialFromId(session.tutorialId);
@@ -131,58 +198,73 @@ export class TutorialSessionComponent {
     return {unit, tutorial, session, tutors, students, me, status$};
   }
 
-  setPersonalQueue(
+  private performAction<T>(
+    action: SessionAction,
     sessionId: number,
-    me: TutorialSessionParticipant,
-    change: MatSlideToggleChange,
+    request: Observable<T>,
+    onSuccess: (response: T) => void,
+    onError: (error: unknown) => void,
   ): void {
     if (this.pending()) {
       return;
     }
 
-    this.pending.set('queue');
-    this.sessions
-      .setPersonalQueueOpen(sessionId, change.checked)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.pending.set(null)),
-      )
-      .subscribe({
-        next: (participant) => {
-          me.personalQueueOpen = participant.personalQueueOpen;
-        },
-        error: (error) => {
-          change.source.checked = me.personalQueueOpen;
-          this.alerts.error(
-            typeof error === 'string' ? error : 'Could not update your personal queue.',
-          );
-        },
-      });
+    this.action.next(action);
+    request.pipe(
+      timeout(30_000),
+      takeUntil(this.route.paramMap.pipe(filter((params) => Number(params.get('sessionId')) !== sessionId))),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.action.next(null)),
+    ).subscribe({next: onSuccess, error: onError});
+  }
+
+  setPersonalQueue(
+    sessionId: number,
+    me: TutorialSessionParticipant,
+    change: MatSlideToggleChange,
+  ): void {
+    this.performAction(
+      'queue',
+      sessionId,
+      this.sessions.setPersonalQueueOpen(sessionId, change.checked),
+      (participant) => {
+        me.personalQueueOpen = participant.personalQueueOpen;
+      },
+      (error) => {
+        change.source.checked = me.personalQueueOpen;
+        this.alerts.error(typeof error === 'string' ? error : 'Could not update your personal queue.');
+      },
+    );
+  }
+
+  enterRoom(session: TutorialSession): void {
+    this.performAction(
+      'join',
+      session.id,
+      this.sessions.join(session.tutorialId),
+      (joined) => {
+        if (joined.id !== session.id) {
+          this.router.navigate(['../', joined.id], {relativeTo: this.route});
+        }
+      },
+      (error) => this.alerts.error(typeof error === 'string' ? error : 'Could not enter the tutorial room.'),
+    );
   }
 
   leaveRoom(sessionId: number): void {
-    if (this.pending()) {
-      return;
-    }
-
-    this.pending.set('leave');
-    this.sessions
-      .leave(sessionId)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.pending.set(null)),
-      )
-      .subscribe({
-        next: () => {
-          if (Number(this.route.snapshot.paramMap.get('sessionId')) === sessionId) {
-            this.router.navigate(['../../tutorials'], {relativeTo: this.route});
-          }
-        },
-        error: (error) => {
-          this.alerts.error(
-            typeof error === 'string' ? error : 'Could not leave the tutorial room.',
-          );
-        },
-      });
+    const leave$ = this.sessions.leave(sessionId).pipe(
+      switchMap(() => from(this.router.navigate(['../../tutorials'], {relativeTo: this.route}))),
+    );
+    this.performAction(
+      'leave',
+      sessionId,
+      leave$,
+      (navigated) => {
+        if (!navigated) {
+          this.alerts.error('You left the room. Use Back to tutorials to return to the timetable.');
+        }
+      },
+      (error) => this.alerts.error(typeof error === 'string' ? error : 'Could not leave the tutorial room.'),
+    );
   }
 }

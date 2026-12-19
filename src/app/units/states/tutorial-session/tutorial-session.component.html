@@ -33,6 +33,15 @@
       }
       <p class="font-medium" role="status">{{ status?.label }}</p>
       @if (status?.accessible) {
+        @if (failures()) {
+          <p class="rounded-lg bg-amber-50 p-3 text-amber-950" role="status">
+            {{ connectionInterrupted() ? 'Connection interrupted. Retrying every 30 seconds.' : 'Reconnecting…' }}
+            Showing the last available session details.
+            @if (connectionInterrupted()) {
+              <button mat-button type="button" [disabled]="!!pending()" (click)="retry.next()">Retry now</button>
+            }
+          </p>
+        }
         <div
           class="grid items-start gap-6"
           [class]="page.me ? 'lg:grid-cols-[minmax(0,1fr)_22rem]' : ''"
@@ -80,19 +89,20 @@
                 </p>
               </div>
             } @else {
-              <p>To join this session, select Enter room in the tutorial timetable.</p>
+              <button
+                mat-flat-button
+                type="button"
+                [disabled]="!!pending()"
+                (click)="enterRoom(page.session)"
+              >
+                {{ pending() === 'join' ? 'Entering room…' : 'Enter room' }}
+              </button>
             }
 
             <section aria-labelledby="tutors-heading" class="mt-6">
-              <div class="flex items-center justify-between gap-2">
-                <h2 class="m-0" id="tutors-heading">
-                  Tutors in the room ({{ page.tutors.length }})
-                </h2>
-                <button mat-button type="button" [disabled]="!!pending()" (click)="refresh.next()">
-                  <mat-icon>refresh</mat-icon>
-                  Refresh
-                </button>
-              </div>
+              <h2 class="m-0" id="tutors-heading">
+                Tutors in the room ({{ page.tutors.length }})
+              </h2>
               <ul class="m-0 list-none p-0">
                 @for (tutor of page.tutors; track tutor.id) {
                   <li
@@ -132,6 +142,15 @@
         </div>
       }
     }
+  } @else if (failures()) {
+    <div class="mt-6 flex items-center gap-3" role="status">
+      @if (connectionInterrupted()) {
+        Connection interrupted. Retrying every 30 seconds.
+        <button mat-button type="button" (click)="retry.next()">Retry now</button>
+      } @else {
+        Could not load the session. Retrying automatically…
+      }
+    </div>
   } @else {
     <div class="mt-6 flex items-center gap-3" role="status">
       <mat-spinner diameter="24"></mat-spinner>

@@ -1,7 +1,8 @@
 import {EntityMapping, EntityService} from 'ngx-entity-service';
-import {HttpClient} from '@angular/common/http';
+import {HttpClient, HttpContext} from '@angular/common/http';
 import {Injectable} from '@angular/core';
 import {Observable, catchError, forkJoin, map, of, switchMap} from 'rxjs';
+import {PRESERVE_HTTP_ERROR} from 'src/app/common/services/http-error-context';
 import API_URL from 'src/app/config/constants/apiUrl';
 import {RoomPlanOrientation} from '../models/locations/room-plan-orientation';
 import {
@@ -88,7 +89,9 @@ export class TutorialSessionService extends EntityService<TutorialSession> {
   }
 
   getSession(id: number): Observable<TutorialSession> {
-    return this.get(id);
+    const path = this.buildEndpoint(this.endpointFormat, {id});
+    const context = new HttpContext().set(PRESERVE_HTTP_ERROR, true);
+    return this.http.get<object>(path, {context}).pipe(map((data) => this.buildInstance(data)));
   }
 
   getRoomPlan(id: number): Observable<SessionRoomPlan | null> {
