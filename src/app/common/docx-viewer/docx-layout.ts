@@ -13,18 +13,21 @@ export const VIEWER_STYLES = `
   .docx > header, .docx > footer { position: relative; }
   .docx > footer { display: flex; flex-direction: column; justify-content: end; }
   .docx article { min-width: 0; }
-  .docx article > :first-child { margin-top: 0; }
+  .docx:not(:first-of-type) article > :first-child { margin-top: 0; }
   .docx p:empty { min-height: 1lh; }
+  /* A manual break before a table needs a final line box of its own. */
+  .docx p:has(> span:last-child > br:last-child):has(+ table)::after { content: '\\200b'; }
   .docx p.page-start { display: none; }
   .docx p[class*="docx-num-"]::before {
     display: inline-block; min-width: 1.5em; text-align: left; text-indent: 0;
   }
-  .docx p:has(> .continued-run:first-child) { margin-top: 0; text-indent: 0; }
-  .docx p:has(> .continued-run:first-child)::before { content: none; }
+  .docx p:is(.continued-paragraph, :has(> .continued-run:first-child)) { margin-top: 0; text-indent: 0; }
+  .docx p:is(.continued-paragraph, :has(> .continued-run:first-child))::before { content: none; }
   .docx a[href] { cursor: pointer; }
   .docx a[href]:hover { text-decoration: underline; }
   .docx td { overflow-wrap: anywhere; }
   .docx .inline-picture { vertical-align: bottom; max-width: 100%; line-height: 0; }
+  .docx p span > div:has(> svg:only-child) { display: inline-block; vertical-align: bottom; }
   .docx-wrapper.reading { width: 100%; gap: 0; }
   .reading > section.docx {
     width: 100% !important; min-height: 0 !important; padding: 0 4% !important;
@@ -39,7 +42,7 @@ export const VIEWER_STYLES = `
   ::highlight(docx-search-current) { background-color: #ffb74d; }
 `;
 
-function positionPictures(root: ShadowRoot): void {
+function preparePictures(root: ShadowRoot): void {
   for (const image of root.querySelectorAll<HTMLImageElement>('p div > img')) {
     const box = image.parentElement;
     if (box.style.width === '0px' && box.style.height === '0px') {
@@ -48,21 +51,7 @@ function positionPictures(root: ShadowRoot): void {
       const paragraph = box.closest('p');
       paragraph.style.position = 'relative';
       box.style.position = 'absolute';
-      const page = box.closest('section').getBoundingClientRect();
-      const anchor = paragraph.getBoundingClientRect();
-      const column = box.closest('td, article, header, footer')?.getBoundingClientRect() ?? anchor;
-      const horizontal = box.classList.contains('page-x') ? page : column;
-      const origin = horizontal.left - anchor.left;
-      if (box.classList.contains('align-right')) {
-        box.style.left = `calc(${origin + horizontal.width}px - ${image.style.width})`;
-      } else if (box.classList.contains('align-center')) {
-        box.style.left = `calc(${origin + horizontal.width / 2}px - ${image.style.width} / 2)`;
-      } else {
-        box.style.left = `calc(${origin}px + ${box.style.left || '0px'})`;
-      }
-      if (box.classList.contains('page-y')) {
-        box.style.top = `calc(${page.top - anchor.top}px + ${box.style.top || '0px'})`;
-      }
+      box.classList.add('floating-picture');
       continue;
     }
 
@@ -90,6 +79,29 @@ function positionPictures(root: ShadowRoot): void {
   }
 }
 
+// Resolve Word offsets only once the anchor and its page are in their final positions.
+function positionFloatingPictures(root: ShadowRoot): void {
+  for (const image of root.querySelectorAll<HTMLImageElement>('p div.floating-picture > img')) {
+    const box = image.parentElement;
+    const paragraph = box.closest('p');
+    const page = box.closest('section').getBoundingClientRect();
+    const anchor = paragraph.getBoundingClientRect();
+    const column = box.closest('td, article, header, footer')?.getBoundingClientRect() ?? anchor;
+    const horizontal = box.classList.contains('page-x') ? page : column;
+    const origin = horizontal.left - anchor.left;
+    if (box.classList.contains('align-right')) {
+      box.style.left = `calc(${origin + horizontal.width}px - ${image.style.width})`;
+    } else if (box.classList.contains('align-center')) {
+      box.style.left = `calc(${origin + horizontal.width / 2}px - ${image.style.width} / 2)`;
+    } else {
+      box.style.left = `calc(${origin}px + ${box.style.left || '0px'})`;
+    }
+    if (box.classList.contains('page-y')) {
+      box.style.top = `calc(${page.top - anchor.top}px + ${box.style.top || '0px'})`;
+    }
+  }
+}
+
 function setLineMetrics(root: ShadowRoot): void {
   if (typeof CanvasRenderingContext2D === 'undefined') {
     return;
@@ -99,6 +111,13 @@ function setLineMetrics(root: ShadowRoot): void {
     return;
   }
   const heights: Map<string, number> = new Map();
+  // Word measures a blank line using the paragraph mark's run formatting.
+  // docx-preview applies the document defaults to spans, not to paragraphs.
+  const probes = Array.from(root.querySelectorAll('article p:empty'), (paragraph) => {
+    const span = document.createElement('span');
+    paragraph.append(span);
+    return span;
+  });
   const measurements = Array.from(root.querySelectorAll('p'), (paragraph) => {
     const style = getComputedStyle(paragraph.querySelector('span:not([id])') ?? paragraph);
     const font = style.fontWeight + ' 100px ' + style.fontFamily;
@@ -106,52 +125,40 @@ function setLineMetrics(root: ShadowRoot): void {
       context.font = font;
       const metrics = context.measureText('Mg');
       const line = (metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent) / 100;
-      heights.set(font, line || 1.2);
+      // Compact fallback faces can report just the em box, without leading.
+      heights.set(font, line >= 1.1 ? line : 1.3);
     }
-    return {paragraph, line: heights.get(font)};
+    return {
+      paragraph,
+      line: heights.get(font),
+      size: style.fontSize,
+      normal: getComputedStyle(paragraph).lineHeight === 'normal',
+    };
   });
-  for (const {paragraph, line} of measurements) {
+  for (const probe of probes) {
+    probe.remove();
+  }
+  for (const {paragraph, line, size, normal} of measurements) {
+    if (!paragraph.hasChildNodes()) {
+      paragraph.style.fontSize = size;
+    }
+    if (normal) {
+      paragraph.style.lineHeight = String(Math.max(1.35, line));
+    }
     paragraph.style.setProperty('--word-line', String(line));
   }
-}
-
-// A single answer cell can contain several pages of scans, even within one
-// run. Split only between stacked pictures. Leave multi-column rows intact.
-function splitPictureRow(row: HTMLTableRowElement, height: number): void {
-  const cell = row.cells[0];
-  if (row.cells.length !== 1 || cell.querySelector('table') || row.offsetHeight <= height) {
-    return;
-  }
-  const pictures = Array.from(cell.querySelectorAll('.inline-picture'));
-  if (pictures.length < 2) {
-    return;
-  }
-
-  const rects = pictures.map((picture) => picture.getBoundingClientRect());
-  const bounds = row.getBoundingClientRect();
-  const padding = bounds.bottom - rects.at(-1).bottom;
-  let start = bounds.top;
-  const breaks: Element[] = [];
-  for (let i = 1; i < pictures.length; i++) {
-    const rect = rects[i];
-    if (rect.top >= rects[i - 1].bottom - 1 && rect.bottom + padding - start > height) {
-      breaks.push(pictures[i]);
-      start = rect.top - (rects[0].top - bounds.top);
-    }
-  }
-
-  for (let first of breaks.reverse()) {
-    while (first.parentElement !== cell && !first.previousSibling) {
-      first = first.parentElement;
-    }
-    const tail = document.createRange();
-    tail.selectNodeContents(cell);
-    tail.setStartBefore(first);
-    const next = row.cloneNode(false) as HTMLTableRowElement;
-    const continuation = cell.cloneNode(false) as HTMLTableCellElement;
-    continuation.append(tail.extractContents());
-    next.append(continuation);
-    row.after(next);
+  // Leave room for descenders when a drawing shares a line with text.
+  const inline = Array.from(root.querySelectorAll<HTMLElement>('p .inline-picture')).filter(
+    (box) => {
+      const paragraph = box.closest('p');
+      return (
+        paragraph.textContent.trim() &&
+        box.getBoundingClientRect().left > paragraph.getBoundingClientRect().left
+      );
+    },
+  );
+  for (const box of inline) {
+    box.style.verticalAlign = 'baseline';
   }
 }
 
@@ -173,104 +180,334 @@ function fitPicture(block: Element, height: number): void {
   }
 }
 
-// Some producers don't save any automatic breaks. Use measured blocks to
-// paginate those long sections, keeping ordinary table rows together.
-function paginateOverflow(page: HTMLElement): void {
-  const article = page.querySelector('article');
+// Find the first character on the overflowing line, preserving the original
+// runs, hyperlinks and bookmarks when extracting the rest of the paragraph.
+function textBreak(text: Text, bottom: number): number {
+  const range = document.createRange();
+  range.selectNodeContents(text);
+  if (!range.getClientRects) {
+    return text.length;
+  }
+  const style = getComputedStyle(text.parentElement.closest('p') ?? text.parentElement);
+  const line = parseFloat(style.lineHeight);
+  const last = Array.from(range.getClientRects()).at(-1);
+  if (!last) {
+    return text.length;
+  }
+  // A text range measures the glyphs. Include the leading below the baseline.
+  bottom -= Math.max(0, (line || last.height) - last.height) / 2;
+  if (last.bottom <= bottom) {
+    return text.length;
+  }
+  let low = 0;
+  let high = text.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    range.setEnd(text, mid + 1);
+    if (range.getBoundingClientRect().bottom <= bottom) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+  return low;
+}
+
+// Word normally keeps at least two lines on either side of a break. Use the
+// line box only for text paragraphs with regular, measurable line spacing.
+function paragraphLimit(paragraph: Element, bottom: number): number {
+  if (paragraph.matches('.keep-lines')) {
+    return -Infinity;
+  }
+  if (paragraph.querySelector('img, svg, math') || paragraph.classList.contains('allow-widows')) {
+    return bottom;
+  }
+  const rect = paragraph.getBoundingClientRect();
+  const line = parseFloat(getComputedStyle(paragraph).lineHeight);
+  if (!line || rect.height <= 0 || rect.bottom <= bottom) {
+    return bottom;
+  }
+  const count = Math.round(rect.height / line);
+  const fit = Math.min(count - 2, Math.floor((bottom - rect.top) / line));
+  return fit < 2 ? -Infinity : Math.min(bottom, rect.top + (fit + 0.5) * line);
+}
+
+function cellBottom(cell: HTMLTableCellElement, bottom: number): number {
+  const style = getComputedStyle(cell);
+  return (
+    bottom - (parseFloat(style.paddingBottom) || 0) - (parseFloat(style.borderBottomWidth) || 0)
+  );
+}
+
+// A one-cell row may hold several paragraphs or a sequence of photos in
+// one run. Split at an actual line boundary, never through a drawing.
+function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
+  const cell = block instanceof HTMLTableRowElement ? block.cells[0] : null;
+  if (cell) {
+    bottom = cellBottom(cell, bottom);
+    const first = cell.firstElementChild;
+    if (
+      first &&
+      !cell.querySelector('img') &&
+      first.getBoundingClientRect().top + 2 * parseFloat(getComputedStyle(first).lineHeight) >
+        bottom
+    ) {
+      return null;
+    }
+  }
+  const content = cell ?? block;
+  const paragraphs = cell ? Array.from(cell.children) : [block];
+  const tail = document.createRange();
+  tail.selectNodeContents(content);
+  let found = false;
+  let continued = false;
+  for (const paragraph of paragraphs) {
+    if (
+      paragraph.getBoundingClientRect().bottom <= bottom &&
+      !paragraph.querySelector('.inline-picture')
+    ) {
+      continue;
+    }
+    const limit = paragraphLimit(paragraph, bottom);
+    if (!cell && limit === -Infinity) {
+      return null;
+    }
+    if (cell && (paragraph.getBoundingClientRect().top >= limit || paragraph.matches('p:empty'))) {
+      tail.setStartBefore(paragraph);
+      found = true;
+      break;
+    }
+    const walker = document.createTreeWalker(
+      paragraph,
+      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+    );
+    let node: Node;
+    while ((node = walker.nextNode())) {
+      if (node instanceof Text) {
+        const offset = textBreak(node, limit);
+        if (offset === node.length) {
+          continue;
+        }
+        tail.setStart(node, offset);
+      } else if (
+        node instanceof HTMLElement &&
+        node.matches('.inline-picture, br') &&
+        node.getBoundingClientRect().bottom > limit
+      ) {
+        tail.setStartBefore(node);
+      } else {
+        continue;
+      }
+      const prefix = document.createRange();
+      prefix.selectNodeContents(paragraph);
+      prefix.setEnd(tail.startContainer, tail.startOffset);
+      const fragment = prefix.cloneContents();
+      continued = !!fragment.textContent.trim() || !!fragment.querySelector('.inline-picture');
+      if (!continued) {
+        if (!cell) {
+          return null;
+        }
+        tail.setStartBefore(paragraph);
+      }
+      found = true;
+      break;
+    }
+    if (found) {
+      break;
+    }
+  }
+  if (!found || (tail.startContainer === content && tail.startOffset === 0)) {
+    return null;
+  }
+  const next = block.cloneNode(false) as HTMLElement;
+  const destination = cell ? (cell.cloneNode(false) as HTMLTableCellElement) : next;
+  if (cell) {
+    next.append(destination);
+    // A minimum row height applies to the row as a whole, not each fragment.
+    block.style.height = 'auto';
+    next.style.height = 'auto';
+  }
+  destination.append(tail.extractContents());
+  if (continued) {
+    const paragraph = cell ? destination.firstElementChild : destination;
+    paragraph.classList.add('continued-paragraph');
+    paragraph.removeAttribute('id');
+  }
+  block.after(next);
+  return next;
+}
+
+function pageBlocks(article: HTMLElement): HTMLElement[] {
+  return Array.from(article.children).flatMap((block: HTMLElement) => {
+    if (
+      block instanceof HTMLTableElement &&
+      block.rows.length &&
+      !block.querySelector('[rowspan]')
+    ) {
+      return Array.from(block.rows);
+    }
+    return [block];
+  });
+}
+
+function splittable(block: HTMLElement): boolean {
+  if (block instanceof HTMLParagraphElement) {
+    return !block.classList.contains('keep-lines');
+  }
+  return (
+    block instanceof HTMLTableRowElement &&
+    block.cells.length === 1 &&
+    !block.classList.contains('keep-row') &&
+    !block.querySelector('table')
+  );
+}
+
+// Move the tail as a DOM range. The browser clones the open table/row group
+// ancestors. Column widths live outside that range and must follow the rows.
+function moveTail(article: HTMLElement, first: HTMLElement): HTMLElement {
+  const next = article.cloneNode(false) as HTMLElement;
+  const table = first instanceof HTMLTableRowElement ? first.closest('table') : null;
+  const boundary = table && table.rows[0] === first ? table : first;
+  const tail = document.createRange();
+  tail.selectNodeContents(article);
+  tail.setStartBefore(boundary);
+  next.append(tail.extractContents());
+  if (table && boundary !== table) {
+    const columns = table.querySelector(':scope > colgroup');
+    if (columns) {
+      next.firstElementChild.prepend(columns.cloneNode(true));
+    }
+  }
+  return next;
+}
+
+function paginateOverflow(page: HTMLElement): HTMLElement[] {
+  const sheets = [page];
+  let article = page.querySelector('article');
   if (
     !article ||
     page.querySelectorAll('article').length !== 1 ||
-    page.querySelector(':scope > ol')
+    page.querySelector(':scope > ol') ||
+    parseInt(getComputedStyle(article).columnCount) > 1
   ) {
-    return;
+    return sheets;
   }
   const style = getComputedStyle(page);
   const height =
     parseFloat(style.minHeight) - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  if (!height || article.offsetHeight <= height + 2) {
-    return;
+  if (!(height > 0)) {
+    return sheets;
   }
-
-  const blocks = Array.from(article.children).flatMap((block) => {
-    // Don't break through a vertical merge. Word's saved boundaries are
-    // handled earlier, before rendering the table.
-    if (block instanceof HTMLTableElement && !block.querySelector('[rowspan]')) {
-      for (const row of Array.from(block.rows)) {
-        splitPictureRow(row, height);
-      }
-      for (const row of block.rows) {
-        if (row.cells.length === 1) {
-          fitPicture(row, height);
-        }
-      }
-      if (block.rows.length > 1) {
-        return Array.from(block.rows, (row) => ({element: row as Element, table: block}));
-      }
-    } else if (block instanceof HTMLParagraphElement) {
+  for (const block of pageBlocks(article)) {
+    if (
+      block instanceof HTMLTableRowElement &&
+      block.classList.contains('minimum-row-height') &&
+      block.style.height &&
+      block.cells.length === 1
+    ) {
+      // LibreOffice applies the minimum row height to the content area.
+      const cell = getComputedStyle(block.cells[0]);
+      block.style.height = `calc(${block.style.height} + ${cell.paddingTop} + ${cell.paddingBottom})`;
+    }
+    if (splittable(block) && block.querySelector('.inline-picture')) {
       fitPicture(block, height);
     }
-    return [{element: block, table: null}];
-  });
-  const boundaries = blocks.map(({element}) => element.getBoundingClientRect());
-  let start = article.getBoundingClientRect().top;
-  let current = page;
-  let container = article;
-  let currentTable: HTMLTableElement;
-  let hasContent = false;
-  for (let index = 0; index < blocks.length; index++) {
-    const {element, table} = blocks[index];
-    const rect = boundaries[index];
-    if (hasContent && rect.bottom - start > height + 2 && rect.height > 0) {
-      // An empty spacer spilling over the bottom should not create a sheet.
-      if (element.matches('p:empty:not([id], [class*="docx-num-"])')) {
-        element.remove();
+  }
+  // Re-measure the remaining content after each break. First-line indents,
+  // table padding and collapsed margins can change on the continuation.
+  while (article.offsetHeight > height + 2) {
+    const bottom = article.getBoundingClientRect().top + height + 2;
+    const blocks = pageBlocks(article);
+    let first: HTMLElement;
+    let hasContent = false;
+    for (const [index, block] of blocks.entries()) {
+      const rect = block.getBoundingClientRect();
+      if (!rect.height) {
         continue;
       }
-      const next = page.cloneNode(false) as HTMLElement;
-      container = article.cloneNode(false) as HTMLElement;
-      for (const child of page.children) {
-        if (child === article) {
-          next.append(container);
-        } else if (child.matches('header, footer')) {
-          next.append(child.cloneNode(true));
+      if (rect.bottom > bottom) {
+        if (block.matches('p:empty:not([id], [class*="docx-num-"])')) {
+          block.remove();
+          continue;
+        }
+        if (splittable(block)) {
+          first = splitContent(block, bottom);
+        }
+        if (!first && hasContent) {
+          first = block;
+        }
+        if (first) {
+          break;
         }
       }
-      current.after(next);
-      current = next;
-      start = rect.top;
+      if (
+        hasContent &&
+        block.classList.contains('keep-next') &&
+        blocks[index + 1]?.getBoundingClientRect().top + rect.height > bottom
+      ) {
+        first = block;
+        break;
+      }
+      hasContent = true;
     }
-    hasContent ||= rect.height > 0;
-    if (!table) {
-      if (container !== article) {
-        container.append(element);
-      }
-    } else if (element === table.rows[0]) {
-      currentTable = table;
-      if (container !== article) {
-        container.append(table);
-      }
-    } else {
-      if (currentTable.parentElement !== container) {
-        currentTable = table.cloneNode(false) as HTMLTableElement;
-        for (const columns of table.querySelectorAll(':scope > colgroup')) {
-          currentTable.append(columns.cloneNode(true));
-        }
-        container.append(currentTable);
-      }
-      if (currentTable !== table) {
-        currentTable.append(element);
+    if (!first) {
+      break;
+    }
+    const next = page.cloneNode(false) as HTMLElement;
+    article = moveTail(article, first);
+    for (const child of page.children) {
+      if (child.matches('article')) {
+        next.append(article);
+      } else if (child.matches('header, footer')) {
+        next.append(child.cloneNode(true));
       }
     }
+    sheets.at(-1).after(next);
+    sheets.push(next);
+  }
+  return sheets;
+}
+
+function applyHeaderFooter(page: HTMLElement, template: HTMLElement): void {
+  const header = template.querySelector(':scope > header');
+  const footer = template.querySelector(':scope > footer');
+  for (const child of page.querySelectorAll(':scope > header, :scope > footer')) {
+    child.remove();
+  }
+  if (header) {
+    page.prepend(header.cloneNode(true));
+  }
+  if (footer) {
+    page.append(footer.cloneNode(true));
   }
 }
 
 export function layoutPages(root: ShadowRoot, firstPage: number): HTMLElement[] {
-  positionPictures(root);
+  preparePictures(root);
   setLineMetrics(root);
+  const pages: HTMLElement[] = [];
+  let first: HTMLElement;
+  let even: HTMLElement;
   for (const page of root.querySelectorAll<HTMLElement>('section.docx')) {
-    paginateOverflow(page);
+    if (page.querySelector(':scope > article > p.docx-template-even')) {
+      even = page;
+      page.remove();
+      continue;
+    }
+    if (page.querySelector(':scope > article > p.docx-template-first')) {
+      first = page;
+      page.remove();
+      continue;
+    }
+    for (const sheet of paginateOverflow(page)) {
+      const template = first ?? (pages.length % 2 === 1 ? even : undefined);
+      if (template) {
+        applyHeaderFooter(sheet, template);
+      }
+      first = undefined;
+      pages.push(sheet);
+    }
   }
-  const pages = Array.from(root.querySelectorAll<HTMLElement>('section.docx'));
   for (const [index, page] of pages.entries()) {
     page.setAttribute('aria-label', `Page ${index + 1} of ${pages.length}`);
     for (const field of page.querySelectorAll('.docx-field-page')) {
@@ -280,5 +517,6 @@ export function layoutPages(root: ShadowRoot, firstPage: number): HTMLElement[] 
       field.textContent = String(pages.length);
     }
   }
+  positionFloatingPictures(root);
   return pages;
 }

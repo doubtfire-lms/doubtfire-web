@@ -54,6 +54,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
   private renderToken = 0;
   private documentRoot?: ShadowRoot;
   private pages: HTMLElement[] = [];
+  private selectedScrollTop?: number;
   private fonts: FontFace[] = [];
   private resizeObserver?: ResizeObserver;
   private paperWidth = 0;
@@ -166,6 +167,12 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
 
   public onScroll(): void {
     const viewport = this.viewport.nativeElement;
+    // Several pages can share a clamped scroll position at low zoom. Keep the
+    // explicit selection until the user scrolls vertically away from it.
+    if (viewport.scrollTop === this.selectedScrollTop) {
+      return;
+    }
+    this.selectedScrollTop = undefined;
     const marker = viewport.getBoundingClientRect().top + Math.min(120, viewport.clientHeight / 3);
     let low = 0;
     let high = this.pages.length - 1;
@@ -184,13 +191,16 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
   }
 
   public goToPage(value: number): void {
-    const page = this.pages[Math.max(1, Math.min(Math.round(value), this.pageCount)) - 1];
+    const target = Math.max(1, Math.min(Math.round(value), this.pageCount));
+    const page = this.pages[target - 1];
     if (page) {
       const viewport = this.viewport.nativeElement;
       viewport.scrollTop +=
         page.getBoundingClientRect().top -
         viewport.getBoundingClientRect().top -
         parseFloat(getComputedStyle(viewport).paddingTop);
+      this.pageNumber = target;
+      this.selectedScrollTop = viewport.scrollTop;
     }
   }
 
@@ -430,6 +440,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     this.wrapper = undefined;
     this.pageCount = 0;
     this.pageNumber = 1;
+    this.selectedScrollTop = undefined;
     this.paperWidth = 0;
     this.documentContainer.nativeElement.removeAttribute('style');
     this.viewport.nativeElement.scrollTop = 0;

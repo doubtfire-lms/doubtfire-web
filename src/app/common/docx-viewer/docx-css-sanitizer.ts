@@ -26,7 +26,7 @@ function formatValue(property: string, value: string, fonts?: Map<string, string
   if (!fonts || (property !== 'font-family' && !property.endsWith('-font'))) {
     return value;
   }
-  return value
+  const families = value
     .split(',')
     .map((family) => {
       const name = family
@@ -37,10 +37,20 @@ function formatValue(property: string, value: string, fonts?: Map<string, string
       if (exact) {
         return exact + ', ' + family;
       }
-      const base = fonts.get(name.replace(/ (light|medium|semibold|bold)$/i, ''));
-      return base ? family + ', ' + base : family;
+      return family;
     })
     .join(', ');
+  // Keep the requested face first. Prefer a locally installed Noto substitute
+  // when a Word font is absent, instead of the browser's narrow default serif.
+  if (
+    property === 'font-family' &&
+    !/(?:^|,\s*)(?:serif|sans-serif|monospace|system-ui|inherit|initial|unset)(?:,|$)/i.test(
+      families,
+    )
+  ) {
+    return families + ', "Noto Serif", Palatino, Georgia, serif';
+  }
+  return families;
 }
 
 export function sanitizeDocxStyles(styles: string[], fonts?: Map<string, string>): string[] {

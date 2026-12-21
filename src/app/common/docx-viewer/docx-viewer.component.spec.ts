@@ -84,6 +84,250 @@ async function maliciousDocument(): Promise<Blob> {
 }
 
 describe('Word document layout', () => {
+  it('reflows saved breaks on sized sheets, honours hard breaks and fills uncached page fields', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${relationshipNamespace}">
+        <Relationship Id="footer" Type="${officeRelationshipNamespace}/footer" Target="footer1.xml"/>
+      </Relationships>`,
+    );
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}" xmlns:r="${officeRelationshipNamespace}"><w:body>
+        <w:p><w:r><w:t>Cover</w:t><w:br w:type="page"/></w:r></w:p>
+        <w:p><w:pPr><w:keepNext/></w:pPr><w:r><w:lastRenderedPageBreak/><w:t>Chapter</w:t></w:r></w:p>
+        <w:tbl><w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:p>
+          <w:r><w:lastRenderedPageBreak/><w:t>Answer</w:t></w:r>
+        </w:p></w:tc></w:tr></w:tbl>
+        <w:sectPr><w:footerReference w:type="default" r:id="footer"/><w:pgSz w:w="11909" w:h="16834"/></w:sectPr>
+      </w:body></w:document>`,
+    );
+    zip.file(
+      'word/footer1.xml',
+      `<w:ftr xmlns:w="${wordNamespace}"><w:p>
+        <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+        <w:r><w:instrText> PAGE </w:instrText></w:r>
+        <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+        <w:r><w:fldChar w:fldCharType="end"/></w:r>
+        <w:r><w:t>/</w:t></w:r>
+        <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+        <w:r><w:instrText> NUMPAGES </w:instrText></w:r>
+        <w:r><w:fldChar w:fldCharType="end"/></w:r>
+      </w:p></w:ftr>`,
+    );
+    const {rendered, firstPage} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.append(rendered);
+    const pages = layoutPages(root, firstPage);
+    expect(pages.map((page) => page.querySelector('article').textContent)).toEqual([
+      'Cover',
+      'ChapterAnswer',
+    ]);
+    expect(pages.map((page) => page.querySelector('footer').textContent)).toEqual(['1/2', '2/2']);
+    expect(pages[1].querySelector('.keep-next')?.textContent).toBe('Chapter');
+    expect(pages[1].querySelector('tr.keep-row')?.textContent).toBe('Answer');
+  });
+
+  it('breaks a linked list item at a line boundary and keeps two lines together on the last page', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article>' +
+      '<p>Intro</p><p class="docx-num-1-0" style="line-height:20px"><a href="#target">abcdefgh</a></p>' +
+      '</article></section>';
+    const article = root.querySelector('article');
+    Object.defineProperty(article, 'offsetHeight', {value: 120});
+    article.firstElementChild.getBoundingClientRect = () => new DOMRect(0, 0, 80, 40);
+    article.lastElementChild.getBoundingClientRect = () => new DOMRect(0, 40, 80, 80);
+    // jsdom has no line layout. Model four two-character lines, three of which
+    // would fit on the first sheet if widow control were disabled.
+    const createRange = document.createRange.bind(document);
+    const ranges = vi.spyOn(document, 'createRange').mockImplementation(() => {
+      const range = createRange();
+      const lastLine = () => new DOMRect(0, 20 + Math.ceil(range.endOffset / 2) * 20, 80, 20);
+      Object.defineProperty(range, 'getClientRects', {value: () => [lastLine()]});
+      Object.defineProperty(range, 'getBoundingClientRect', {value: lastLine});
+      return range;
+    });
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages.map((page) => page.querySelector('a[href="#target"]').textContent)).toEqual([
+        'abcd',
+        'efgh',
+      ]);
+      expect(pages[1].querySelector('p.continued-paragraph')?.textContent).toBe('efgh');
+    } finally {
+      root.host.remove();
+      ranges.mockRestore();
+    }
+  });
+
+  it('continues a single-cell answer between paragraphs with its original column widths', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article>' +
+      '<table><colgroup><col style="width:80px"></colgroup><tbody><tr><td>' +
+      '<p style="line-height:20px">First</p><p style="line-height:20px">Second</p>' +
+      '</td></tr></tbody></table></article></section>';
+    Object.defineProperty(root.querySelector('article'), 'offsetHeight', {value: 160});
+    root.querySelector('tr').getBoundingClientRect = () => new DOMRect(0, 0, 80, 160);
+    const [first, second] = root.querySelectorAll('p');
+    first.getBoundingClientRect = () => new DOMRect(0, 0, 80, 100);
+    second.getBoundingClientRect = () => new DOMRect(0, 100, 80, 60);
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages.map((page) => page.querySelector('td').textContent)).toEqual([
+        'First',
+        'Second',
+      ]);
+      expect(pages.map((page) => page.querySelector('col').style.width)).toEqual(['80px', '80px']);
+      expect(pages[1].querySelector('.continued-paragraph')).toBeNull();
+    } finally {
+      root.host.remove();
+    }
+  });
+
+  it('coalesces a saved break with the preceding section boundary', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}"><w:body>
+        <w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>Cover</w:t></w:r></w:p>
+        <w:p><w:r><w:lastRenderedPageBreak/><w:t>Chapter</w:t></w:r></w:p>
+        <w:p><w:r><w:lastRenderedPageBreak/><w:t>Next</w:t></w:r></w:p>
+        <w:sectPr/>
+      </w:body></w:document>`,
+    );
+    const {rendered} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    expect(
+      Array.from(rendered.querySelectorAll('article'), (article) => article.textContent),
+    ).toEqual(['Cover', 'Chapter', 'Next']);
+  });
+
+  it('renders tabs without scheduling a second layout after pagination', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}"><w:body>
+        <w:p><w:r><w:t>Title</w:t><w:tab/><w:t>42</w:t></w:r></w:p>
+      </w:body></w:document>`,
+    );
+    const blob = await zip.generateAsync({type: 'blob'});
+    const timer = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      const {rendered} = await renderWordDocument(blob);
+      expect(rendered.querySelector('article').textContent).toMatch(/^Title\s+42$/);
+      expect(timer).not.toHaveBeenCalledWith(expect.any(Function), 500);
+    } finally {
+      timer.mockRestore();
+    }
+  });
+
+  it('resolves page-relative offsets after moving the anchor onto a new sheet', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    const page = document.createElement('section');
+    page.className = 'docx';
+    page.style.cssText = 'min-height:100px;padding:0';
+    const article = document.createElement('article');
+    Object.defineProperty(article, 'offsetHeight', {value: 110});
+    const first = document.createElement('p');
+    first.textContent = 'First';
+    first.getBoundingClientRect = () => new DOMRect(0, 0, 80, 90);
+    const anchor = document.createElement('p');
+    anchor.getBoundingClientRect = () => new DOMRect(0, article.contains(anchor) ? 90 : 0, 80, 20);
+    const picture = document.createElement('div');
+    picture.className = 'page-y';
+    picture.style.cssText = 'width:0;height:0;top:18px';
+    picture.append(document.createElement('img'));
+    anchor.append(picture);
+    article.append(first, anchor);
+    page.append(article);
+    root.append(page);
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages[1].contains(anchor)).toBe(true);
+      expect(picture.style.top).toContain('18px');
+      expect(picture.style.top).not.toContain('-');
+    } finally {
+      root.host.remove();
+    }
+  });
+
+  it('selects first, even and default headers and footers using final page order', async () => {
+    const zip = wordPackage();
+    const relationships = [
+      `<Relationship Id="settings" Type="${officeRelationshipNamespace}/settings" Target="settings.xml"/>`,
+    ];
+    const references: string[] = [];
+    for (const kind of ['header', 'footer']) {
+      const tag = kind === 'header' ? 'hdr' : 'ftr';
+      for (const type of ['first', 'even', 'default']) {
+        const id = kind + type;
+        relationships.push(
+          `<Relationship Id="${id}" Type="${officeRelationshipNamespace}/${kind}" Target="${id}.xml"/>`,
+        );
+        references.push(`<w:${kind}Reference w:type="${type}" r:id="${id}"/>`);
+        zip.file(
+          'word/' + id + '.xml',
+          `<w:${tag} xmlns:w="${wordNamespace}"><w:p><w:r><w:t>${id}</w:t></w:r></w:p></w:${tag}>`,
+        );
+      }
+    }
+    zip.file(
+      'word/settings.xml',
+      `<w:settings xmlns:w="${wordNamespace}"><w:evenAndOddHeaders/></w:settings>`,
+    );
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${relationshipNamespace}">${relationships.join('')}</Relationships>`,
+    );
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}" xmlns:r="${officeRelationshipNamespace}"><w:body>
+        <w:p><w:r><w:t>One</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Two</w:t></w:r></w:p>
+        <w:p><w:r><w:lastRenderedPageBreak/><w:t>Three</w:t></w:r></w:p>
+        <w:p><w:pPr><w:sectPr>${references.join('')}<w:titlePg/></w:sectPr></w:pPr>
+          <w:r><w:t>Four</w:t></w:r></w:p>
+        <w:p><w:r><w:lastRenderedPageBreak/><w:t>Five</w:t></w:r></w:p>
+        <w:sectPr><w:titlePg/></w:sectPr>
+      </w:body></w:document>`,
+    );
+    const {rendered} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.append(rendered);
+    for (const article of root.querySelectorAll('article')) {
+      if (article.children.length === 2) {
+        article.parentElement.style.cssText = 'min-height:100px;padding:0';
+        Object.defineProperty(article, 'offsetHeight', {value: 160});
+        article.firstElementChild.getBoundingClientRect = () => new DOMRect(0, 0, 80, 80);
+        article.lastElementChild.getBoundingClientRect = () => new DOMRect(0, 80, 80, 80);
+      }
+    }
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages.map((sheet) => sheet.querySelector('article').textContent)).toEqual([
+        'One',
+        'Two',
+        'Three',
+        'Four',
+        'Five',
+      ]);
+      for (const kind of ['header', 'footer']) {
+        expect(pages.map((sheet) => sheet.querySelector(kind).textContent)).toEqual(
+          ['first', 'even', 'default', 'even', 'first'].map((type) => kind + type),
+        );
+      }
+      expect(root.querySelectorAll('section.docx')).toHaveLength(5);
+    } finally {
+      root.host.remove();
+    }
+  });
+
   it('centres an asymmetric crop before rotating the image', async () => {
     const zip = wordPackage();
     zip.file(
@@ -250,6 +494,49 @@ describe('Word document layout', () => {
   });
 });
 
+describe('DocxViewerComponent navigation', () => {
+  it('steps through pages sharing the bottom scroll position and resumes tracking manual scroll', () => {
+    TestBed.configureTestingModule({declarations: [DocxViewerComponent]}).overrideComponent(
+      DocxViewerComponent,
+      {set: {template: '<div #viewport><div #documentContainer></div></div>'}},
+    );
+    const fixture = TestBed.createComponent(DocxViewerComponent);
+    fixture.detectChanges();
+    const viewer = fixture.componentInstance;
+    const viewport = fixture.nativeElement.firstElementChild as HTMLElement;
+    viewport.style.padding = '0';
+    let scrollTop = 200;
+    Object.defineProperties(viewport, {
+      clientHeight: {value: 400},
+      scrollHeight: {value: 600},
+      scrollTop: {
+        get: () => scrollTop,
+        set: (value: number) => {
+          scrollTop = Math.min(200, Math.max(0, value));
+        },
+      },
+    });
+    viewer['pages'] = [0, 200, 400].map((top) => {
+      const page = document.createElement('section');
+      page.getBoundingClientRect = () => new DOMRect(0, top - scrollTop, 100, 200);
+      return page;
+    });
+    viewer.pageCount = 3;
+    viewer.onScroll();
+    expect(viewer.pageNumber).toBe(3);
+    viewer.goToPage(viewer.pageNumber - 1);
+    viewer.onScroll();
+    expect(viewport.scrollTop).toBe(200);
+    expect(viewer.pageNumber).toBe(2);
+    viewer.goToPage(viewer.pageNumber - 1);
+    expect(viewport.scrollTop).toBe(0);
+    expect(viewer.pageNumber).toBe(1);
+    viewport.scrollTop = 200;
+    viewer.onScroll();
+    expect(viewer.pageNumber).toBe(3);
+  });
+});
+
 describe('DocxViewerComponent security', () => {
   it('preserves list marker spacing and isolates embedded font families', () => {
     const [css] = sanitizeDocxStyles(
@@ -260,7 +547,18 @@ describe('DocxViewerComponent security', () => {
     );
     expect(css).toContain('●');
     expect(css).toContain('docx-embedded-1, Sample');
+    expect(css).toContain('Sample, "Noto Serif"');
     expect(css).not.toContain('example.invalid');
+  });
+
+  it('keeps missing font variants separate from incompatible weights and honours generic families', () => {
+    const [fallback] = sanitizeDocxStyles(
+      ['p {font-family: "Sample Medium"} code {font-family: monospace}'],
+      new Map([['sample', 'docx-embedded-bold']]),
+    );
+    expect(fallback).toContain('"Sample Medium", "Noto Serif"');
+    expect(fallback).not.toContain('docx-embedded-bold');
+    expect(fallback).not.toContain('monospace,');
   });
 
   it('drops resource-loading CSS while preserving ordinary formatting', () => {

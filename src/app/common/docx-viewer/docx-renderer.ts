@@ -3,11 +3,29 @@ import {docxWithLegacyHyperlinks} from './docx-legacy-hyperlinks';
 
 // docx-preview publishes WordDocument as any. Keep the subset of its intermediate
 // representation we use here, separate from the viewer and the sanitised DOM.
+interface HeaderFooterRef {
+  type: string;
+  id: string;
+}
+
+interface SectionProperties {
+  pageSize?: {height?: string};
+  columns?: {numberOfColumns?: number};
+  pageNumber?: {start?: number};
+  titlePage?: boolean;
+  headerRefs?: HeaderFooterRef[];
+  footerRefs?: HeaderFooterRef[];
+}
+
 interface WordNode {
   type: string;
   children?: WordNode[];
   break?: string;
   pageBreakBefore?: boolean;
+  keepLines?: boolean;
+  keepNext?: boolean;
+  styleName?: string;
+  sectionProps?: SectionProperties;
   className?: string;
   text?: string;
   charType?: string;
@@ -22,7 +40,9 @@ interface WordPart {
 }
 
 interface WordDocument {
-  documentPart: WordPart & {body: WordNode & {props?: {pageNumber?: {start?: number}}}};
+  documentPart: WordPart & {body: WordNode & {props: SectionProperties}};
+  settingsPart?: {settings?: {evenAndOddHeaders?: boolean}};
+  stylesPart?: {styles: {id: string; paragraphProps?: WordNode}[]};
   parts: WordPart[];
   fontTablePart?: {
     fonts: {name: string; embedFontRefs: {id: string; key: string; type: string}[]}[];
@@ -69,6 +89,10 @@ function restoreFormatting(part: WordPart, root: WordNode): void {
   const word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
   const relations = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const tables = xml.getElementsByTagNameNS(word, 'tbl');
+  const rows = xml.getElementsByTagNameNS(word, 'tr');
+  const paragraphs = xml.getElementsByTagNameNS(word, 'p');
+  let paragraphIndex = 0;
+  let rowIndex = 0;
   const pictures: Map<string, Element[]> = new Map();
   for (const drawing of xml.getElementsByTagNameNS(word, 'drawing')) {
     const id = drawing.querySelector('blip')?.getAttributeNS(relations, 'embed');
@@ -81,6 +105,26 @@ function restoreFormatting(part: WordPart, root: WordNode): void {
   }
   let index = 0;
   for (const node of descendants(root)) {
+    if (node.type === 'paragraph') {
+      const widowControl = paragraphs[paragraphIndex++]?.querySelector('pPr > widowControl');
+      if (
+        widowControl &&
+        ['false', '0', 'off'].includes(widowControl.getAttributeNS(word, 'val'))
+      ) {
+        node.className = (node.className ?? '') + ' allow-widows';
+      }
+    }
+    if (node.type === 'row') {
+      const row = rows[rowIndex++];
+      const noSplit = row?.querySelector('trPr > cantSplit');
+      const height = row?.querySelector('trPr > trHeight');
+      if (height && height.getAttributeNS(word, 'hRule') !== 'exact') {
+        node.className = (node.className ?? '') + ' minimum-row-height';
+      }
+      if (noSplit && !['false', '0', 'off'].includes(noSplit.getAttributeNS(word, 'val'))) {
+        node.className = (node.className ?? '') + ' keep-row';
+      }
+    }
     if (node.type === 'table') {
       const props = tables[index++]?.getElementsByTagNameNS(word, 'tblPr')[0];
       const indent = props?.getElementsByTagNameNS(word, 'tblInd')[0];
@@ -126,6 +170,38 @@ function restoreFormatting(part: WordPart, root: WordNode): void {
     if (align === 'right' || align === 'center') {
       node.className = (node.className ?? '') + ' align-' + align;
     }
+  }
+}
+
+// A saved break records the last editor's layout. For measurable, single-column
+// sheets let the browser reflow the whole section between explicit breaks.
+function preparePagination(doc: WordDocument): void {
+  const body = doc.documentPart.body;
+  const styles = new Map(doc.stylesPart?.styles.map((style) => [style.id, style.paragraphProps]));
+  let canReflow = true;
+  for (const node of descendants(body)) {
+    if (node.type === 'paragraph') {
+      const style = styles.get(node.styleName);
+      if (node.keepNext ?? style?.keepNext) {
+        node.className = (node.className ?? '') + ' keep-next';
+      }
+      if (node.keepLines ?? style?.keepLines) {
+        node.className = (node.className ?? '') + ' keep-lines';
+      }
+    }
+    if (node.type === 'footnoteReference' || node.type === 'endnoteReference') {
+      canReflow = false;
+    }
+  }
+  const sections = [
+    body.props,
+    ...body.children.map((block) => block.sectionProps).filter(Boolean),
+  ];
+  if (
+    !canReflow ||
+    sections.some((section) => !section?.pageSize?.height || section.columns?.numberOfColumns > 1)
+  ) {
+    restorePageBreaks(body);
   }
 }
 
@@ -178,6 +254,75 @@ function restorePageBreaks(body: WordNode): void {
       }
     }
     blocks.push(firstRow ? {...block, children: rows.slice(firstRow)} : block);
+    // docx-preview already ends the page after a paragraph carrying w:sectPr.
+    if (block.sectionProps) {
+      atPageStart = true;
+    }
+  }
+  body.children = blocks;
+}
+
+// docx-preview chooses a single header/footer pair before we know how many
+// sheets each section needs. Render the alternatives on temporary sheets so
+// their relationships, margins and sanitisation follow the normal path.
+function prepareHeaderFooterVariants(doc: WordDocument): void {
+  const body = doc.documentPart.body;
+  const settings = doc.settingsPart?.settings;
+  const alternating = settings?.evenAndOddHeaders;
+  if (
+    !alternating &&
+    !body.props?.titlePage &&
+    !body.children.some((node) => node.sectionProps?.titlePage)
+  ) {
+    return;
+  }
+  if (alternating) {
+    settings.evenAndOddHeaders = false;
+  }
+
+  // An omitted reference inherits the same variant from the previous section.
+  const headers: Map<string, HeaderFooterRef> = new Map();
+  const footers: Map<string, HeaderFooterRef> = new Map();
+  const blocks: WordNode[] = [];
+  let start = 0;
+  for (let index = 0; index <= body.children.length; index++) {
+    const props = index === body.children.length ? body.props : body.children[index].sectionProps;
+    if (!props) {
+      continue;
+    }
+    for (const ref of props.headerRefs ?? []) {
+      headers.set(ref.type, ref);
+    }
+    for (const ref of props.footerRefs ?? []) {
+      footers.set(ref.type, ref);
+    }
+    const variants: string[] = [];
+    if (alternating) {
+      variants.push('even');
+    }
+    if (props.titlePage) {
+      variants.push('first');
+      props.titlePage = false;
+    }
+    for (const variant of variants) {
+      const header = headers.get(variant);
+      const footer = footers.get(variant);
+      blocks.push({
+        type: 'paragraph',
+        className: 'docx-template-' + variant,
+        children: [],
+        sectionProps: {
+          ...props,
+          headerRefs: header ? [{...header, type: 'default'}] : [],
+          footerRefs: footer ? [{...footer, type: 'default'}] : [],
+        },
+      });
+    }
+    props.headerRefs = Array.from(headers.values());
+    props.footerRefs = Array.from(footers.values());
+    while (start <= index && start < body.children.length) {
+      blocks.push(body.children[start++]);
+    }
   }
   body.children = blocks;
 }
@@ -191,22 +336,39 @@ function markPageFields(root: WordNode): void {
     }
     let instruction = '';
     let field = '';
+    const runs: WordNode[] = [];
     for (const run of paragraph.children ?? []) {
       for (const node of run.children ?? []) {
         if (node.charType === 'begin') {
           instruction = '';
+          field = '';
         } else if (node.type === 'instruction') {
           instruction += node.text;
-        } else if (node.charType === 'separate') {
-          field = /^\s*(PAGE|NUMPAGES)\b/i.exec(instruction)?.[1].toLowerCase() ?? '';
-        } else if (node.charType === 'end') {
+        } else if (node.charType === 'separate' || node.charType === 'end') {
+          field ||= /^\s*(PAGE|NUMPAGES)\b/i.exec(instruction)?.[1].toLowerCase() ?? '';
+          instruction = '';
+          if (node.charType === 'separate') {
+            continue;
+          }
+          // Some editors save a field instruction without any cached result.
+          // docx-preview skips field runs, so give the value its own visible run.
+          if (field) {
+            runs.push({
+              type: 'run',
+              className: 'docx-field-' + field,
+              cssStyle: run.cssStyle,
+              children: [{type: 'text', text: '1'}],
+            });
+          }
           field = '';
         } else if (field && node.type === 'text') {
           run.className = 'docx-field-' + field;
           field = '';
         }
       }
+      runs.push(run);
     }
+    paragraph.children = runs;
   }
 }
 
@@ -237,7 +399,17 @@ async function embeddedFonts(doc: WordDocument) {
             style: ref.type.toLowerCase().includes('italic') ? 'italic' : 'normal',
           });
           await face.load();
-          families.set(font.name.toLowerCase(), family);
+          const name = font.name.toLowerCase();
+          families.set(name, family);
+          // A document can embed just the bold face of the base family.
+          // Using that face for a missing medium or light variant changes wrapping.
+          const variants = face.weight === 'bold' ? ['bold', 'semibold'] : ['light', 'medium'];
+          for (const variant of variants) {
+            const alias = name + ' ' + variant;
+            if (!families.has(alias)) {
+              families.set(alias, family);
+            }
+          }
           faces.push(face);
         } catch {
           // A corrupt or unsupported face should fall back to a local font.
@@ -255,12 +427,14 @@ export async function renderWordDocument(blob: Blob) {
     renderAltChunks: false,
     ignoreFonts: true,
     ignoreLastRenderedPageBreak: true,
-    experimental: true,
+    // Experimental tab stops mutate the DOM on a timer after we measure and scale it.
+    experimental: false,
   };
   const doc: WordDocument = await parseAsync(await docxWithLegacyHyperlinks(blob), options);
   const body = doc.documentPart.body;
   restoreFormatting(doc.documentPart, body);
-  restorePageBreaks(body);
+  preparePagination(doc);
+  prepareHeaderFooterVariants(doc);
   for (const part of doc.parts) {
     if (part.rootElement?.type === 'header' || part.rootElement?.type === 'footer') {
       restoreFormatting(part, part.rootElement);
