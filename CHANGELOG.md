@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-11](///compare/v11.2.0-10...v11.2.0-11) (2026-12-21)
+
+
+### Features
+
+* improve DOCX rendering and pagination ([#1921](undefined/undefined/undefined/issues/1921)) 790ee54
+* manage task sheet and resource sources in the task definition editor ([#1914](undefined/undefined/undefined/issues/1914)) 167bded
+* remember the preferred submission viewer in local storage ec35035
+
+
+### Bug Fixes
+
+* align target grade Sankey nodes with their teaching weeks ec2f3aa
+* clarify inbox fallback message for selected tasks 62cbc21
+* include CSRF tokens in native download authorization requests ([#1920](undefined/undefined/undefined/issues/1920)) cfde180
+* only submit changed dates from Manage Due Dates 049c254
+
 ## [11.2.0-10](https://github.com/b0ink/doubtfire-deploy/compare/v11.2.0-9...v11.2.0-10) (2026-12-17)
 
 
