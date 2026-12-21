@@ -15,6 +15,7 @@ export class User extends Entity {
   public email: string;
   public username: string;
   public nickname: string;
+  public isSystem?: boolean;
   public systemRole: 'Admin' | 'Convenor' | 'Tutor' | 'Student' | 'Auditor';
   public observeAllUnits: boolean;
   public receiveTaskNotifications: boolean;

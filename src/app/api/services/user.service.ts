@@ -69,6 +69,7 @@ export class UserService extends CachedEntityService<User> {
       'email',
       'username',
       'nickname',
+      'isSystem',
       'systemRole',
       'observeAllUnits',
       'receiveTaskNotifications',
@@ -87,7 +88,7 @@ export class UserService extends CachedEntityService<User> {
 
     this._currentUser = this.anonymousUser;
 
-    this.mapping.mapAllKeysToJsonExcept('id', 'createdAt');
+    this.mapping.mapAllKeysToJsonExcept('id', 'createdAt', 'isSystem');
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-explicit-any

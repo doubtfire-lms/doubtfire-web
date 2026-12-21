@@ -21,7 +21,9 @@
     @if (task) {
       <div class="comments-scroll-content" [hidden]="loading">
         <span>
-          @for (comment of task.comments; track comment) {
+          @for (comment of task.visibleComments; track comment) {
+            @let automated = comment.isAutomatedMessage;
+            @let own = !automated && comment.authorIsMe;
             <div
               class="anchor"
               id="comment-{{ comment.id }}"
@@ -33,28 +35,29 @@
                   id="commentTimestamp"
                   matTooltipPosition="above"
                   [matTooltip]="comment.createdAt | localizedDateTime"
-                  [ngClass]="{own: comment.authorIsMe}"
+                  [ngClass]="{own: own}"
                 >
-                  {{ comment.author.preferredName }} {{ comment.author.lastName }}
-                  {{ comment.createdAt | humanizedDate }}
+                  @if (!automated) {
+                    {{ comment.author.preferredName }} {{ comment.author.lastName }}
+                  }
+                  {{ comment.createdAt | humanizedDate: automated }}
                 </p>
               }
               <div
                 class="comment flex items-end justify-start"
                 [ngClass]="{
-                  'flex-row-reverse': comment.authorIsMe,
-                  'flex-row': !comment.authorIsMe,
-                  'comment-by-other-user': !comment.authorIsMe,
-                  'new-comment': comment.isNew,
+                  'flex-row-reverse': own,
+                  'flex-row': !own,
+                  'comment-by-other-user': !own,
+                  'new-comment': comment.isNew && !automated,
                 }"
               >
-                @if (!comment.authorIsMe && shouldShowAuthorIcon(comment.commentType)) {
-                  <div class="comment-user-icon-wrapper">
-                    @if (comment.shouldShowAvatar && shouldShowAuthorIcon(comment.commentType)) {
+                @if (!own && (automated || shouldShowAuthorIcon(comment.commentType))) {
+                  <div class="comment-user-icon-wrapper" [class.shrink-0]="automated">
+                    @if (!automated && comment.shouldShowAvatar) {
                       <user-icon
                         matTooltip="{{ comment.author.name }}"
                         matTooltipPosition="left"
-                        [ngClass]="{'hidden-xs hidden-sm': comment.authorIsMe}"
                         [size]="28"
                         [user]="comment.author"
                       >
@@ -65,7 +68,8 @@
 
                 <div
                   class="comment-container flex items-center justify-start"
-                  [ngClass]="comment.authorIsMe ? 'flex-row-reverse' : 'flex-row'"
+                  [class.min-w-0]="automated"
+                  [ngClass]="own ? 'flex-row-reverse' : 'flex-row'"
                 >
                   @switch (comment.commentType) {
                     @case ('status') {
@@ -145,28 +149,6 @@
                       </div>
                     }
 
-                    @case ('discuss_timeout_warning') {
-                      <div
-                        class="comment-discuss-timeout my-1 w-full"
-                        matTooltipPosition="above"
-                        matTooltipShowDelay="1000"
-                        [matTooltip]="comment.createdAt | localizedDateTime"
-                      >
-                        <f-discuss-timeout-comment [comment]="comment"></f-discuss-timeout-comment>
-                      </div>
-                    }
-
-                    @case ('discuss_timeout_expired') {
-                      <div
-                        class="comment-discuss-timeout my-1 w-full"
-                        matTooltipPosition="above"
-                        matTooltipShowDelay="1000"
-                        [matTooltip]="comment.createdAt | localizedDateTime"
-                      >
-                        <f-discuss-timeout-comment [comment]="comment"></f-discuss-timeout-comment>
-                      </div>
-                    }
-
                     @case ('plan') {
                       <div
                         class="comment-status"
@@ -201,8 +183,11 @@
                     }
                   }
 
-                  <div class="bubble" [ngClass]="commentClasses(comment)">
-                    @if (!!comment.replyToId) {
+                  <div
+                    class="bubble"
+                    [ngClass]="automated ? 'min-w-0 flex-1' : commentClasses(comment)"
+                  >
+                    @if (comment.replyToId && !automated) {
                       <a
                         class="original-comment"
                         (click)="scrollToComment(comment.originalComment.id)"
@@ -218,7 +203,14 @@
                       </a>
                     }
 
-                    @switch (comment.commentType) {
+                    @switch (automated ? 'automated' : comment.commentType) {
+                      @case ('automated') {
+                        <f-automated-comment
+                          [comment]="comment"
+                          [report]="overseerEnabled ? comment.overseerReport : null"
+                        ></f-automated-comment>
+                      }
+
                       @case ('submission') {
                         <div class="comment-submission">
                           @if (asSubmissionComment(comment); as submissionComment) {
@@ -302,13 +294,16 @@
                       }
                     }
                   </div>
-                  @if (comment.isBubbleComment) {
+                  @if (comment.isBubbleComment || automated) {
+                    <!-- Keep notices aligned even when a discussion reminder has no actions. -->
                     <div class="comment-overflow">
-                      <comment-bubble-action
-                        [comment]="comment"
-                        [hidden]="!comment.hover"
-                        [sharedData]="sharedCommentComposerData"
-                      ></comment-bubble-action>
+                      @if (comment.isBubbleComment) {
+                        <comment-bubble-action
+                          [comment]="comment"
+                          [hidden]="!comment.hover"
+                          [sharedData]="sharedCommentComposerData"
+                        ></comment-bubble-action>
+                      }
                     </div>
                   }
                 </div>

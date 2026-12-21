@@ -150,6 +150,7 @@ export class Task extends Entity {
 
   public topWeight: number = 0;
   public readonly commentCache: EntityCache<TaskComment> = new EntityCache<TaskComment>();
+  public visibleComments: readonly TaskComment[] = [];
 
   public readonly similarityCache: EntityCache<TaskSimilarity> = new EntityCache<TaskSimilarity>();
   public readonly testAttemptCache: EntityCache<TestAttempt> = new EntityCache<TestAttempt>();
@@ -665,7 +666,20 @@ export class Task extends Entity {
   }
 
   public refreshCommentData(): void {
-    const comments: readonly TaskComment[] = this.comments;
+    const allComments = this.comments;
+    const embeddedReports: Set<TaskComment> = new Set();
+    for (const comment of allComments) {
+      if (comment.replyToId) {
+        comment.originalComment = this.commentCache.get(comment.replyToId);
+        if (comment.overseerReport) {
+          embeddedReports.add(comment.overseerReport);
+        }
+      }
+    }
+
+    // Keep the original report in the cache, but group timestamps around the visible rows.
+    const comments = allComments.filter((comment) => !embeddedReports.has(comment));
+    this.visibleComments = comments;
     if (comments.length === 0) {
       return;
     }
@@ -677,13 +691,13 @@ export class Task extends Entity {
       const timeOfMessage = comments[i].createdAt;
 
       if (i < comments.length - 1) {
-        // if the comment is proceeded by a different author's comment, or the time between comments
-        // is significant, mark it as start of end of series, then start a new series proceeding.
+        // A legacy automated message may share its author with the surrounding tutor feedback.
         if (
           authorID !== comments[i + 1]?.author.id ||
+          (!comments[i].author.isSystem &&
+            comments[i].isAutomatedMessage !== comments[i + 1].isAutomatedMessage) ||
           this.hoursBetween(timeOfMessage, comments[i + 1].createdAt) > 3
         ) {
-          // IDs match
           comments[i].shouldShowAvatar = true;
           comments[i + 1].shouldShowTimestamp = true;
         } else {
@@ -699,11 +713,6 @@ export class Task extends Entity {
       // if the comment is proceeded by a non-conent comment, mark it as end of series.
       if (comments[i].isBubbleComment && !comments[i + 1]?.isBubbleComment) {
         comments[i].shouldShowAvatar = true;
-      }
-
-      // Link in original messages for replies
-      if (comments[i].replyToId) {
-        comments[i].originalComment = comments.find((tc) => tc.id === comments[i].replyToId);
       }
 
       // Scorm series

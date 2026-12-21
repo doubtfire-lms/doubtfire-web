@@ -1,0 +1,35 @@
+@let details = notice;
+<div
+  aria-label="Automated task update"
+  class="mx-auto my-1 max-w-136 rounded-l-md rounded-r-2xl border-l-4 px-3 py-2.5 wrap-anywhere"
+  matTooltipPosition="above"
+  matTooltipShowDelay="1000"
+  role="note"
+  [class]="details.classes"
+  [matTooltip]="comment.createdAt | localizedDateTime"
+>
+  <div class="mb-1 flex items-start gap-1.5 leading-5 font-medium">
+    <mat-icon class="size-5! shrink-0 text-xl! leading-5!">{{ details.icon }}</mat-icon>
+    <span class="text-neutral-900">{{ details.title }}</span>
+  </div>
+  <div
+    class="markdown-to-html text-sm leading-5 text-neutral-800"
+    [innerHTML]="comment.automatedMessageText | marked"
+  ></div>
+  @if (report) {
+    <div class="mt-1 -mb-1 flex flex-wrap items-center justify-between gap-x-1">
+      <span class="text-xs text-neutral-600">
+        {{ report.overseerPassedSteps }} of {{ report.overseerTotalSteps }}
+        {{ report.overseerTotalSteps === 1 ? 'step' : 'steps' }} passed
+      </span>
+      <button
+        class="-mr-2 text-formatif-blue!"
+        mat-button
+        type="button"
+        (click)="assessmentModal.show(comment.task, report.overseerAssessmentId)"
+      >
+        View report
+      </button>
+    </div>
+  }
+</div>
