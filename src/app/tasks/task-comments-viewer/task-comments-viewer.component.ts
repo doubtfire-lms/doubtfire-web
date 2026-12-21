@@ -237,6 +237,11 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
         } else if (
           existingComment.recipientReadTime !== comment.recipientReadTime ||
           existingComment.text !== comment.text ||
+          existingComment.replyToId !== comment.replyToId ||
+          existingComment.overseerAssessmentId !== comment.overseerAssessmentId ||
+          existingComment.overseerStatus !== comment.overseerStatus ||
+          existingComment.overseerPassedSteps !== comment.overseerPassedSteps ||
+          existingComment.overseerTotalSteps !== comment.overseerTotalSteps ||
           (comment.commentType === 'submission' &&
             ((existingComment as SubmissionComment).submissionAssessedAt !==
               (comment as SubmissionComment).submissionAssessedAt ||
@@ -398,9 +403,7 @@ export class TaskCommentsViewerComponent implements OnChanges, OnDestroy {
       commentType === 'scorm' ||
       commentType === 'scorm_extension' ||
       commentType === 'discussed_in_class' ||
-      commentType === 'checked_in' ||
-      commentType === 'discuss_timeout_warning' ||
-      commentType === 'discuss_timeout_expired'
+      commentType === 'checked_in'
     );
   }
 

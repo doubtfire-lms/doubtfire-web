@@ -340,8 +340,8 @@ import {SkillClaimReviewComponent} from './tasks/skill-claims/skill-claim-review
 import {StudentSkillClaimsComponent} from './tasks/skill-claims/student-skill-claims.component';
 import {DiscussionPromptComposerComponent} from './tasks/task-comment-composer/discussion-prompt-composer/discussion-prompt-composer.component';
 import {TaskFeedbackTemplatesComponent} from './tasks/task-comment-composer/task-feedback-templates/task-feedback-templates.component';
+import {AutomatedCommentComponent} from './tasks/task-comments-viewer/automated-comment/automated-comment.component';
 import {CommentBubbleActionComponent} from './tasks/task-comments-viewer/comment-bubble-action/comment-bubble-action.component';
-import {DiscussTimeoutCommentComponent} from './tasks/task-comments-viewer/discuss-timeout-comment/discuss-timeout-comment.component';
 import {ExtensionCommentComponent} from './tasks/task-comments-viewer/extension-comment/extension-comment.component';
 import {
   IntelligentDiscussionDialog,
@@ -541,7 +541,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     IntelligentDiscussionDialog,
     DiscussionComposerDialog,
     IntelligentDiscussionRecorderComponent,
-    DiscussTimeoutCommentComponent,
+    AutomatedCommentComponent,
     ExtensionCommentComponent,
     SubmissionCommentComponent,
     SubmissionAccessModalComponent,

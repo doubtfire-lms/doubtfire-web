@@ -6,12 +6,12 @@ import {Pipe, PipeTransform} from '@angular/core';
   standalone: false,
 })
 export class HumanizedDatePipe implements PipeTransform {
-  transform(value: unknown, ..._args: unknown[]): string {
+  transform(value: unknown, timeOnlyToday = false): string {
     if (value == null) {
       return '';
     }
     return moment(value).calendar(null, {
-      sameDay: '',
+      sameDay: timeOnlyToday ? 'LT' : '',
       nextDay: '[tomorrow]',
       nextWeek: '[this] dddd',
       lastDay: '[yesterday]',

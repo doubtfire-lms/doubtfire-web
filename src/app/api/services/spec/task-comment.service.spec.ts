@@ -7,7 +7,7 @@ import {
 } from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {TestBed} from '@angular/core/testing';
-import {TaskComment} from 'src/app/api/models/doubtfire-model';
+import {Task, TaskComment} from 'src/app/api/models/doubtfire-model';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {EmojiService} from 'src/app/common/services/emoji.service';
 import {TaskCommentService} from '../task-comment.service';
@@ -51,8 +51,17 @@ describe('TaskCommentService', () => {
     vi.spyOn(comment, 'authorIsMe', 'get').mockReturnValue(false);
 
     expect(comment.isAutomated).toBe(true);
+    expect(comment.isAutomatedMessage).toBe(true);
     expect(comment.currentUserCanDelete).toBe(false);
   });
+
+  it.each(['status', 'assessment', 'scorm'])(
+    'keeps the dedicated %s renderer for system authors',
+    (type) => {
+      const comment = taskCommentService.buildInstance({type, author: {id: 1, is_system: true}});
+      expect(comment.isAutomatedMessage).toBe(false);
+    },
+  );
 
   it('keeps tutor status changes separate from automated updates and manual feedback', () => {
     const status = taskCommentService.buildInstance(
@@ -72,9 +81,67 @@ describe('TaskCommentService', () => {
       const manual = taskCommentService.buildInstance({...data, source: 'manual'});
 
       expect(legacy.isAutomated).toBe(true);
+      expect(legacy.isAutomatedMessage).toBe(true);
+      expect(legacy.automatedMessageText).toBe('Please resubmit.');
+      expect(legacy.text).toBe(data.comment);
       expect(manual.isAutomated).toBe(false);
+      expect(manual.isAutomatedMessage).toBe(false);
     },
   );
+
+  it('separates legacy notices from adjacent feedback by the same tutor', () => {
+    const task = new Task();
+    const author = {id: 2, is_system: false};
+    const comments = ['Check the output.', '**Automated Comment**: Try again.', 'Looks good.'];
+    comments.forEach((comment, id) => {
+      const entry = taskCommentService.buildInstance(
+        {id, author, comment, created_at: '2026-03-10T10:00:00Z'},
+        {constructorParams: task},
+      );
+      task.commentCache.set(id, entry);
+    });
+
+    task.refreshCommentData();
+
+    expect(task.comments[0].shouldShowAvatar).toBe(true);
+    expect(task.comments[2].shouldShowTimestamp).toBe(true);
+  });
+
+  it('embeds only the linked failed report, even with multiple runs at the same time', () => {
+    const task = new Task();
+    const author = {id: 1, is_system: true};
+    const assessment = {
+      type: 'assessment',
+      source: 'overseer',
+      overseer_status: 'failed',
+      overseer_total_steps: 5,
+      overseer_passed_steps: 3,
+    };
+    const failure = {type: 'text', source: 'overseer_failed', comment: 'Review your submission.'};
+    const rows = [
+      {...assessment, id: 10, overseer_assessment_id: 101},
+      {...assessment, id: 11, overseer_assessment_id: 102},
+      {...failure, id: 12, reply_to_id: 10},
+      {...failure, id: 13},
+    ];
+    for (const row of rows) {
+      const entry = taskCommentService.buildInstance(
+        {author, created_at: '2026-03-10T10:00:00Z', ...row},
+        {constructorParams: task},
+      );
+      task.commentCache.set(row.id, entry);
+    }
+
+    task.refreshCommentData();
+    expect(task.comments).toHaveLength(4);
+    expect(task.visibleComments.map((comment) => comment.id)).toEqual([11, 12, 13]);
+    expect(task.visibleComments[1].overseerReport?.overseerAssessmentId).toBe(101);
+    expect(task.visibleComments[2].overseerReport).toBeNull();
+
+    task.commentCache.delete(10);
+    task.refreshCommentData();
+    expect(task.visibleComments[1].overseerReport).toBeNull();
+  });
 
   it('posts a discussion reply without expecting an entity response', () => {
     const replyAudio = new Blob(['reply audio'], {type: 'audio/webm'});

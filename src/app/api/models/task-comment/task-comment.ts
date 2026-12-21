@@ -7,6 +7,8 @@ import {UserService} from '../../services/user.service';
 
 export class TaskComment extends Entity {
   private static readonly EDIT_WINDOW_MS = 10 * 60 * 1000;
+  private static readonly LEGACY_AUTOMATED_PREFIX =
+    /^\s*\*\*automated (?:message:\*\*|comment\*\*:)\s*/i;
 
   // Linked objects
   task: Task;
@@ -25,6 +27,10 @@ export class TaskComment extends Entity {
   isNew: boolean;
   replyToId: number;
   teachingTaskId?: number;
+  overseerAssessmentId?: number;
+  overseerPassedSteps?: number;
+  overseerTotalSteps?: number;
+  overseerStatus?: string;
 
   // Data calculated from the above
   initials: string;
@@ -81,12 +87,33 @@ export class TaskComment extends Entity {
     }
 
     // Older comments can be attributed to a tutor even when generated automatically.
-    const text = this.text?.trimStart().toLowerCase() ?? '';
+    return !this.isBubbleComment || TaskComment.LEGACY_AUTOMATED_PREFIX.test(this.text ?? '');
+  }
+
+  public get isAutomatedMessage(): boolean {
     return (
-      !this.isBubbleComment ||
-      text.startsWith('**automated message:**') ||
-      text.startsWith('**automated comment**:')
+      (this.commentType === 'text' && this.isAutomated) ||
+      this.commentType === 'discuss_timeout_warning' ||
+      this.commentType === 'discuss_timeout_expired'
     );
+  }
+
+  public get overseerReport(): TaskComment | null {
+    const report = this.originalComment;
+    return this.source === 'overseer_failed' &&
+      this.author?.isSystem &&
+      this.commentType === 'text' &&
+      report?.commentType === 'assessment' &&
+      report.overseerStatus === 'failed' &&
+      report.overseerAssessmentId
+      ? report
+      : null;
+  }
+
+  public get automatedMessageText(): string {
+    return this.source == null
+      ? this.text?.replace(TaskComment.LEGACY_AUTOMATED_PREFIX, '')
+      : this.text;
   }
 
   public get isManualFeedback(): boolean {
