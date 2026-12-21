@@ -74,6 +74,7 @@ export class TaskCommentService extends CachedEntityService<TaskComment> {
       },
       'recipientReadTime',
       'replyToId',
+      'source',
       'teachingTaskId',
       'isNew',
       {

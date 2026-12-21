@@ -21,6 +21,7 @@ export class TaskComment extends Entity {
   createdAt: Date;
   recipientReadTime: string;
   commentType: string = 'text';
+  source?: string | null;
   isNew: boolean;
   replyToId: number;
   teachingTaskId?: number;
@@ -71,15 +72,25 @@ export class TaskComment extends Entity {
   }
 
   public get isAutomated(): boolean {
-    if (!this.isBubbleComment) {
+    if (this.author?.isSystem) {
       return true;
     }
 
-    return this.text?.trim().startsWith('**Automated Message:**') ?? false;
+    if (this.source != null) {
+      return false;
+    }
+
+    // Older comments can be attributed to a tutor even when generated automatically.
+    const text = this.text?.trimStart().toLowerCase() ?? '';
+    return (
+      !this.isBubbleComment ||
+      text.startsWith('**automated message:**') ||
+      text.startsWith('**automated comment**:')
+    );
   }
 
   public get isManualFeedback(): boolean {
-    return this.isStaffAuthored && !this.isAutomated;
+    return this.isBubbleComment && this.isStaffAuthored && !this.isAutomated;
   }
 
   public get project(): Project {
@@ -96,6 +107,10 @@ export class TaskComment extends Entity {
   }
 
   public get currentUserCanDelete() {
+    if (this.author?.isSystem) {
+      return false;
+    }
+
     if (this.authorIsMe) {
       return true;
     }

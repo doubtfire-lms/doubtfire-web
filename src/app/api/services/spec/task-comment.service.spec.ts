@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   HttpRequest,
   provideHttpClient,
@@ -14,7 +14,7 @@ import {TaskCommentService} from '../task-comment.service';
 import {TestAttemptService} from '../test-attempt.service';
 import {UserService} from '../user.service';
 
-describe('TaskCommentService discussion comments', () => {
+describe('TaskCommentService', () => {
   let taskCommentService: TaskCommentService;
   let httpMock: HttpTestingController;
 
@@ -24,8 +24,8 @@ describe('TaskCommentService discussion comments', () => {
         TaskCommentService,
         provideHttpClient(withXhr(), withInterceptorsFromDi()),
         provideHttpClientTesting(),
-        {provide: EmojiService, useValue: {}},
-        {provide: UserService, useValue: {cache: {getOrCreate: () => ({})}}},
+        {provide: EmojiService, useValue: {colonsToNative: (text: string) => text}},
+        UserService,
         {provide: FileDownloaderService, useValue: {}},
         {provide: TestAttemptService, useValue: {cache: {getOrCreate: () => ({})}}},
       ],
@@ -38,6 +38,43 @@ describe('TaskCommentService discussion comments', () => {
   afterEach(() => {
     httpMock.verify();
   });
+
+  it('recognises system comments without a prefix and prevents staff from deleting them', () => {
+    const comment = taskCommentService.buildInstance(
+      {
+        author: {id: 1, is_system: true},
+        source: 'pdf_generation_failed',
+        comment: 'Unable to generate the PDF.',
+      },
+      {constructorParams: {project: {unit: {currentUserIsStaff: true}}}},
+    );
+    vi.spyOn(comment, 'authorIsMe', 'get').mockReturnValue(false);
+
+    expect(comment.isAutomated).toBe(true);
+    expect(comment.currentUserCanDelete).toBe(false);
+  });
+
+  it('keeps tutor status changes separate from automated updates and manual feedback', () => {
+    const status = taskCommentService.buildInstance(
+      {author: {id: 2, is_system: false}, type: 'status', source: 'recursive_fix'},
+      {constructorParams: {unit: {staff: [{user: {id: 2}}]}}},
+    );
+
+    expect(status.isAutomated).toBe(false);
+    expect(status.isManualFeedback).toBe(false);
+  });
+
+  it.each(['**Automated Message:**', '**Automated comment**:'])(
+    'uses the %s prefix only for legacy comments',
+    (prefix) => {
+      const data = {author: {id: 2, is_system: false}, comment: `${prefix} Please resubmit.`};
+      const legacy = taskCommentService.buildInstance({...data, source: null});
+      const manual = taskCommentService.buildInstance({...data, source: 'manual'});
+
+      expect(legacy.isAutomated).toBe(true);
+      expect(manual.isAutomated).toBe(false);
+    },
+  );
 
   it('posts a discussion reply without expecting an entity response', () => {
     const replyAudio = new Blob(['reply audio'], {type: 'audio/webm'});
