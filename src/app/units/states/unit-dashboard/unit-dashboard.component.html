@@ -52,35 +52,7 @@
     }
 
     @if (!selectedStaff) {
-      @for (room of reminders.rooms(); track room.tutorial.id) {
-        @let tutorial = room.tutorial;
-        @if (tutorial.unitId === dashboard.unit.id) {
-          <section
-            class="mx-auto mt-6 flex max-w-145 flex-wrap items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-left"
-            role="status"
-          >
-            <mat-icon class="shrink-0 text-formatif-blue">meeting_room</mat-icon>
-            <div class="min-w-48 flex-1">
-              <strong>{{ room.message }}</strong>
-              <div class="text-sm text-slate-700">
-                {{ tutorial.abbreviation }} · {{ tutorial.startAt | date: 'h:mm a' }} –
-                {{ tutorial.endAt | date: 'h:mm a' }}
-                @if (tutorial.location) {
-                  · {{ tutorial.location }}
-                }
-              </div>
-            </div>
-            <button
-              mat-flat-button
-              type="button"
-              [disabled]="reminders.staff.joining()"
-              (click)="reminders.staff.enterRoom(tutorial)"
-            >
-              Enter room
-            </button>
-          </section>
-        }
-      }
+      <f-tutorial-banner [unitId]="dashboard.unit.id" />
     }
 
     @if (hasOverview(view)) {

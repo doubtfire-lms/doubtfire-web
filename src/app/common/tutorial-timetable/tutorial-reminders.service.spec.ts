@@ -1,35 +1,69 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {TestBed} from '@angular/core/testing';
+import {Router} from '@angular/router';
 import {BehaviorSubject, Subject, of} from 'rxjs';
+import {TutorialReminder, TutorialReminderResponse} from 'src/app/api/models/notification';
+import {NotificationService} from 'src/app/api/services/notification.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
-import {StaffTutorialService} from './staff-tutorial.service';
+import {TutorialBannerComponent} from './tutorial-banner.component';
+import {TutorialReminderDetailsComponent} from './tutorial-reminder-details.component';
 import {TutorialRemindersService} from './tutorial-reminders.service';
+import {TutorialRoomEntryService} from './tutorial-room-entry.service';
 
 describe('TutorialRemindersService', () => {
-  const role = {user: {id: 51}, role: 'Tutor', unit: {id: 2, active: true}};
-  const roles = new BehaviorSubject([role]);
+  const user = {id: 51};
+  const roles = new BehaviorSubject([]);
   const joined: Subject<unknown> = new Subject();
   const tutorial = {
     id: 1,
     unitId: 2,
-    highlighted: true,
-    tutorAccessibleFrom: '2026-12-07T09:45:00+11:00',
+    abbreviation: 'T01',
+    unitCode: 'FIT1000',
+    location: 'Room A',
     startAt: '2026-12-07T10:00:00+11:00',
     endAt: '2026-12-07T11:00:00+11:00',
   };
-  const loadWeek = vi.fn(() => of([tutorial, {...tutorial, id: 2, highlighted: false}]));
+  const staffRoom: TutorialReminder = {
+    key: 'staff-key',
+    tutorial,
+    message: 'Your tutorial is starting soon',
+    destination: {type: 'tutorial_session'},
+  };
+  const studentRoom: TutorialReminder = {
+    key: 'student-key',
+    tutorial: {...tutorial, projectId: 9},
+    message: 'Your tutorial is in progress',
+    destination: {type: 'project_tutorials', path: '/projects/9/tutorials'},
+  };
+  const response: TutorialReminderResponse = {
+    reminders: [staffRoom],
+    unreadCount: 1,
+    refreshAfterMs: 1000,
+  };
+  const getTutorialReminders = vi.fn((_keys: string[], projectId?: number) =>
+    of(projectId ? {...response, reminders: [studentRoom], unreadCount: 0} : response),
+  );
+  const joining = vi.fn(() => false);
+  const enterRoom = vi.fn();
+  const navigateByUrl = vi.fn();
 
   beforeEach(() => {
+    user.id = 51;
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-12-07T09:44:59+11:00'));
-    roles.next([role, role, {...role, user: {id: 52}, unit: {id: 3, active: true}}]);
-    loadWeek.mockClear();
+    vi.clearAllMocks();
+    getTutorialReminders.mockReset();
+    joining.mockReturnValue(false);
     TestBed.configureTestingModule({
       providers: [
-        {provide: GlobalStateService, useValue: {unitRolesSubject: roles}},
-        {provide: UserService, useValue: {currentUser: role.user}},
-        {provide: StaffTutorialService, useValue: {joined, loadWeek}},
+        {
+          provide: GlobalStateService,
+          useValue: {unitRolesSubject: roles, projectsSubject: of([])},
+        },
+        {provide: Router, useValue: {navigateByUrl}},
+        {provide: NotificationService, useValue: {getTutorialReminders}},
+        {provide: UserService, useValue: {currentUser: user}},
+        {provide: TutorialRoomEntryService, useValue: {joined, joining, enterRoom}},
       ],
     });
   });
@@ -39,30 +73,93 @@ describe('TutorialRemindersService', () => {
     vi.useRealTimers();
   });
 
-  it('shows only allocated rooms from early access until the exclusive end', () => {
+  it('displays the server response and refreshes at the supplied boundary', () => {
     const reminders = TestBed.inject(TutorialRemindersService);
-    vi.advanceTimersByTime(0);
-    expect(loadWeek).toHaveBeenCalledExactlyOnceWith(2);
-    expect(reminders.rooms()).toEqual([]);
-    vi.advanceTimersByTime(1000);
-    expect(reminders.rooms()).toEqual([{tutorial, message: 'Your tutorial is starting soon'}]);
+    expect(reminders.rooms()).toEqual([staffRoom]);
     expect(reminders.unread()).toBe(1);
-    vi.advanceTimersByTime(15 * 60_000);
-    expect(reminders.rooms()[0].message).toBe('Your tutorial is in progress');
-    expect(reminders.unread()).toBe(1);
-    vi.advanceTimersByTime(60 * 60_000);
+    getTutorialReminders.mockReturnValueOnce(of({...response, reminders: [], unreadCount: 0}));
+    vi.advanceTimersByTime(999);
+    expect(getTutorialReminders).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1);
     expect(reminders.rooms()).toEqual([]);
     expect(reminders.unread()).toBe(0);
+    vi.advanceTimersByTime(response.refreshAfterMs);
+    expect(getTutorialReminders).toHaveBeenCalledTimes(3);
+    expect(reminders.rooms()).toEqual([staffRoom]);
   });
 
-  it('keeps a joined room accessible without a badge until roles are cleared', () => {
+  it('uses the supplied student destination and sends the occurrence key back', () => {
+    getTutorialReminders.mockReturnValueOnce(of({...response, reminders: [studentRoom]}));
     const reminders = TestBed.inject(TutorialRemindersService);
-    vi.advanceTimersByTime(1000);
+    getTutorialReminders.mockReturnValueOnce(
+      of({...response, reminders: [studentRoom], unreadCount: 0}),
+    );
+    reminders.open(studentRoom);
+    expect(navigateByUrl).toHaveBeenCalledWith('/projects/9/tutorials');
+    expect(enterRoom).not.toHaveBeenCalled();
+    expect(getTutorialReminders).toHaveBeenLastCalledWith(['student-key'], undefined);
+    expect(reminders.unread()).toBe(0);
+    expect(reminders.rooms()).toEqual([studentRoom]);
+  });
+
+  it('marks a staff reminder read only after a successful join and clears it on logout', () => {
+    const reminders = TestBed.inject(TutorialRemindersService);
+    reminders.open(staffRoom);
+    expect(enterRoom).toHaveBeenCalledWith(tutorial);
+    expect(reminders.unread()).toBe(1);
+    joining.mockReturnValue(true);
+    expect(reminders.isJoining(staffRoom)).toBe(true);
+    expect(reminders.isJoining(studentRoom)).toBe(false);
+    getTutorialReminders.mockReturnValueOnce(of({...response, unreadCount: 0}));
     joined.next(tutorial);
-    vi.advanceTimersByTime(5 * 60_000);
+    expect(getTutorialReminders).toHaveBeenLastCalledWith(['staff-key'], undefined);
     expect(reminders.unread()).toBe(0);
     expect(reminders.rooms()).toHaveLength(1);
+    user.id = undefined;
     roles.next([]);
     expect(reminders.rooms()).toEqual([]);
+  });
+
+  it('limits staff banners to the current unit and excludes student reminders', () => {
+    getTutorialReminders.mockReturnValueOnce(
+      of({...response, reminders: [staffRoom, studentRoom]}),
+    );
+    const fixture = TestBed.createComponent(TutorialBannerComponent);
+    fixture.componentRef.setInput('unitId', 2);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(staffRoom.message);
+    expect(fixture.nativeElement.textContent).not.toContain(studentRoom.message);
+    fixture.componentRef.setInput('unitId', 3);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain(staffRoom.message);
+  });
+
+  it('keeps student previews separate from the signed-in user’s badge', () => {
+    const fixture = TestBed.createComponent(TutorialBannerComponent);
+    fixture.componentRef.setInput('projectId', 9);
+    fixture.componentRef.setInput('studentId', 52);
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(getTutorialReminders).toHaveBeenCalledWith([], 9);
+    expect(fixture.nativeElement.textContent).toContain(studentRoom.message);
+    expect(fixture.nativeElement.textContent).toContain('Enter room');
+    expect(fixture.nativeElement.textContent).toContain('T01');
+    expect(fixture.nativeElement.textContent).toContain('Room A');
+    expect(fixture.nativeElement.textContent).not.toContain('FIT1000');
+    expect(TestBed.inject(TutorialRemindersService).unread()).toBe(1);
+  });
+
+  it('shows the unit and tutorial code together only once in notification details', () => {
+    const fixture = TestBed.createComponent(TutorialReminderDetailsComponent);
+    fixture.componentRef.setInput('room', staffRoom);
+    fixture.componentRef.setInput('showUnit', true);
+    fixture.detectChanges();
+
+    const content = fixture.nativeElement.textContent;
+    expect(content).toContain('FIT1000 · T01');
+    expect(content.match(/T01/g)).toHaveLength(1);
+    expect(content).toContain('Room A');
   });
 });

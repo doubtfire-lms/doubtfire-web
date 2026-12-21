@@ -1,13 +1,11 @@
-import {AsyncPipe, DatePipe} from '@angular/common';
-import {ChangeDetectionStrategy, Component, inject} from '@angular/core';
-import {MatButtonModule} from '@angular/material/button';
+import {AsyncPipe} from '@angular/common';
+import {ChangeDetectionStrategy, Component} from '@angular/core';
 import {MatFormFieldModule} from '@angular/material/form-field';
-import {MatIconModule} from '@angular/material/icon';
 import {MatSelectModule} from '@angular/material/select';
 import {ActivatedRoute} from '@angular/router';
 import {map} from 'rxjs';
 import {Unit, UnitRole, UserService} from 'src/app/api/models/doubtfire-model';
-import {TutorialRemindersService} from 'src/app/common/tutorial-timetable/tutorial-reminders.service';
+import {TutorialBannerComponent} from 'src/app/common/tutorial-timetable/tutorial-banner.component';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
 import {ConvenorComponent} from './convenor/convenor.component';
 import {DashboardQueue} from './dashboard-queue';
@@ -16,11 +14,9 @@ import {TutorComponent} from './tutor/tutor.component';
 @Component({
   imports: [
     AsyncPipe,
-    DatePipe,
-    MatButtonModule,
     MatFormFieldModule,
-    MatIconModule,
     MatSelectModule,
+    TutorialBannerComponent,
     ConvenorComponent,
     TutorComponent,
   ],
@@ -34,7 +30,6 @@ import {TutorComponent} from './tutor/tutor.component';
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class UnitDashboardComponent {
-  protected readonly reminders = inject(TutorialRemindersService);
   protected selectedStaff: UnitRole | null = null;
   protected tutorView = false;
 

@@ -1,30 +1,24 @@
-import {HttpClient, HttpErrorResponse} from '@angular/common/http';
+import {HttpErrorResponse} from '@angular/common/http';
 import {DestroyRef, Injectable, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {Router} from '@angular/router';
-import {Observable, Subject, finalize, map} from 'rxjs';
+import {Subject, finalize} from 'rxjs';
 import {TutorialSessionService} from 'src/app/api/services/tutorial-session.service';
 import {AlertService} from 'src/app/common/services/alert.service';
-import {UnitTimetableTutorial} from 'src/app/common/tutorial-timetable/tutorial-timetable.component';
-import API_URL from 'src/app/config/constants/apiUrl';
+import type {UnitTimetableTutorial} from './tutorial-timetable.component';
 
-interface StaffTimetableTutorial extends Omit<UnitTimetableTutorial, 'location' | 'highlighted'> {
-  meetingLocation: string;
-  room: {location_label: string} | null;
-  isAssignedToMe: boolean;
-}
+type RoomEntry = Pick<UnitTimetableTutorial, 'id' | 'unitId' | 'startAt'>;
 
 @Injectable({providedIn: 'root'})
-export class StaffTutorialService {
-  private readonly http = inject(HttpClient);
+export class TutorialRoomEntryService {
   private readonly router = inject(Router);
   private readonly sessions = inject(TutorialSessionService);
   private readonly alerts = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly joined: Subject<UnitTimetableTutorial> = new Subject();
+  readonly joined: Subject<RoomEntry> = new Subject();
   readonly joining = signal(false);
 
-  enterRoom(tutorial: UnitTimetableTutorial, close?: () => void): void {
+  enterRoom(tutorial: RoomEntry, close?: () => void): void {
     if (this.joining()) {
       return;
     }
@@ -52,21 +46,5 @@ export class StaffTutorialService {
           }
         },
       });
-  }
-
-  loadWeek(unitId: number, weekStart?: string): Observable<UnitTimetableTutorial[]> {
-    return this.http
-      .get<StaffTimetableTutorial[]>(`${API_URL}/units/${unitId}/tutorials/timetable`, {
-        params: weekStart ? {week_start: weekStart} : {},
-      })
-      .pipe(
-        map((tutorials) =>
-          tutorials.map(({meetingLocation, room, isAssignedToMe, ...tutorial}) => ({
-            ...tutorial,
-            location: room?.location_label || meetingLocation,
-            highlighted: isAssignedToMe,
-          })),
-        ),
-      );
   }
 }

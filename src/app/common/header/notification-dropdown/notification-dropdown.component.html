@@ -45,30 +45,20 @@
       </span>
     </div>
 
-    @for (room of reminders.rooms(); track room.tutorial.id) {
-      @let tutorial = room.tutorial;
+    @for (room of reminders.rooms(); track room.key) {
       <button
         class="h-auto! bg-indigo-50! py-3! whitespace-normal!"
         mat-menu-item
         type="button"
-        [disabled]="reminders.staff.joining()"
-        (click)="reminders.staff.enterRoom(tutorial)"
+        [disabled]="reminders.isJoining(room)"
+        (click)="reminders.open(room)"
       >
         <span class="flex items-center gap-3">
           <span class="flex size-10 shrink-0 items-center justify-center rounded-md bg-indigo-100">
             <mat-icon class="m-0! text-formatif-blue!">meeting_room</mat-icon>
           </span>
           <span class="flex min-w-0 flex-col gap-1 text-slate-800">
-            <span class="text-xs text-slate-600">
-              {{ tutorial.unitCode }} · {{ tutorial.abbreviation }}
-            </span>
-            <strong>{{ room.message }}</strong>
-            <span class="text-sm">
-              {{ tutorial.startAt | date: 'h:mm a' }} – {{ tutorial.endAt | date: 'h:mm a' }}
-              @if (tutorial.location) {
-                · {{ tutorial.location }}
-              }
-            </span>
+            <f-tutorial-reminder-details class="contents" [room]="room" [showUnit]="true" />
             <span class="font-medium text-formatif-blue">Enter room →</span>
           </span>
         </span>

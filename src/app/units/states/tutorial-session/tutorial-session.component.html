@@ -14,13 +14,14 @@
           <div class="flex flex-wrap gap-3">
             @if (!page.session.startedAt) {
               <button
+                color="primary"
                 mat-flat-button
                 type="button"
                 [disabled]="!!pending()"
                 (click)="startTutorial(page.session)"
               >
                 <mat-icon>play_arrow</mat-icon>
-                {{ pending() === 'start' ? 'Starting…' : 'Start Tutorial' }}
+                {{ pending() === 'start' ? 'Starting…' : 'Start tutorial' }}
               </button>
             }
             <button

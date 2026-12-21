@@ -7,10 +7,10 @@ import {of} from 'rxjs';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {UnitTimetableTutorial} from 'src/app/common/tutorial-timetable/tutorial-timetable.component';
 import API_URL from 'src/app/config/constants/apiUrl';
-import {StaffTutorialTimetableComponent} from './staff-tutorial-timetable.component';
+import {UnitTutorialTimetableComponent} from './unit-tutorial-timetable.component';
 
-describe('StaffTutorialTimetableComponent room entry', () => {
-  let component: StaffTutorialTimetableComponent;
+describe('UnitTutorialTimetableComponent room entry', () => {
+  let component: UnitTutorialTimetableComponent;
   let http: HttpTestingController;
   const navigate = vi.fn();
   const close = vi.fn();
@@ -45,7 +45,7 @@ describe('StaffTutorialTimetableComponent room entry', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    component = TestBed.runInInjectionContext(() => new StaffTutorialTimetableComponent());
+    component = TestBed.runInInjectionContext(() => new UnitTutorialTimetableComponent());
   });
 
   afterEach(() => http.verify());

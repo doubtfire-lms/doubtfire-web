@@ -69,7 +69,7 @@ describe('UnitDashboardComponent', () => {
         {provide: AlertService, useValue: {}},
         {
           provide: TutorialRemindersService,
-          useValue: {rooms, staff: {joining: () => false, enterRoom}},
+          useValue: {bannerRooms: () => rooms, open: enterRoom, isJoining: () => false},
         },
         {provide: GlobalStateService, useValue: {currentViewAndEntitySubject$: currentView}},
       ],
@@ -92,18 +92,14 @@ describe('UnitDashboardComponent', () => {
     return harness.routeNativeElement;
   }
 
-  it('offers entry only for reminders in the current unit', async () => {
+  it('offers entry from the tutorial banner', async () => {
     const tutorial = {id: 10, unitId: 1, abbreviation: 'T03', location: 'Room B2.14'};
-    rooms.mockReturnValue([
-      {tutorial, message: 'Your tutorial is starting soon'},
-      {tutorial: {id: 11, unitId: 2, abbreviation: 'T04'}, message: 'Other unit'},
-    ]);
+    rooms.mockReturnValue([{key: 'first', tutorial, message: 'Your tutorial is starting soon'}]);
     const page = await openDashboard('Tutor');
     expect(page.textContent).toContain('Your tutorial is starting soon');
     expect(page.textContent).toContain('Room B2.14');
-    expect(page.textContent).not.toContain('Other unit');
     page.querySelector<HTMLButtonElement>('section[role="status"] button').click();
-    expect(enterRoom).toHaveBeenCalledWith(tutorial);
+    expect(enterRoom).toHaveBeenCalledWith(expect.objectContaining({tutorial}));
   });
 
   it('renders the tutor dashboard loading state for a tutor', async () => {

@@ -259,28 +259,28 @@ describe('TutorialSessionComponent', () => {
     fixture.detectChanges();
     expect(page.textContent).toContain('Not started');
     expect(page.textContent).toContain('Queues are closed');
-    expect(button('Start Tutorial')).toBeDefined();
+    expect(button('Start tutorial')).toBeDefined();
     vi.advanceTimersByTime(2000);
     render({...snapshot, participants: [me, colleague]});
     expect(page.textContent).toContain('In progress');
-    expect(button('Start Tutorial')).toBeUndefined();
+    expect(button('Start tutorial')).toBeUndefined();
   });
 
   it('starts once and refreshes the shared session', () => {
     render({...snapshot, started_at: null, queue_open: false});
-    button('Start Tutorial').click();
+    button('Start tutorial').click();
     fixture.detectChanges();
     expect(button('Starting…').disabled).toBe(true);
     http.expectOne({method: 'POST', url: `${path}/start`}).flush(snapshot);
     vi.advanceTimersByTime(0);
     render();
-    expect(button('Start Tutorial')).toBeUndefined();
+    expect(button('Start tutorial')).toBeUndefined();
     expect(page.textContent).toContain('Shared queue only');
   });
 
   it('requires joining the room before offering to start', () => {
     render({...snapshot, started_at: null, queue_open: false, participants: [colleague]});
-    expect(button('Start Tutorial')).toBeUndefined();
+    expect(button('Start tutorial')).toBeUndefined();
     expect(button('Enter room')).toBeDefined();
   });
 

@@ -1,10 +1,13 @@
-import {Injectable, Signal, computed, inject, signal} from '@angular/core';
-import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
+import {Injectable, Signal, computed, inject} from '@angular/core';
+import {takeUntilDestroyed, toObservable, toSignal} from '@angular/core/rxjs-interop';
+import {Router} from '@angular/router';
 import {
+  Observable,
+  Subject,
   catchError,
-  combineLatest,
+  defer,
   distinctUntilChanged,
-  exhaustMap,
+  expand,
   filter,
   fromEvent,
   map,
@@ -14,93 +17,125 @@ import {
   switchMap,
   timer,
 } from 'rxjs';
+import {TutorialReminder, TutorialReminderResponse} from 'src/app/api/models/notification';
+import {NotificationService} from 'src/app/api/services/notification.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
-import {StaffTutorialService} from './staff-tutorial.service';
-import {UnitTimetableTutorial} from './tutorial-timetable.component';
+import {TutorialRoomEntryService} from './tutorial-room-entry.service';
 
-interface TutorialReminder {
-  tutorial: UnitTimetableTutorial;
-  message: string;
-}
-
-function occurrence(tutorial: UnitTimetableTutorial): string {
-  return `${tutorial.id}:${tutorial.startAt}`;
-}
+const EMPTY_REMINDERS: TutorialReminderResponse = {
+  reminders: [],
+  unreadCount: 0,
+  refreshAfterMs: 5 * 60_000,
+};
 
 @Injectable({providedIn: 'root'})
 export class TutorialRemindersService {
-  readonly staff = inject(StaffTutorialService);
+  private readonly roomEntry = inject(TutorialRoomEntryService);
+  private readonly notifications = inject(NotificationService);
   private readonly users = inject(UserService);
-  private readonly read = signal<string[]>([]);
+  private readonly state = inject(GlobalStateService);
+  private readonly router = inject(Router);
+  private readonly readChanged: Subject<void> = new Subject();
+  private readKeys: string[] = [];
 
-  private readonly allocations = inject(GlobalStateService).unitRolesSubject.pipe(
-    map((roles) => {
-      const userId = this.users.currentUser?.id;
-      const ids = (roles ?? [])
-        .filter(
-          (role) =>
-            role.user?.id === userId &&
-            role.unit?.active &&
-            !role.observerOnly &&
-            (role.role === 'Tutor' || role.role === 'Convenor'),
-        )
-        .map((role) => role.unit.id);
-      return {userId, units: [...new Set(ids)].sort()};
-    }),
-    distinctUntilChanged((a, b) => a.userId === b.userId && a.units.join() === b.units.join()),
-    switchMap(({userId, units}) => {
-      this.read.set(this.readOccurrences(userId));
-      if (!userId || !units.length) {
-        return of([]);
-      }
-
-      // Refresh allocations separately from the exact access, start and end times.
-      return merge(timer(0, 5 * 60_000), fromEvent(document, 'visibilitychange')).pipe(
-        filter(() => !document.hidden),
-        exhaustMap(() =>
-          combineLatest(units.map((id) => this.staff.loadWeek(id).pipe(catchError(() => of([]))))),
-        ),
-        map((weeks) => weeks.flat().filter((tutorial) => tutorial.highlighted)),
-        startWith([] as UnitTimetableTutorial[]),
-      );
-    }),
-  );
-
-  readonly rooms: Signal<TutorialReminder[]> = toSignal(
-    this.allocations.pipe(
-      switchMap((tutorials: UnitTimetableTutorial[]) => {
-        const boundaries = tutorials
-          .flatMap((t) => [t.tutorAccessibleFrom, t.startAt, t.endAt])
-          .map((time) => Date.parse(time))
-          .filter((time) => time > Date.now());
-        return merge(of(0), ...[...new Set(boundaries)].map((time) => timer(new Date(time)))).pipe(
-          map(() => {
-            const now = Date.now();
-            return tutorials
-              .filter((t) => Date.parse(t.tutorAccessibleFrom) <= now && now < Date.parse(t.endAt))
-              .map((tutorial) => ({
-                tutorial,
-                message:
-                  now < Date.parse(tutorial.startAt)
-                    ? 'Your tutorial is starting soon'
-                    : 'Your tutorial is in progress',
-              }));
-          }),
-        );
+  private readonly feed = toSignal(
+    merge(this.state.unitRolesSubject, this.state.projectsSubject).pipe(
+      startWith(null),
+      map(() => this.users.currentUser?.id),
+      distinctUntilChanged(),
+      switchMap((userId) => {
+        this.readKeys = this.readOccurrences(userId);
+        return userId ? this.watch().pipe(startWith(EMPTY_REMINDERS)) : of(EMPTY_REMINDERS);
       }),
     ),
-    {initialValue: [] as TutorialReminder[]},
+    {initialValue: EMPTY_REMINDERS},
   );
 
-  readonly unread = computed(
-    () => this.rooms().filter(({tutorial}) => !this.read().includes(occurrence(tutorial))).length,
-  );
+  readonly rooms = computed(() => this.feed().reminders);
+  readonly unread = computed(() => this.feed().unreadCount);
 
   constructor() {
-    this.staff.joined.pipe(takeUntilDestroyed()).subscribe((tutorial) => {
-      this.markRead([tutorial]);
+    this.roomEntry.joined.pipe(takeUntilDestroyed()).subscribe((tutorial) => {
+      const room = this.rooms().find(
+        (item) =>
+          item.destination.type === 'tutorial_session' &&
+          item.tutorial.id === tutorial.id &&
+          item.tutorial.startAt === tutorial.startAt,
+      );
+      if (room) {
+        this.markRead([room]);
+      }
     });
+  }
+
+  bannerRooms(
+    unitId: Signal<number>,
+    projectId: Signal<number>,
+    studentId: Signal<number>,
+  ): Signal<TutorialReminder[]> {
+    // A preview never contributes to the signed-in user's notification badge.
+    const previewId = computed(() =>
+      studentId() && studentId() !== this.users.currentUser?.id ? projectId() : null,
+    );
+    const preview = toSignal(
+      toObservable(previewId).pipe(
+        switchMap((id) =>
+          id
+            ? this.watch(id).pipe(
+                map((response) => response.reminders),
+                startWith([]),
+              )
+            : of([]),
+        ),
+      ),
+      {initialValue: []},
+    );
+
+    return computed(() => {
+      const rooms = previewId() ? preview() : this.rooms();
+      return rooms.filter(({tutorial}) =>
+        projectId()
+          ? tutorial.projectId === projectId()
+          : !tutorial.projectId && tutorial.unitId === unitId(),
+      );
+    });
+  }
+
+  private watch(projectId?: number): Observable<TutorialReminderResponse> {
+    const visibility = fromEvent(document, 'visibilitychange');
+    const changes = projectId ? visibility : merge(visibility, this.readChanged);
+    const request = defer(() =>
+      this.notifications.getTutorialReminders(projectId ? [] : this.readKeys, projectId),
+    ).pipe(catchError(() => of(EMPTY_REMINDERS)));
+
+    return changes.pipe(
+      startWith(null),
+      filter(() => !document.hidden),
+      switchMap(() =>
+        request.pipe(
+          expand(({refreshAfterMs}) =>
+            timer(refreshAfterMs).pipe(
+              filter(() => !document.hidden),
+              switchMap(() => request),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  isJoining(room: TutorialReminder): boolean {
+    return room.destination.type === 'tutorial_session' && this.roomEntry.joining();
+  }
+
+  open(room: TutorialReminder): void {
+    if (room.destination.type === 'project_tutorials') {
+      this.markRead([room]);
+      this.router.navigateByUrl(room.destination.path);
+    } else {
+      this.roomEntry.enterRoom(room.tutorial);
+    }
   }
 
   private readOccurrences(userId: number): string[] {
@@ -111,13 +146,20 @@ export class TutorialRemindersService {
     }
   }
 
-  markRead(tutorials = this.rooms().map((room) => room.tutorial)): void {
-    const keys = [...new Set([...this.read(), ...tutorials.map(occurrence)])].slice(-50);
-    this.read.set(keys);
+  markRead(rooms = this.rooms()): void {
+    const keys = rooms.map((room) => room.key);
+    if (!keys.length) {
+      return;
+    }
+    this.readKeys = [...new Set([...this.readKeys, ...keys])].slice(-50);
     try {
-      sessionStorage.setItem(`tutorial-reminders:${this.users.currentUser.id}`, keys.join('|'));
+      sessionStorage.setItem(
+        `tutorial-reminders:${this.users.currentUser.id}`,
+        this.readKeys.join('|'),
+      );
     } catch {
       // Keep the in-memory read state if browser storage is unavailable.
     }
+    this.readChanged.next();
   }
 }
