@@ -220,6 +220,71 @@ describe('Word document layout', () => {
     expect(pages[1].getAttribute('aria-label')).toBe('Page 2 of 3');
   });
 
+  it('formats repeated page fields across format changes, hard breaks and restarts', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${relationshipNamespace}">
+        <Relationship Id="footer" Type="${officeRelationshipNamespace}/footer" Target="footer.xml"/>
+      </Relationships>`,
+    );
+    const field = (instruction: string) => `
+      <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+      <w:r><w:instrText>${instruction}</w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+      <w:r><w:t>1</w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+    zip.file(
+      'word/footer.xml',
+      `<w:ftr xmlns:w="${wordNamespace}"><w:p>
+        ${field('PAGE')}<w:r><w:t>/</w:t></w:r>${field('NUMPAGES')}
+        <w:r><w:t>|</w:t></w:r>${field('PAGE \\* ROMAN')}
+      </w:p></w:ftr>`,
+    );
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}" xmlns:r="${officeRelationshipNamespace}"><w:body>
+        <w:p><w:r><w:t>Preface</w:t><w:br w:type="page"/></w:r></w:p>
+        <w:p><w:pPr><w:sectPr>
+          <w:footerReference w:type="default" r:id="footer"/><w:pgNumType w:start="4" w:fmt="lowerRoman"/>
+        </w:sectPr></w:pPr><w:r><w:t>Contents</w:t></w:r></w:p>
+        <w:p><w:pPr><w:sectPr><w:pgNumType w:fmt="upperRoman"/></w:sectPr></w:pPr>
+          <w:r><w:t>Introduction</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Chapter</w:t></w:r></w:p><w:sectPr><w:pgNumType w:start="1"/></w:sectPr>
+      </w:body></w:document>`,
+    );
+    const {rendered, firstPage} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.append(rendered);
+    const pages = layoutPages(root, firstPage);
+    expect(pages.map((page) => page.querySelector('footer').textContent)).toEqual([
+      'iv/4|IV',
+      'v/4|V',
+      'VI/4|VI',
+      '1/4|I',
+    ]);
+    expect(pages[3].getAttribute('aria-label')).toBe('Page 4 of 4');
+  });
+
+  it('applies letter and padded formats without changing the physical page count', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML = ['upperLetter', 'lowerLetter', 'decimalZero', 'none']
+      .map(
+        (format, index) =>
+          `<section class="docx" data-page-format="${format}" data-page-start="${index < 2 ? 27 : 3}">
+        <article></article><footer><span class="docx-field-page">1</span></footer>
+      </section>`,
+      )
+      .join('');
+    const pages = layoutPages(root, 1);
+    expect(pages.map((page) => page.querySelector('footer').textContent)).toEqual([
+      'AA',
+      'aa',
+      '03',
+      '',
+    ]);
+  });
+
   it('moves a body anchor when only the floating photo crosses the page bottom', () => {
     const root = document.createElement('div').attachShadow({mode: 'open'});
     root.innerHTML =
@@ -675,6 +740,41 @@ describe('Word document layout', () => {
     expect(pages[1].querySelector('p.docx_body.cjk-spacing')?.textContent).toBe('Second');
   });
 
+  it('inherits pagination through heading styles and honours explicit false overrides', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${relationshipNamespace}">
+        <Relationship Id="styles" Type="${officeRelationshipNamespace}/styles" Target="styles.xml"/>
+      </Relationships>`,
+    );
+    zip.file(
+      'word/styles.xml',
+      `<w:styles xmlns:w="${wordNamespace}">
+        <w:style w:type="paragraph" w:styleId="Custom"><w:basedOn w:val="Heading"/></w:style>
+        <w:style w:type="paragraph" w:styleId="Heading"><w:basedOn w:val="Base"/>
+          <w:pPr><w:keepLines/></w:pPr></w:style>
+        <w:style w:type="paragraph" w:styleId="Base"><w:pPr><w:keepNext/></w:pPr></w:style>
+        <w:style w:type="paragraph" w:styleId="Detached"><w:basedOn w:val="Custom"/>
+          <w:pPr><w:keepNext w:val="0"/></w:pPr></w:style>
+      </w:styles>`,
+    );
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}"><w:body>
+        <w:p><w:pPr><w:pStyle w:val="Custom"/></w:pPr><w:r><w:t>Heading</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="Detached"/></w:pPr><w:r><w:t>Detached</w:t></w:r></w:p>
+        <w:p><w:pPr><w:pStyle w:val="Custom"/><w:keepLines w:val="0"/></w:pPr>
+          <w:r><w:t>Override</w:t></w:r></w:p>
+      </w:body></w:document>`,
+    );
+    const {rendered} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    const [heading, detached, override] = rendered.querySelectorAll('article p');
+    expect(heading.matches('.keep-next.keep-lines')).toBe(true);
+    expect(detached.matches('.keep-lines:not(.keep-next)')).toBe(true);
+    expect(override.matches('.keep-next:not(.keep-lines)')).toBe(true);
+  });
+
   it('keeps late default style rules below explicit paragraph styles', () => {
     const [css] = sanitizeDocxStyles([
       'p.docx_title { margin-top: 12pt } .docx p, p.docx_normal { margin-top: 0 }',
@@ -814,6 +914,57 @@ describe('Word document layout', () => {
 });
 
 describe('DocxViewerComponent navigation', () => {
+  it('keeps the first visible character in place when a continuation moves between sheets', () => {
+    TestBed.configureTestingModule({declarations: [DocxViewerComponent]}).overrideComponent(
+      DocxViewerComponent,
+      {set: {template: '<div #viewport><div #documentContainer></div></div>'}},
+    );
+    const fixture = TestBed.createComponent(DocxViewerComponent);
+    fixture.detectChanges();
+    const viewer = fixture.componentInstance;
+    const viewport = fixture.nativeElement.firstElementChild as HTMLElement;
+    viewport.style.padding = '0';
+    Object.defineProperty(viewport, 'clientWidth', {value: 400});
+    viewport.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
+    viewport.scrollTop = 100;
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML =
+      '<section><article><p>Start </p></article></section>' +
+      '<section><article><p class="continued-paragraph"><span>FirstSecond</span></p></article></section>';
+    viewer['wrapper'] = wrapper;
+    viewer['paperWidth'] = 800;
+    viewer['pages'] = Array.from(wrapper.querySelectorAll('section'));
+    viewer.pageCount = 2;
+    viewer.pageNumber = 2;
+    viewer['pages'][1].getBoundingClientRect = () => new DOMRect(0, -10, 400, 400);
+    const span = wrapper.querySelector('span');
+    const createRange = document.createRange.bind(document);
+    const ranges = vi.spyOn(document, 'createRange').mockImplementation(() => {
+      const range = createRange();
+      // The first five characters are above the viewport. Joining the runs
+      // rewraps the second line independently of the first.
+      range.getBoundingClientRect = () => {
+        const joined = !span.closest('.continued-paragraph');
+        const first = joined ? 110 : 80;
+        const second = joined ? 170 : 110;
+        const top = range.startOffset < 5 ? first : second;
+        const bottom = (range.endOffset <= 5 ? first : second) + 15;
+        return new DOMRect(0, top - viewport.scrollTop, 100, bottom - top);
+      };
+      return range;
+    });
+    try {
+      viewer.useReadingView = true;
+      viewer.setZoom();
+      expect(viewport.scrollTop).toBe(160);
+      viewer.useReadingView = false;
+      viewer.setZoom();
+      expect(viewport.scrollTop).toBe(100);
+    } finally {
+      ranges.mockRestore();
+    }
+  });
+
   it('joins multiple page fragments in reading view and restores the same runs on return', () => {
     TestBed.configureTestingModule({declarations: [DocxViewerComponent]}).overrideComponent(
       DocxViewerComponent,

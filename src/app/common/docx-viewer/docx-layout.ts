@@ -621,11 +621,59 @@ function applyHeaderFooter(page: HTMLElement, template: HTMLElement): void {
   }
 }
 
+const romanDigits: [number, string][] = [
+  [1000, 'M'],
+  [900, 'CM'],
+  [500, 'D'],
+  [400, 'CD'],
+  [100, 'C'],
+  [90, 'XC'],
+  [50, 'L'],
+  [40, 'XL'],
+  [10, 'X'],
+  [9, 'IX'],
+  [5, 'V'],
+  [4, 'IV'],
+  [1, 'I'],
+];
+
+function formatPageField(field: Element, value: number, sectionFormat = 'decimal'): string {
+  const prefix = 'docx-format-';
+  const override = Array.from(field.classList).find((name) => name.startsWith(prefix));
+  const format = override?.slice(prefix.length) ?? sectionFormat;
+  if (format === 'none') {
+    return '';
+  }
+  if (format === 'decimalZero') {
+    return String(value).padStart(2, '0');
+  }
+  if (!Number.isSafeInteger(value) || value < 1) {
+    return String(value);
+  }
+  let label = '';
+  if ((format === 'lowerRoman' || format === 'upperRoman') && value < 4000) {
+    for (const [amount, symbol] of romanDigits) {
+      label += symbol.repeat(Math.floor(value / amount));
+      value %= amount;
+    }
+  } else if (format === 'lowerLetter' || format === 'upperLetter') {
+    while (value > 0) {
+      value--;
+      label = String.fromCharCode(65 + (value % 26)) + label;
+      value = Math.floor(value / 26);
+    }
+  } else {
+    return String(value);
+  }
+  return format.startsWith('lower') ? label.toLowerCase() : label;
+}
+
 export function layoutPages(root: ShadowRoot, firstPage: number): HTMLElement[] {
   preparePictures(root);
   setLineMetrics(root);
   const pages: HTMLElement[] = [];
   let pageNumber = firstPage;
+  let pageFormat = 'decimal';
   let first: HTMLElement;
   let even: HTMLElement;
   for (const page of root.querySelectorAll<HTMLElement>('section.docx')) {
@@ -642,6 +690,7 @@ export function layoutPages(root: ShadowRoot, firstPage: number): HTMLElement[] 
     if (page.dataset.pageStart !== undefined) {
       pageNumber = Number(page.dataset.pageStart);
     }
+    pageFormat = page.dataset.pageFormat ?? pageFormat;
     for (const sheet of paginateOverflow(page)) {
       const template = first ?? (pageNumber % 2 === 0 ? even : undefined);
       if (template) {
@@ -649,7 +698,7 @@ export function layoutPages(root: ShadowRoot, firstPage: number): HTMLElement[] 
       }
       first = undefined;
       for (const field of sheet.querySelectorAll('.docx-field-page')) {
-        field.textContent = String(pageNumber);
+        field.textContent = formatPageField(field, pageNumber, pageFormat);
       }
       pageNumber++;
       pages.push(sheet);
@@ -658,7 +707,7 @@ export function layoutPages(root: ShadowRoot, firstPage: number): HTMLElement[] 
   for (const [index, page] of pages.entries()) {
     page.setAttribute('aria-label', `Page ${index + 1} of ${pages.length}`);
     for (const field of page.querySelectorAll('.docx-field-numpages')) {
-      field.textContent = String(pages.length);
+      field.textContent = formatPageField(field, pages.length);
     }
   }
   positionFloatingPictures(root);

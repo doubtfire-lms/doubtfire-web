@@ -60,6 +60,68 @@ function joinReadingParagraphs(wrapper: HTMLElement): () => void {
   };
 }
 
+// Joining paragraphs can move a run to a different sheet. Track the first
+// visible character (or the visible point in a photo) through that move.
+function readingAnchor(
+  pages: HTMLElement[],
+  top: number,
+  bottom: number,
+): (() => number) | undefined {
+  const range = document.createRange();
+  for (const page of pages) {
+    const rect = page.getBoundingClientRect();
+    if (rect.bottom <= top || rect.top >= bottom) {
+      continue;
+    }
+    for (const article of page.querySelectorAll('article')) {
+      const walker = document.createTreeWalker(
+        article,
+        NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+      );
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node instanceof HTMLImageElement) {
+          const image = node;
+          const box = image.getBoundingClientRect();
+          if (box.height && box.bottom > top && box.top < bottom) {
+            const fraction = Math.max(0, (top - box.top) / box.height);
+            return () => {
+              const bounds = image.getBoundingClientRect();
+              return bounds.top + bounds.height * fraction;
+            };
+          }
+        }
+        if (!(node instanceof Text) || !node.data.trim() || !range.getBoundingClientRect) {
+          continue;
+        }
+        const text = node;
+        range.selectNodeContents(text);
+        const bounds = range.getBoundingClientRect();
+        if (!bounds.height || bounds.bottom <= top || bounds.top >= bottom) {
+          continue;
+        }
+        let offset = 0;
+        let end = text.length - 1;
+        while (bounds.top < top && offset < end) {
+          const mid = Math.floor((offset + end) / 2);
+          range.setEnd(text, mid + 1);
+          if (range.getBoundingClientRect().bottom <= top) {
+            offset = mid + 1;
+          } else {
+            end = mid;
+          }
+        }
+        // A live range collapses when its text node is reparented.
+        return () => {
+          range.setStart(text, offset);
+          range.setEnd(text, offset + 1);
+          return range.getBoundingClientRect().top;
+        };
+      }
+    }
+  }
+  return undefined;
+}
+
 function paragraphMatches(fragments: HTMLParagraphElement[], pattern: RegExp): Range[][] {
   let text = '';
   const runs: {node: Node; offset: number; fragment: HTMLParagraphElement}[] = [];
@@ -142,6 +204,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
   private paperWidth = 0;
   private wrapper?: HTMLElement;
   private restorePageFragments?: () => void;
+  private lastAnchor?: {measure: () => number; scrollTop: number};
   private firstPage = 1;
   private currentSearchMatch: Range[] = [];
   private readonly handleDocumentClick = (event: MouseEvent): void => {
@@ -217,6 +280,17 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     const top = viewport.getBoundingClientRect().top + parseFloat(padding.paddingTop);
     const before = page.getBoundingClientRect();
     const progress = (before.top - top) / (before.height || 1);
+    const switching = this.wrapper.classList.contains('reading') !== this.useReadingView;
+    let anchor: () => number;
+    if (switching && viewport.scrollTop > 0) {
+      // The same line can begin in a different run after reflow. Reuse the
+      // exact character when toggling back without scrolling.
+      anchor =
+        this.lastAnchor?.scrollTop === viewport.scrollTop
+          ? this.lastAnchor.measure
+          : readingAnchor(this.pages, top, viewport.getBoundingClientRect().bottom);
+    }
+    const anchorTop = anchor?.();
     const available = Math.max(
       1,
       viewport.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight),
@@ -247,8 +321,14 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
       canvas.style.width = Math.ceil(this.paperWidth * this.zoomValue) + 'px';
       canvas.style.height = Math.ceil(this.wrapper.offsetHeight * this.zoomValue) + 'px';
     }
-    const rect = page.getBoundingClientRect();
-    viewport.scrollTop += rect.top - top - progress * rect.height;
+    if (anchor) {
+      viewport.scrollTop += anchor() - anchorTop;
+      this.lastAnchor = {measure: anchor, scrollTop: viewport.scrollTop};
+    } else {
+      this.lastAnchor = undefined;
+      const rect = page.getBoundingClientRect();
+      viewport.scrollTop += rect.top - top - progress * rect.height;
+    }
     if (this.fitWidth) {
       viewport.scrollLeft = 0;
     }
@@ -366,6 +446,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     this.renderToken++;
     this.resizeObserver?.disconnect();
     this.restorePageFragments = undefined;
+    this.lastAnchor = undefined;
     this.releaseFonts();
     this.clearSearchHighlights();
     this.documentRoot?.removeEventListener('click', this.handleDocumentClick);
@@ -507,6 +588,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     this.pages = [];
     this.wrapper = undefined;
     this.restorePageFragments = undefined;
+    this.lastAnchor = undefined;
     this.pageCount = 0;
     this.pageNumber = 1;
     this.selectedScrollTop = undefined;
@@ -545,6 +627,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
         this.releaseFonts();
         this.wrapper = undefined;
         this.restorePageFragments = undefined;
+        this.lastAnchor = undefined;
         this.pages = [];
         this.pageCount = 0;
         root.replaceChildren();

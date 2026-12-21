@@ -11,7 +11,7 @@ interface HeaderFooterRef {
 interface SectionProperties {
   pageSize?: {height?: string};
   columns?: {numberOfColumns?: number};
-  pageNumber?: {start?: number};
+  pageNumber?: {start?: number; format?: string};
   titlePage?: boolean;
   headerRefs?: HeaderFooterRef[];
   footerRefs?: HeaderFooterRef[];
@@ -40,12 +40,18 @@ interface WordPart {
   _xmlDocument?: XMLDocument;
 }
 
+interface WordStyle {
+  id: string;
+  basedOn?: string;
+  isDefault?: boolean;
+  target?: string;
+  paragraphProps?: WordNode;
+}
+
 interface WordDocument {
   documentPart: WordPart & {body: WordNode & {props: SectionProperties}};
   settingsPart?: {settings?: {evenAndOddHeaders?: boolean}};
-  stylesPart?: WordPart & {
-    styles: {id: string; isDefault?: boolean; target?: string; paragraphProps?: WordNode}[];
-  };
+  stylesPart?: WordPart & {styles: WordStyle[]};
   parts: WordPart[];
   fontTablePart?: {
     fonts: {name: string; embedFontRefs: {id: string; key: string; type: string}[]}[];
@@ -189,11 +195,35 @@ function restoreFormatting(part: WordPart, root: WordNode): void {
   }
 }
 
+// docx-preview resolves basedOn later, during rendering. Resolve only the
+// pagination flags here, with explicit false values overriding base styles.
+function paginationStyles(styles: WordStyle[]) {
+  const byId = new Map(styles.map((style) => [style.id, style]));
+  const flags: Map<string, Pick<WordNode, 'keepNext' | 'keepLines'>> = new Map();
+  for (const style of styles) {
+    if (!style.id || style.target !== 'p') {
+      continue;
+    }
+    const seen: Set<string> = new Set();
+    let current = style;
+    let keepNext: boolean;
+    let keepLines: boolean;
+    while (current && !seen.has(current.id)) {
+      seen.add(current.id);
+      keepNext ??= current.paragraphProps?.keepNext;
+      keepLines ??= current.paragraphProps?.keepLines;
+      current = current.basedOn && byId.get(current.basedOn);
+    }
+    flags.set(style.id, {keepNext, keepLines});
+  }
+  return flags;
+}
+
 // A saved break records the last editor's layout. For measurable, single-column
 // sheets let the browser reflow the whole section between explicit breaks.
 function preparePagination(doc: WordDocument): void {
   const body = doc.documentPart.body;
-  const styles = new Map(doc.stylesPart?.styles.map((style) => [style.id, style.paragraphProps]));
+  const styles = paginationStyles(doc.stylesPart?.styles ?? []);
   const defaultStyle = doc.stylesPart?.styles.find(
     (style) => style.isDefault && style.target === 'p',
   );
@@ -327,7 +357,7 @@ function prepareSections(doc: WordDocument) {
   const body = doc.documentPart.body;
   const settings = doc.settingsPart?.settings;
   const alternating = settings?.evenAndOddHeaders;
-  const restarts: Map<string, number> = new Map();
+  const numbering: Map<string, SectionProperties['pageNumber']> = new Map();
   let firstPage = 1;
   if (alternating) {
     settings.evenAndOddHeaders = false;
@@ -347,11 +377,13 @@ function prepareSections(doc: WordDocument) {
     // with a paragraph carrying their own properties.
     if (start === 0) {
       firstPage = props.pageNumber?.start ?? 1;
-    } else if (props.pageNumber?.start != null && body.children[start]) {
+    }
+    // A section may change its number format without restarting the count.
+    if (body.children[start] && (start > 0 || props.pageNumber?.format)) {
       const marker = 'docx-section-' + start;
       const block = body.children[start];
       block.className = (block.className ?? '') + ' ' + marker;
-      restarts.set(marker, props.pageNumber.start);
+      numbering.set(marker, props.pageNumber ?? {});
     }
     for (const ref of props.headerRefs ?? []) {
       headers.set(ref.type, ref);
@@ -388,7 +420,31 @@ function prepareSections(doc: WordDocument) {
     }
   }
   body.children = blocks;
-  return {firstPage, restarts};
+  return {firstPage, numbering};
+}
+
+// A numeric field switch takes precedence over the section's page format.
+const fieldFormats = new Map([
+  ['ROMAN', 'upperRoman'],
+  ['roman', 'lowerRoman'],
+  ['ALPHABETIC', 'upperLetter'],
+  ['alphabetic', 'lowerLetter'],
+  ['Arabic', 'decimal'],
+]);
+
+function pageFieldClass(instruction: string): string {
+  const name = /^\s*(PAGE|NUMPAGES)\b/i.exec(instruction)?.[1];
+  if (!name) {
+    return '';
+  }
+  const field = 'docx-field-' + name.toLowerCase();
+  for (const match of instruction.matchAll(/\\\*\s*(\w+)/g)) {
+    const format = fieldFormats.get(match[1]);
+    if (format) {
+      return field + ' docx-format-' + format;
+    }
+  }
+  return field;
 }
 
 // Repeated headers/footers otherwise display the cached result (often "1")
@@ -409,7 +465,7 @@ function markPageFields(root: WordNode): void {
         } else if (node.type === 'instruction') {
           instruction += node.text;
         } else if (node.charType === 'separate' || node.charType === 'end') {
-          field ||= /^\s*(PAGE|NUMPAGES)\b/i.exec(instruction)?.[1].toLowerCase() ?? '';
+          field ||= pageFieldClass(instruction);
           instruction = '';
           if (node.charType === 'separate') {
             continue;
@@ -419,14 +475,14 @@ function markPageFields(root: WordNode): void {
           if (field) {
             runs.push({
               type: 'run',
-              className: 'docx-field-' + field,
+              className: field,
               cssStyle: run.cssStyle,
               children: [{type: 'text', text: '1'}],
             });
           }
           field = '';
         } else if (field && node.type === 'text') {
-          run.className = 'docx-field-' + field;
+          run.className = field;
           field = '';
         }
       }
@@ -498,7 +554,7 @@ export async function renderWordDocument(blob: Blob) {
   const body = doc.documentPart.body;
   restoreFormatting(doc.documentPart, body);
   preparePagination(doc);
-  const {firstPage, restarts} = prepareSections(doc);
+  const {firstPage, numbering} = prepareSections(doc);
   for (const part of doc.parts) {
     if (part.rootElement?.type === 'header' || part.rootElement?.type === 'footer') {
       restoreFormatting(part, part.rootElement);
@@ -523,10 +579,13 @@ export async function renderWordDocument(blob: Blob) {
     paragraph.classList.remove(marker);
   }
   // A hard break can duplicate the marked block. Only its first sheet restarts.
-  for (const [marker, start] of restarts) {
+  for (const [marker, {start, format}] of numbering) {
     const page = rendered.querySelector('article > .' + marker)?.closest('section');
     if (page) {
-      page.dataset.pageStart = String(start);
+      page.dataset.pageFormat = format ?? 'decimal';
+      if (start != null) {
+        page.dataset.pageStart = String(start);
+      }
     }
   }
   return {rendered, fonts, firstPage};
