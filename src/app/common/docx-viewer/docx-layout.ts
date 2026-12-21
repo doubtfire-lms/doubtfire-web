@@ -204,6 +204,49 @@ function setLineMetrics(root: ShadowRoot): void {
   }
 }
 
+// Kept paragraphs and indivisible rows must fit as a unit. Measure the
+// whole block so captions, cell padding and side-by-side pictures count.
+function fitKeptPictures(first: HTMLElement, last: HTMLElement, height: number): void {
+  const fits = () =>
+    last.getBoundingClientRect().bottom - first.getBoundingClientRect().top <= height;
+  if (fits()) {
+    return;
+  }
+  const blocks =
+    first instanceof HTMLTableRowElement && last instanceof HTMLTableRowElement && first !== last
+      ? Array.from(first.closest('table').rows).slice(first.rowIndex, last.rowIndex + 1)
+      : [first];
+  const pictures = blocks.flatMap((block) =>
+    Array.from(block.querySelectorAll<HTMLElement>('.inline-picture'), (box) => ({
+      box,
+      width: box.style.width,
+      rect: box.getBoundingClientRect(),
+    })),
+  );
+  if (!pictures.length) {
+    return;
+  }
+  // Find the largest shared height limit without enlarging smaller pictures.
+  // If the text or a fixed row height alone overflows, retain the original sizes.
+  const resize = (limit: number) => {
+    for (const {box, width, rect} of pictures) {
+      box.style.width = rect.height > limit ? (rect.width * limit) / rect.height + 'px' : width;
+    }
+  };
+  let low = 0;
+  let high = Math.ceil(height);
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    resize(mid);
+    if (fits()) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  resize(low || Infinity);
+}
+
 // Every picture has to fit on a fresh sheet, including those that will move
 // to continuation rows. Reserve the padding and borders on each fragment.
 function fitPictures(block: HTMLElement, height: number): void {
@@ -220,10 +263,20 @@ function fitPictures(block: HTMLElement, height: number): void {
       cellBottom(cell, height) -
       (parseFloat(style.paddingTop) || 0) -
       (parseFloat(style.borderTopWidth) || 0);
+    // The row can split between paragraphs even when an individual
+    // paragraph must keep its caption and drawings together.
+    for (const paragraph of cell.querySelectorAll<HTMLElement>(
+      'p.keep-lines:has(.inline-picture)',
+    )) {
+      fitKeptPictures(paragraph, paragraph, available);
+    }
   }
   for (const picture of pictures) {
-    const rect = picture.getBoundingClientRect();
     const paragraph = picture.closest('p');
+    if (paragraph?.classList.contains('keep-lines')) {
+      continue;
+    }
+    const rect = picture.getBoundingClientRect();
     let leading = 0;
     if (picture.style.verticalAlign === 'baseline' && paragraph) {
       // Only the shared line needs room for descenders. Other lines and
@@ -365,7 +418,7 @@ function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
   for (const paragraph of paragraphs) {
     if (
       paragraph.getBoundingClientRect().bottom <= bottom &&
-      !paragraph.querySelector(atomicContent)
+      (paragraph.classList.contains('keep-lines') || !paragraph.querySelector(atomicContent))
     ) {
       continue;
     }
@@ -556,7 +609,9 @@ function paginateOverflow(page: HTMLElement): HTMLElement[] {
       const cell = getComputedStyle(block.cells[0]);
       block.style.height = `calc(${block.style.height} + ${cell.paddingTop} + ${cell.paddingBottom})`;
     }
-    if (block === last && splittable(block) && block.querySelector('.inline-picture')) {
+    if (block !== last || !splittable(block)) {
+      fitKeptPictures(block, last, height);
+    } else if (block.querySelector('.inline-picture')) {
       fitPictures(block, height);
     }
   }

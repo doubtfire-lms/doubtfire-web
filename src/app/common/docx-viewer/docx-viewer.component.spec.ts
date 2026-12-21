@@ -757,6 +757,108 @@ describe('Word document layout', () => {
     }
   });
 
+  it.each([
+    ['paragraph', '<p class="keep-lines">Caption</p>'],
+    ['row', '<table><tbody><tr class="keep-row"><td><p>Caption</p></td></tr></tbody></table>'],
+  ])('fits stacked drawings and a caption on one page in an unsplittable %s', (_, markup) => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article>' +
+      markup +
+      '</article></section>';
+    const block = root.querySelector('.keep-lines, .keep-row');
+    const paragraph = root.querySelector('p');
+    const pictures = [50, 10].map((width) => {
+      const box = document.createElement('div');
+      box.className = 'inline-picture';
+      box.style.width = width + 'px';
+      box.getBoundingClientRect = () => {
+        const size = parseFloat(box.style.width);
+        return new DOMRect(0, 0, size, size * 2);
+      };
+      paragraph.append(box);
+      return box;
+    });
+    // Allow 16px for the caption and spacing. Only the taller image needs to shrink.
+    block.getBoundingClientRect = () =>
+      new DOMRect(
+        0,
+        0,
+        80,
+        pictures.reduce((sum, box) => sum + box.getBoundingClientRect().height, 16),
+      );
+    Object.defineProperty(root.querySelector('article'), 'offsetHeight', {
+      get: () => block.getBoundingClientRect().height,
+    });
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages).toHaveLength(1);
+      expect(block.getBoundingClientRect().height).toBe(100);
+      expect(pictures.map((box) => box.style.width)).toEqual(['32px', '10px']);
+      expect(block.textContent).toBe('Caption');
+    } finally {
+      root.host.remove();
+    }
+  });
+
+  it('fits a kept picture and caption in a padded cell and moves only the following paragraph', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article>' +
+      '<table><tbody><tr><td style="padding:4px 0;border:0">' +
+      '<p class="keep-lines"><span class="inline-picture" style="width:50px"></span>Caption</p>' +
+      '<p style="line-height:20px">Next</p></td></tr></tbody></table></article></section>';
+    const [caption, next] = root.querySelectorAll('p');
+    const picture = caption.querySelector<HTMLElement>('.inline-picture');
+    picture.getBoundingClientRect = () => {
+      const width = parseFloat(picture.style.width);
+      return new DOMRect(0, 4, width, 2 * width);
+    };
+    caption.getBoundingClientRect = () =>
+      new DOMRect(0, 4, 80, picture.getBoundingClientRect().height + 12);
+    next.getBoundingClientRect = () =>
+      new DOMRect(0, caption.getBoundingClientRect().bottom, 80, 20);
+    const row = root.querySelector('tr');
+    row.getBoundingClientRect = () =>
+      new DOMRect(0, 0, 80, next.getBoundingClientRect().bottom + 4);
+    Object.defineProperty(root.querySelector('article'), 'offsetHeight', {
+      get: () => row.getBoundingClientRect().height,
+    });
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages.map((page) => page.querySelector('td').textContent)).toEqual([
+        'Caption',
+        'Next',
+      ]);
+      expect(pages[0].contains(picture)).toBe(true);
+      expect(picture.style.width).toBe('40px');
+      expect(caption.getBoundingClientRect().bottom + 4).toBe(100);
+    } finally {
+      root.host.remove();
+    }
+  });
+
+  it('retains picture size when a fixed row height alone exceeds the sheet', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article>' +
+      '<table><tbody><tr class="keep-row" style="height:120px"><td><p>' +
+      '<span class="inline-picture" style="width:70pt"></span></p></td></tr></tbody></table>' +
+      '</article></section>';
+    const picture = root.querySelector<HTMLElement>('.inline-picture');
+    picture.getBoundingClientRect = () => new DOMRect(0, 0, 93, 80);
+    root.querySelector('tr').getBoundingClientRect = () => new DOMRect(0, 0, 100, 120);
+    document.body.append(root.host);
+    try {
+      layoutPages(root, 1);
+      expect(picture.style.width).toBe('70pt');
+    } finally {
+      root.host.remove();
+    }
+  });
+
   it('fits a page-sized photo inside the padded cell before splitting stacked pictures', () => {
     const root = document.createElement('div').attachShadow({mode: 'open'});
     root.innerHTML =
@@ -1080,6 +1182,29 @@ describe('DocxViewerComponent navigation', () => {
     viewer.setZoom();
     expect(wrapper.innerHTML).toBe(original);
     expect(wrapper.querySelector('.continued-paragraph a')).toBe(link);
+  });
+
+  it('keeps manual line breaks as search boundaries and matches formatted runs after them', () => {
+    TestBed.configureTestingModule({declarations: [DocxViewerComponent]}).overrideComponent(
+      DocxViewerComponent,
+      {set: {template: '<div #viewport><div #documentContainer></div></div>'}},
+    );
+    const fixture = TestBed.createComponent(DocxViewerComponent);
+    fixture.detectChanges();
+    const viewer = fixture.componentInstance;
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML =
+      '<article><p><span>notes</span><span><br>Then pro</span><b>vide</b></p></article>';
+    viewer['wrapper'] = wrapper;
+    const [before, after] = wrapper.querySelectorAll('span');
+    before.scrollIntoView = after.scrollIntoView = vi.fn();
+    viewer.searchDocx('sThen provide');
+    expect(viewer.searchMatches).toHaveLength(0);
+    viewer.searchDocx('Then provide');
+    expect(viewer.searchMatches).toHaveLength(1);
+    expect(viewer.searchMatches[0].map(String)).toEqual(['Then provide']);
+    expect(viewer.searchMatches[0][0].startContainer).toBe(after.lastChild);
+    expect(viewer.searchMatches[0][0].startOffset).toBe(0);
   });
 
   it('counts a cross-page phrase once and excludes intervening headers and footers', () => {

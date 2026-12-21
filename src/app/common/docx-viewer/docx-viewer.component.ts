@@ -126,12 +126,19 @@ function paragraphMatches(fragments: HTMLParagraphElement[], pattern: RegExp): R
   let text = '';
   const runs: {node: Node; offset: number; fragment: HTMLParagraphElement}[] = [];
   for (const fragment of fragments) {
-    const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+    const walker = document.createTreeWalker(
+      fragment,
+      NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+    );
     let node: Node | null;
     while ((node = walker.nextNode())) {
-      if (node.textContent) {
+      if (node instanceof HTMLBRElement) {
+        // A manual line break separates words. Formatting runs and page
+        // continuations can still be two halves of the same word.
+        text += '\n';
+      } else if (node instanceof Text && node.data) {
         runs.push({node, offset: text.length, fragment});
-        text += node.textContent;
+        text += node.data;
       }
     }
   }
