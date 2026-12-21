@@ -88,14 +88,14 @@ describe('TutorialRemindersService', () => {
     expect(reminders.rooms()).toEqual([staffRoom]);
   });
 
-  it('uses the supplied student destination and sends the occurrence key back', () => {
+  it('opens the student tutorial room and sends the occurrence key back', () => {
     getTutorialReminders.mockReturnValueOnce(of({...response, reminders: [studentRoom]}));
     const reminders = TestBed.inject(TutorialRemindersService);
     getTutorialReminders.mockReturnValueOnce(
       of({...response, reminders: [studentRoom], unreadCount: 0}),
     );
     reminders.open(studentRoom);
-    expect(navigateByUrl).toHaveBeenCalledWith('/projects/9/tutorials');
+    expect(navigateByUrl).toHaveBeenCalledWith('/projects/9/tutorials/1/room');
     expect(enterRoom).not.toHaveBeenCalled();
     expect(getTutorialReminders).toHaveBeenLastCalledWith(['student-key'], undefined);
     expect(reminders.unread()).toBe(0);

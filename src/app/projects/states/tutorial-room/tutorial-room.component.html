@@ -1,0 +1,54 @@
+<main class="mx-auto max-w-screen-lg px-4 py-6 md:px-8">
+  <a mat-button routerLink="../../../dashboard">
+    <mat-icon>arrow_back</mat-icon>
+    Back to dashboard
+  </a>
+
+  @if (page$ | async; as page) {
+    @if ('error' in page) {
+      <p class="mt-6" role="alert">{{ page.error }}</p>
+      @if (page.retry) {
+        <button mat-button type="button" (click)="refresh.next()">Try again</button>
+      }
+    } @else {
+      <h1 class="mt-6 mb-2">{{ page.unit.code }} · {{ page.tutorial.abbreviation }}</h1>
+      @if (page.tutorial.displayLocation) {
+        <p>{{ page.tutorial.displayLocation }}</p>
+      }
+      <section class="mx-auto mt-8 max-w-120 rounded-xl border border-slate-200 p-6 text-center">
+        <div role="status">
+          @switch (page.session.status) {
+            @case ('waiting') {
+              <mat-icon>schedule</mat-icon>
+              <h2>Waiting for your tutor</h2>
+              <p>Refresh the status when your tutorial begins.</p>
+            }
+            @case ('ready') {
+              <mat-icon>meeting_room</mat-icon>
+              <h2>Tutorial in progress</h2>
+              <p>You haven't checked in yet.</p>
+            }
+            @case ('checked_in') {
+              <mat-icon>check_circle</mat-icon>
+              <h2>You're checked in</h2>
+              @if (page.session.current_table; as table) {
+                <p>Table {{ table.label }}</p>
+              }
+            }
+            @case ('ended') {
+              <h2>This tutorial has ended</h2>
+            }
+          }
+        </div>
+        @if (page.session.status !== 'ended') {
+          <button mat-button type="button" (click)="refresh.next()">
+            <mat-icon>refresh</mat-icon>
+            Refresh status
+          </button>
+        }
+      </section>
+    }
+  } @else {
+    <p class="mt-6" role="status">Loading tutorial room…</p>
+  }
+</main>

@@ -132,7 +132,7 @@ export class TutorialRemindersService {
   open(room: TutorialReminder): void {
     if (room.destination.type === 'project_tutorials') {
       this.markRead([room]);
-      this.router.navigateByUrl(room.destination.path);
+      this.router.navigateByUrl(`${room.destination.path}/${room.tutorial.id}/room`);
     } else {
       this.roomEntry.enterRoom(room.tutorial);
     }

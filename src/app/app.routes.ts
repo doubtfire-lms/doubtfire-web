@@ -29,6 +29,7 @@ import {PortfolioStateComponent} from './projects/states/portfolio/portfolio-sta
 import {ProjectRootStateComponent} from './projects/states/project-root-state.component';
 import {ProjectSkillsComponent} from './projects/states/skills/project-skills.component';
 import {TutorDiscussionComponent} from './projects/states/tutor-discussion/tutor-discussion.component';
+import {TutorialRoomComponent} from './projects/states/tutorial-room/tutorial-room.component';
 import {TutorialsComponent} from './projects/states/tutorials/tutorials.component';
 import {SignInComponent} from './sessions/states/sign-in/sign-in.component';
 import {UnitAnalyticsComponent} from './units/states/analytics/unit-analytics-route.component';
@@ -494,6 +495,11 @@ export const routes: Routes = [
             data: {task: 'Portfolio Creation'},
           },
           {path: 'groups', component: ProjectGroupsStateComponent, data: {task: 'Groups List'}},
+          {
+            path: 'tutorials/:tutorialId/room',
+            component: TutorialRoomComponent,
+            data: {task: 'Tutorial room'},
+          },
           {path: 'tutorials', component: TutorialsComponent, data: {task: 'Tutorials'}},
         ],
       },

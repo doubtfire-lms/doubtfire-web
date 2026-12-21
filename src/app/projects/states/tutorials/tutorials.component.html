@@ -149,7 +149,15 @@
       }
     }
     @if (tutorial.highlighted && inSession) {
-      <button disabled mat-flat-button type="button">Check in</button>
+      <button
+        mat-flat-button
+        type="button"
+        [disabled]="saving()"
+        [routerLink]="['/projects', tutorials.project.id, 'tutorials', tutorial.id, 'room']"
+        (click)="close()"
+      >
+        Check in
+      </button>
     }
   </ng-template>
 }
