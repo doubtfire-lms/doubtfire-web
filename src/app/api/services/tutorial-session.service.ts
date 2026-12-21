@@ -13,6 +13,14 @@ import {
 import {FloorLayer, LayerAlignment, PlanPoint} from './campus-locations.service';
 import {MappingFunctions} from './mapping-fn';
 
+export interface SessionStudent {
+  project_id: number;
+  name: string;
+  student_id: string | null;
+  table_id: number | null;
+  current_table_id: number | null;
+}
+
 interface SessionLayout extends RoomPlanOrientation {
   source: 'image' | 'floor';
   mask_points: PlanPoint[];
@@ -146,6 +154,37 @@ export class TutorialSessionService extends EntityService<TutorialSession> {
     return this.http
       .patch<object>(path, {personal_queue_open: open})
       .pipe(map((data) => this.buildParticipant(data)));
+  }
+
+  getAllocations(id: number): Observable<SessionStudent[]> {
+    const path = this.buildEndpoint(`${this.endpointFormat}/allocations`, {id});
+    return this.http.get<SessionStudent[]>(path);
+  }
+
+  setTableAccess(
+    id: number,
+    table: TutorialSessionTable,
+    access: TutorialSessionTable['access'],
+  ): Observable<void> {
+    const path = this.buildEndpoint(`${this.endpointFormat}/tables/:tableId:`, {
+      id,
+      tableId: table.id,
+    });
+    return this.http.patch<void>(path, {access, previous_access: table.access});
+  }
+
+  setAllocation(id: number, student: SessionStudent, tableId: number | null): Observable<void> {
+    const path = this.buildEndpoint(`${this.endpointFormat}/allocations/:projectId:`, {
+      id,
+      projectId: student.project_id,
+    });
+    if (tableId === null) {
+      return this.http.delete<void>(path, {params: {table_id: student.table_id}});
+    }
+    return this.http.put<void>(path, {
+      table_id: tableId,
+      previous_table_id: student.table_id ?? undefined,
+    });
   }
 
   leave(id: number): Observable<void> {

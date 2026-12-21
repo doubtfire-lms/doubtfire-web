@@ -49,10 +49,11 @@ import {
 import {TutorialSessionService} from 'src/app/api/services/tutorial-session.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {RoomMapComponent} from 'src/app/common/tutorial-room/room-map/room-map.component';
+import {TableManagementComponent} from './table-management.component';
 
 const POLL_INTERVAL_MS = 5_000;
 const RETRY_INTERVAL_MS = 30_000;
-type SessionAction = 'queue' | 'leave' | 'join' | 'start';
+type SessionAction = 'queue' | 'leave' | 'join' | 'start' | 'table';
 
 @Component({
   selector: 'f-tutorial-session',
@@ -64,6 +65,7 @@ type SessionAction = 'queue' | 'leave' | 'join' | 'start';
     MatProgressSpinnerModule,
     MatSlideToggleModule,
     RoomMapComponent,
+    TableManagementComponent,
     RouterLink,
   ],
   templateUrl: 'tutorial-session.component.html',
@@ -81,6 +83,7 @@ export class TutorialSessionComponent {
   readonly retry: Subject<void> = new Subject();
   readonly pending = toSignal(this.action, {requireSync: true});
   readonly failures = signal(0);
+  readonly selectedTableId = signal<number | null>(null);
   readonly connectionInterrupted = computed(() => this.failures() >= 4);
 
   readonly page$ = combineLatest([this.route.parent.data, this.route.paramMap]).pipe(
@@ -258,6 +261,17 @@ export class TutorialSessionComponent {
           typeof error === 'string' ? error : 'Could not update your personal queue.',
         );
       },
+    );
+  }
+
+  updateTable(id: number, request: Observable<void>): void {
+    this.performAction(
+      'table',
+      id,
+      request,
+      () => this.alerts.success('Table updated.'),
+      (error) =>
+        this.alerts.error(typeof error === 'string' ? error : 'Could not update the table.'),
     );
   }
 

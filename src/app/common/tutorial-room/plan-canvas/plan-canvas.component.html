@@ -238,8 +238,8 @@
           <svg:circle fill="transparent" [attr.r]="markerRadius()" />
           <svg:circle
             class="group-focus-visible:fill-red-600"
-            fill="#2563eb"
             pointer-events="none"
+            [attr.fill]="markerColours()?.get(table.id) ?? '#2563eb'"
             [attr.r]="tableRadius"
             [class.fill-red-600]="highlighted"
           />

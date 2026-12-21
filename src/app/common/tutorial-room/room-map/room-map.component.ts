@@ -1,4 +1,12 @@
-import {ChangeDetectionStrategy, Component, computed, effect, input, signal} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  model,
+  signal,
+} from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {DEFAULT_ROOM_PLAN_ORIENTATION} from 'src/app/api/models/locations/room-plan-orientation';
@@ -20,7 +28,11 @@ export class RoomMapComponent {
   readonly images = signal<PlanImage[]>([]);
   readonly orientation = computed(() => this.plan() ?? DEFAULT_ROOM_PLAN_ORIENTATION);
   readonly mask = computed(() => this.plan()?.mask ?? []);
-  readonly selectedId = signal<number | null>(null);
+  readonly selectedId = model<number | null>(null);
+  readonly markerColours = computed(() => {
+    const colours = {open: '#2563eb', assigned_only: '#7e22ce', closed: '#475569'};
+    return new Map(this.tables().map(({id, access}) => [id, colours[access]] as const));
+  });
   readonly selected = computed(() => this.tables().find((table) => table.id === this.selectedId()));
 
   constructor() {

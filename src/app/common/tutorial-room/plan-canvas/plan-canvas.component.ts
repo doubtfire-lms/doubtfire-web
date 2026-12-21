@@ -100,6 +100,7 @@ export class PlanCanvasComponent {
   readonly mask = input<PlanPoint[]>([]);
   readonly roomOutlines = input<FloorRoomOutline[]>([]);
   readonly tables = input<RoomTable[]>([]);
+  readonly markerColours = input<ReadonlyMap<number, string>>();
   readonly tablesMovable = input(false);
   readonly activeTable = input<number | null>(null);
   readonly orientation = input(DEFAULT_ROOM_PLAN_ORIENTATION);

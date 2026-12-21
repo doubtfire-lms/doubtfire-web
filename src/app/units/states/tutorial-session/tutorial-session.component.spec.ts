@@ -35,7 +35,7 @@ describe('TutorialSessionComponent', () => {
   let page: HTMLElement;
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let hidden: boolean;
-  const alerts = {error: vi.fn()};
+  const alerts = {error: vi.fn(), success: vi.fn()};
 
   beforeEach(async () => {
     params = new BehaviorSubject(convertToParamMap({sessionId: '42'}));
@@ -316,6 +316,7 @@ describe('TutorialSessionComponent', () => {
     expect(page.textContent).toContain('Could not load the room plan');
     page.querySelector('[aria-label="Table A"]').dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
+    http.expectOne(`${path}/allocations`).flush([]);
     page.querySelector<HTMLButtonElement>('[aria-label="Zoom in on table A"]').click();
     fixture.detectChanges();
     const canvas = fixture.debugElement.query(By.directive(PlanCanvasComponent)).componentInstance;
@@ -323,12 +324,90 @@ describe('TutorialSessionComponent', () => {
     expect(canvas.zoom()).toBeGreaterThan(1);
     vi.advanceTimersByTime(5000);
     render({...room, tables: [{...table, access: 'closed'}]});
+    http.expectOne(`${path}/allocations`).flush([]);
     http.expectNone(`${path}/layout`);
     expect(page.textContent).toContain('Closed');
     expect(fixture.debugElement.query(By.directive(PlanCanvasComponent)).componentInstance).toBe(
       canvas,
     );
     expect(canvas.viewTransform()).toBe(transform);
+  });
+
+  it('hides the roster until searching and limits the results to ten students', () => {
+    render({...snapshot, tables: [{id: 4, label: 'A', x: 0.3, y: 0.6, access: 'open'}]});
+    page.querySelector('[aria-label="Table A"]').dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+    http.expectOne(`${path}/allocations`).flush(
+      Array.from({length: 200}, (_, index) => ({
+        project_id: index + 1,
+        name: `Student ${index}`,
+        student_id: null,
+        table_id: null,
+        current_table_id: null,
+      })),
+    );
+    fixture.detectChanges();
+    const panel = page.querySelector('f-table-management');
+    const search = panel.querySelector<HTMLInputElement>('input[type="search"]');
+    const filter = (value: string) => {
+      search.value = value;
+      search.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    expect(panel.querySelectorAll('li button')).toHaveLength(0);
+    filter('Student');
+    expect(panel.querySelectorAll('li button')).toHaveLength(10);
+    expect(panel.textContent).toContain('Showing 10 of 200 matches');
+    filter('Student 19');
+    expect(panel.querySelectorAll('li button')).toHaveLength(10);
+    expect(panel.textContent).toContain('Showing 10 of 11 matches');
+    filter('Student 199');
+    expect(panel.querySelectorAll('li button')).toHaveLength(1);
+    expect(panel.textContent).not.toContain('Refine your search');
+    filter('  ');
+    expect(panel.querySelectorAll('li button')).toHaveLength(0);
+  });
+
+  it('searches students and reassigns a seat without changing the current table', () => {
+    const tables = [
+      {id: 4, label: 'A', x: 0.3, y: 0.6, access: 'assigned_only'},
+      {id: 5, label: 'B', x: 0.7, y: 0.6, access: 'open'},
+    ];
+    const room = {...snapshot, tables};
+    const student = {
+      project_id: 12,
+      name: 'Kim',
+      student_id: '123',
+      table_id: 5,
+      current_table_id: 5,
+    };
+    render(room);
+    http.expectNone(`${path}/allocations`);
+    page.querySelector('[aria-label="Table A"]').dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+    http
+      .expectOne(`${path}/allocations`)
+      .flush([student, {...student, project_id: 13, name: 'Jo', student_id: '456'}]);
+    fixture.detectChanges();
+    const search = page.querySelector<HTMLInputElement>('input[type="search"]');
+    search.value = '123';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const panel = page.querySelector('f-table-management');
+    expect(panel.textContent).toContain('Kim');
+    expect(panel.textContent).not.toContain('Jo');
+    expect(panel.textContent).not.toContain('123');
+    button('Reassign').click();
+    const request = http.expectOne({method: 'PUT', url: `${path}/allocations/12`});
+    expect(request.request.body).toEqual({table_id: 4, previous_table_id: 5});
+    request.flush(null, {status: 204, statusText: 'No Content'});
+    vi.advanceTimersByTime(0);
+    render(room);
+    http.expectOne(`${path}/allocations`).flush([{...student, table_id: 4}]);
+    fixture.detectChanges();
+    expect(page.textContent).toContain('Allocated (1)');
+    expect(page.textContent).toContain('Checked in (0)');
+    expect(page.textContent).toContain('Checked in at Table B');
   });
 
   it('cancels the previous session on navigation and rejects a tutorial outside the unit', () => {

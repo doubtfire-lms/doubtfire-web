@@ -1,0 +1,123 @@
+@if (table(); as selected) {
+  <section aria-labelledby="table-heading" class="mb-6 rounded-lg bg-slate-50 p-4">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <h2 class="m-0 break-all" id="table-heading">Table {{ selected.label }}</h2>
+      <button
+        aria-label="Close table management"
+        mat-icon-button
+        type="button"
+        (click)="closePanel.emit()"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+      <mat-label>Table access</mat-label>
+      <mat-select
+        [disabled]="disabled()"
+        [value]="selected.access"
+        (selectionChange)="changeAccess($event)"
+      >
+        <mat-option value="open">Open</mat-option>
+        <mat-option value="assigned_only">Assigned only</mat-option>
+        <mat-option value="closed">Closed</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <p class="mt-2 text-sm text-slate-700">
+      @switch (selected.access) {
+        @case ('closed') {
+          No new allocations or check-ins.
+        }
+        @case ('assigned_only') {
+          Only students allocated here can check in.
+        }
+        @default {
+          Students without an allocation can also check in here.
+        }
+      }
+    </p>
+    @if (students() === undefined) {
+      <p role="status">Loading students…</p>
+    } @else if (students() === null) {
+      <p role="alert">Could not load allocations. Retrying with the next room update.</p>
+    } @else {
+      <div class="flex flex-wrap justify-between gap-2 font-medium" role="status">
+        <span>Allocated ({{ allocated().length }})</span>
+        <span>Checked in ({{ checkedIn() }})</span>
+      </div>
+      <ul class="m-0 max-h-64 list-none overflow-y-auto p-0">
+        @for (student of allocated(); track student.project_id) {
+          <li
+            class="flex items-center justify-between gap-2 border-0 border-b border-solid border-slate-200 py-2"
+          >
+            <div class="min-w-0 wrap-break-word">
+              {{ student.name }}
+              @if (student.current_table_id) {
+                <div class="text-sm">
+                  Checked in at Table {{ tableLabel(student.current_table_id) }}
+                </div>
+              }
+            </div>
+            <button
+              color="warn"
+              mat-icon-button
+              title="Remove allocation"
+              type="button"
+              [attr.aria-label]="'Remove allocation for ' + student.name"
+              [disabled]="disabled()"
+              (click)="allocate(student, null)"
+            >
+              <mat-icon>person_remove</mat-icon>
+            </button>
+          </li>
+        } @empty {
+          <li class="py-3 text-sm text-slate-700">No students allocated.</li>
+        }
+      </ul>
+      @if (selected.access !== 'closed') {
+        <mat-form-field appearance="outline" class="mt-4 w-full" subscriptSizing="dynamic">
+          <mat-label>Search by name or student ID</mat-label>
+          <mat-icon matPrefix>search</mat-icon>
+          <input
+            #query
+            matInput
+            type="search"
+            [value]="search()"
+            (input)="search.set(query.value)"
+          />
+        </mat-form-field>
+        @if (candidates().length > visibleCandidates().length) {
+          <p class="mt-2 mb-0 text-sm text-slate-700" role="status">
+            Showing {{ visibleCandidates().length }} of {{ candidates().length }} matches. Refine
+            your search to narrow the results.
+          </p>
+        }
+        <ul class="m-0 max-h-56 list-none overflow-y-auto p-0" [hidden]="!search().trim()">
+          @for (student of visibleCandidates(); track student.project_id) {
+            <li
+              class="flex items-center justify-between gap-2 border-0 border-b border-solid border-slate-200 py-2"
+            >
+              <div class="min-w-0 wrap-break-word">
+                {{ student.name }}
+                @if (student.table_id) {
+                  <div class="text-sm text-slate-700">Table {{ tableLabel(student.table_id) }}</div>
+                }
+              </div>
+              <button
+                color="primary"
+                mat-flat-button
+                type="button"
+                [disabled]="disabled()"
+                (click)="allocate(student, selected.id)"
+              >
+                {{ student.table_id ? 'Reassign' : 'Allocate' }}
+              </button>
+            </li>
+          } @empty {
+            <li class="pt-3 text-sm text-slate-700">No matching students.</li>
+          }
+        </ul>
+      }
+    }
+  </section>
+}

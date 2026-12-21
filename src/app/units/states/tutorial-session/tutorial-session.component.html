@@ -73,7 +73,19 @@
                 @if (background.message) {
                   <p role="status">{{ background.message }}</p>
                 }
-                <f-room-map [plan]="background.plan" [tables]="page.session.tables" />
+                <f-room-map
+                  [plan]="background.plan"
+                  [tables]="page.session.tables"
+                  [(selectedId)]="selectedTableId"
+                />
+                @if (page.session.tables.length) {
+                  <div class="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-700">
+                    <span>Select a table to manage it.</span>
+                    <span><span class="text-blue-600">●</span> Open</span>
+                    <span><span class="text-purple-700">●</span> Assigned only</span>
+                    <span><span class="text-slate-600">●</span> Closed</span>
+                  </div>
+                }
               } @else {
                 <div class="flex min-h-72 items-center justify-center gap-3" role="status">
                   <mat-spinner diameter="24"></mat-spinner>
@@ -84,6 +96,15 @@
           }
           <aside class="min-w-0">
             @if (page.me; as me) {
+              @if (selectedTableId(); as tableId) {
+                <f-table-management
+                  [disabled]="!!pending() || !!failures()"
+                  [session]="page.session"
+                  [tableId]="tableId"
+                  (closePanel)="selectedTableId.set(null)"
+                  (save)="updateTable(page.session.id, $event)"
+                />
+              }
               <div class="rounded-lg bg-slate-50 p-4">
                 <mat-slide-toggle
                   [checked]="me.personalQueueOpen"
