@@ -1,4 +1,4 @@
-import {AsyncPipe} from '@angular/common';
+import {AsyncPipe, DatePipe} from '@angular/common';
 import {HttpErrorResponse} from '@angular/common/http';
 import {ChangeDetectionStrategy, Component, inject} from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
@@ -10,7 +10,7 @@ import {StudentTutorialSessionService} from 'src/app/api/services/student-tutori
 
 @Component({
   selector: 'f-tutorial-room',
-  imports: [AsyncPipe, MatButtonModule, MatIconModule, RouterLink],
+  imports: [AsyncPipe, DatePipe, MatButtonModule, MatIconModule, RouterLink],
   templateUrl: './tutorial-room.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

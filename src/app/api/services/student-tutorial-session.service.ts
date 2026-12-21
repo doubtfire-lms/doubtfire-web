@@ -6,6 +6,9 @@ import API_URL from 'src/app/config/constants/apiUrl';
 
 interface StudentTutorialSession {
   status: 'waiting' | 'ready' | 'checked_in' | 'ended';
+  starts_at: string | null;
+  ends_at: string | null;
+  can_check_in: boolean;
   current_table: {id: number; label: string} | null;
 }
 

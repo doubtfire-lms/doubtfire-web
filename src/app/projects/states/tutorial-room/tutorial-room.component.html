@@ -1,4 +1,4 @@
-<main class="mx-auto max-w-screen-lg px-4 py-6 md:px-8">
+<main class="mx-auto max-w-5xl px-4 py-6 md:px-8">
   <a mat-button routerLink="../../../dashboard">
     <mat-icon>arrow_back</mat-icon>
     Back to dashboard
@@ -15,6 +15,12 @@
       @if (page.tutorial.displayLocation) {
         <p>{{ page.tutorial.displayLocation }}</p>
       }
+      @if (page.session.starts_at && page.session.ends_at) {
+        <p>
+          {{ page.session.starts_at | date: 'EEEE d MMM, h:mm a' }} –
+          {{ page.session.ends_at | date: 'h:mm a' }} (local time)
+        </p>
+      }
       <section class="mx-auto mt-8 max-w-120 rounded-xl border border-slate-200 p-6 text-center">
         <div role="status">
           @switch (page.session.status) {
@@ -26,7 +32,11 @@
             @case ('ready') {
               <mat-icon>meeting_room</mat-icon>
               <h2>Tutorial in progress</h2>
-              <p>You haven't checked in yet.</p>
+              @if (page.session.can_check_in) {
+                <p>You haven't checked in yet.</p>
+              } @else {
+                <p>Check-in is currently unavailable. Please speak to your tutor.</p>
+              }
             }
             @case ('checked_in') {
               <mat-icon>check_circle</mat-icon>

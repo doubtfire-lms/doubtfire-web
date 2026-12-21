@@ -254,7 +254,11 @@
       } @else {
         <div class="min-h-0 flex-1 overflow-y-auto p-1">
           @if (project.unit?.active) {
-            <f-tutorial-banner [projectId]="project.id" [studentId]="project.student?.id" />
+            <f-tutorial-banner
+              class="block pb-6 empty:hidden"
+              [projectId]="project.id"
+              [studentId]="project.student?.id"
+            />
           }
           <f-progress-dashboard
             class="w-full"
