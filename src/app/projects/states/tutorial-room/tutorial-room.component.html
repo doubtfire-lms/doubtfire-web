@@ -25,9 +25,9 @@
         <div role="status">
           @switch (page.session.status) {
             @case ('waiting') {
-              <mat-icon>schedule</mat-icon>
+              <mat-icon class="text-formatif-blue">schedule</mat-icon>
               <h2>Waiting for your tutor</h2>
-              <p>Refresh the status when your tutorial begins.</p>
+              <p>Once your tutor starts the tutorial, refresh the status to continue.</p>
             }
             @case ('ready') {
               <mat-icon>meeting_room</mat-icon>
@@ -59,6 +59,9 @@
       </section>
     }
   } @else {
-    <p class="mt-6" role="status">Loading tutorial room…</p>
+    <div class="mt-6 flex items-center gap-3" role="status">
+      <mat-spinner aria-hidden="true" diameter="24"></mat-spinner>
+      Loading tutorial room…
+    </div>
   }
 </main>
