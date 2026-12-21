@@ -21,7 +21,6 @@ export const VIEWER_STYLES = `
   .docx p[class*="docx-num-"]::before {
     display: inline-block; min-width: 1.5em; text-align: left; text-indent: 0;
   }
-  .docx p.continued-paragraph { margin-top: 0; text-indent: 0; }
   .docx p.continued-paragraph::before { content: none; }
   .docx a[href] { cursor: pointer; }
   .docx a[href]:hover { text-decoration: underline; }
@@ -38,11 +37,13 @@ export const VIEWER_STYLES = `
   .reading :is(col, td, th) { width: auto !important; }
   /* Return anchored photos to the flow when the paper becomes a narrow column.
      Page offsets and the original dimensions remain intact for page view. */
-  .reading article .floating-picture {
+  .reading article :is(.floating-picture, .wrap-top-bottom) {
     display: block !important; position: static !important; width: 100% !important;
     height: auto !important; line-height: 0;
   }
-  .reading article .floating-picture > img { max-width: 100%; height: auto !important; }
+  .reading article :is(.floating-picture, .wrap-top-bottom) > img {
+    max-width: 100%; height: auto !important;
+  }
   .reading tr.has-floating-picture { height: auto !important; }
   .reading p.continued-paragraph:empty,
   .reading tr:has(> td:only-child > p.continued-paragraph:only-child:empty) { display: none !important; }
@@ -65,9 +66,15 @@ function preparePictures(root: ShadowRoot): void {
       continue;
     }
 
+    // docx-preview gives wrapTopAndBottom a full-width alignment box but
+    // leaves the image and box height fixed at their paper dimensions.
+    if (box.style.width === '100%') {
+      box.classList.add('wrap-top-bottom');
+      continue;
+    }
     const width = parseFloat(box.style.width);
     const height = parseFloat(box.style.height);
-    if (!width || !height || box.style.width === '100%') {
+    if (!width || !height) {
       continue;
     }
     // Reserve the rotated footprint in the text flow. A CSS transform alone
@@ -334,6 +341,14 @@ function cellBottom(cell: HTMLTableCellElement, bottom: number): number {
 
 const atomicContent = '.inline-picture, math, svg';
 
+// Word's direct paragraph formatting becomes inline CSS. Only the original
+// fragment should keep the first-line or hanging indent and space before it.
+export function markParagraphContinuation(paragraph: HTMLElement): void {
+  paragraph.classList.add('continued-paragraph');
+  paragraph.style.textIndent = '0';
+  paragraph.style.marginTop = '0';
+}
+
 // A one-cell row may hold several paragraphs or a sequence of photos in
 // one run. Split at an actual line boundary, never through a drawing.
 function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
@@ -426,8 +441,8 @@ function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
   }
   destination.append(tail.extractContents());
   if (continued) {
-    const paragraph = cell ? destination.firstElementChild : destination;
-    paragraph.classList.add('continued-paragraph');
+    const paragraph = cell ? (destination.firstElementChild as HTMLElement) : destination;
+    markParagraphContinuation(paragraph);
     paragraph.removeAttribute('id');
   }
   block.after(next);

@@ -1,4 +1,5 @@
 import {parseAsync, renderDocument} from 'docx-preview';
+import {markParagraphContinuation} from './docx-layout';
 import {docxWithLegacyHyperlinks} from './docx-legacy-hyperlinks';
 
 // docx-preview publishes WordDocument as any. Keep the subset of its intermediate
@@ -30,6 +31,7 @@ interface WordNode {
   className?: string;
   text?: string;
   charType?: string;
+  fieldRun?: boolean;
   cssStyle?: Record<string, string>;
   src?: string;
   srcRect?: number[];
@@ -456,12 +458,14 @@ function markPageFields(root: WordNode): void {
     }
     let instruction = '';
     let field = '';
+    let hasResult = false;
     const runs: WordNode[] = [];
     for (const run of paragraph.children ?? []) {
       for (const node of run.children ?? []) {
         if (node.charType === 'begin') {
           instruction = '';
           field = '';
+          hasResult = false;
         } else if (node.type === 'instruction') {
           instruction += node.text;
         } else if (node.charType === 'separate' || node.charType === 'end') {
@@ -472,7 +476,7 @@ function markPageFields(root: WordNode): void {
           }
           // Some editors save a field instruction without any cached result.
           // docx-preview skips field runs, so give the value its own visible run.
-          if (field) {
+          if (field && !hasResult) {
             runs.push({
               type: 'run',
               className: field,
@@ -481,9 +485,15 @@ function markPageFields(root: WordNode): void {
             });
           }
           field = '';
-        } else if (field && node.type === 'text') {
-          run.className = field;
-          field = '';
+        } else if (field && node.type === 'text' && !run.fieldRun) {
+          // A cached value may span several formatted runs. Keep the first
+          // run's formatting and discard stale digits up to the field end.
+          if (hasResult) {
+            node.text = '';
+          } else {
+            run.className = field;
+            hasResult = true;
+          }
         }
       }
       runs.push(run);
@@ -568,12 +578,14 @@ export async function renderWordDocument(blob: Blob) {
   // Only the second half is a continuation, even when both halves came
   // from the same run. Use the same marker as the measured page breaks.
   const splits: Set<string> = new Set();
-  for (const paragraph of rendered.querySelectorAll('article > p[class*="docx-saved-split-"]')) {
+  for (const paragraph of rendered.querySelectorAll<HTMLElement>(
+    'article > p[class*="docx-saved-split-"]',
+  )) {
     const marker = Array.from(paragraph.classList).find((name) =>
       name.startsWith('docx-saved-split-'),
     );
     if (splits.has(marker)) {
-      paragraph.classList.add('continued-paragraph');
+      markParagraphContinuation(paragraph);
     }
     splits.add(marker);
     paragraph.classList.remove(marker);

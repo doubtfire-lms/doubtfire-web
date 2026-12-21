@@ -146,7 +146,8 @@ describe('Word document layout', () => {
     zip.file(
       'word/document.xml',
       `<w:document xmlns:w="${wordNamespace}"><w:body>
-        <w:p><w:r><w:t>One</w:t><w:lastRenderedPageBreak/><w:t>Two</w:t></w:r></w:p>
+        <w:p><w:pPr><w:ind w:firstLine="360"/><w:spacing w:before="240"/></w:pPr>
+          <w:r><w:t>One</w:t><w:lastRenderedPageBreak/><w:t>Two</w:t></w:r></w:p>
         <w:p><w:r><w:t>Three</w:t><w:br w:type="page"/><w:t>Four</w:t></w:r></w:p>
         <w:sectPr/>
       </w:body></w:document>`,
@@ -160,6 +161,11 @@ describe('Word document layout', () => {
     expect(
       Array.from(rendered.querySelectorAll('p.continued-paragraph'), (p) => p.textContent),
     ).toEqual(['Two']);
+    const [first, continuation] = rendered.querySelectorAll<HTMLElement>('article p');
+    expect(first.style.textIndent).toBe('18pt');
+    expect(first.style.marginTop).toBe('12pt');
+    expect(parseFloat(continuation.style.textIndent)).toBe(0);
+    expect(parseFloat(continuation.style.marginTop)).toBe(0);
   });
 
   it('constrains floating pictures only in reading view and preserves their paper dimensions', () => {
@@ -180,6 +186,36 @@ describe('Word document layout', () => {
       wrapper.classList.remove('reading');
       expect(getComputedStyle(image).maxWidth).not.toBe('100%');
       expect(getComputedStyle(image).width).toBe('582px');
+    } finally {
+      wrapper.remove();
+      styles.remove();
+    }
+  });
+
+  it('fits top-and-bottom wrapped pictures to the reading column and retains paper sizing', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML = '<section class="docx"><article><p></p></article></section>';
+    // docx-preview creates the drawing box inside a paragraph using DOM APIs.
+    const box = document.createElement('div');
+    box.style.cssText = 'width:100%;height:300px;text-align:center';
+    box.innerHTML = '<img style="width:600px;height:300px">';
+    root.querySelector('p').append(box);
+    layoutPages(root, 1);
+    const styles = document.createElement('style');
+    styles.textContent = VIEWER_STYLES;
+    const wrapper = document.createElement('div');
+    wrapper.append(root.querySelector('section'));
+    document.head.append(styles);
+    document.body.append(wrapper);
+    try {
+      const image = box.querySelector('img');
+      wrapper.classList.add('reading');
+      expect(getComputedStyle(image).maxWidth).toBe('100%');
+      wrapper.classList.remove('reading');
+      expect(getComputedStyle(image).maxWidth).not.toBe('100%');
+      expect(getComputedStyle(image).width).toBe('600px');
+      expect(getComputedStyle(image).height).toBe('300px');
+      expect(box.style.textAlign).toBe('center');
     } finally {
       wrapper.remove();
       styles.remove();
@@ -218,6 +254,45 @@ describe('Word document layout', () => {
     const pages = layoutPages(root, firstPage);
     expect(pages.map((page) => page.querySelector('footer').textContent)).toEqual(['5', '1', '2']);
     expect(pages[1].getAttribute('aria-label')).toBe('Page 2 of 3');
+  });
+
+  it('replaces all formatted runs in cached PAGE and NUMPAGES values only', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${relationshipNamespace}">
+        <Relationship Id="footer" Type="${officeRelationshipNamespace}/footer" Target="footer.xml"/>
+      </Relationships>`,
+    );
+    const field = (name: string) => `
+      <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+      <w:r><w:instrText>${name}</w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+      <w:r><w:rPr><w:b/></w:rPr><w:t>1</w:t></w:r>
+      <w:r><w:rPr><w:i/></w:rPr><w:t>7</w:t></w:r>
+      <w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+    zip.file(
+      'word/footer.xml',
+      `<w:ftr xmlns:w="${wordNamespace}"><w:p>
+        ${field('PAGE')}<w:r><w:t>/</w:t></w:r>${field('NUMPAGES')}<w:r><w:t> (2026)</w:t></w:r>
+      </w:p></w:ftr>`,
+    );
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}" xmlns:r="${officeRelationshipNamespace}"><w:body>
+        <w:p><w:r><w:t>First</w:t><w:br w:type="page"/><w:t>Second</w:t></w:r></w:p>
+        <w:sectPr><w:footerReference w:type="default" r:id="footer"/><w:pgNumType w:start="9"/></w:sectPr>
+      </w:body></w:document>`,
+    );
+    const {rendered, firstPage} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.append(rendered);
+    const pages = layoutPages(root, firstPage);
+    expect(pages.map((page) => page.querySelector('footer').textContent)).toEqual([
+      '9/2 (2026)',
+      '10/2 (2026)',
+    ]);
+    expect(pages[1].querySelector<HTMLElement>('.docx-field-page').style.fontWeight).toBe('bold');
   });
 
   it('formats repeated page fields across format changes, hard breaks and restarts', async () => {
@@ -406,7 +481,7 @@ describe('Word document layout', () => {
     const root = document.createElement('div').attachShadow({mode: 'open'});
     root.innerHTML =
       '<section class="docx" style="min-height:100px;padding:0"><article>' +
-      '<p>Intro</p><p class="docx-num-1-0" style="line-height:20px"><a href="#target">abcdefgh</a></p>' +
+      '<p>Intro</p><p class="docx-num-1-0" style="line-height:20px;text-indent:-24px;margin-left:48px;margin-top:8px"><a href="#target">abcdefgh</a></p>' +
       '</article></section>';
     const article = root.querySelector('article');
     Object.defineProperty(article, 'offsetHeight', {value: 120});
@@ -429,7 +504,12 @@ describe('Word document layout', () => {
         'abcd',
         'efgh',
       ]);
-      expect(pages[1].querySelector('p.continued-paragraph')?.textContent).toBe('efgh');
+      const continuation = pages[1].querySelector<HTMLElement>('p.continued-paragraph');
+      expect(continuation.textContent).toBe('efgh');
+      expect(parseFloat(continuation.style.textIndent)).toBe(0);
+      expect(parseFloat(continuation.style.marginTop)).toBe(0);
+      expect(continuation.style.marginLeft).toBe('48px');
+      expect(pages[0].querySelector<HTMLElement>('p.docx-num-1-0').style.textIndent).toBe('-24px');
     } finally {
       root.host.remove();
       ranges.mockRestore();
