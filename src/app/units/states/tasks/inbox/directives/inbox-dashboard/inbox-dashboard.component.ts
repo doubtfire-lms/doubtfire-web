@@ -12,6 +12,10 @@ import {UnitRole} from 'src/app/api/models/doubtfire-model';
 import {Task} from 'src/app/api/models/task';
 import {UserService} from 'src/app/api/services/user.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
+import {
+  prefersSubmissionPdf,
+  saveSubmissionViewerPreference,
+} from 'src/app/common/task-file-viewer/submission-viewer-preference';
 
 enum InboxDashboardTab {
   submission = 0,
@@ -72,6 +76,7 @@ export class InboxDashboardComponent implements OnChanges {
 
   public toggleSubmissionView(): void {
     this.showSubmissionPdf = !this.submissionPdfVisible;
+    saveSubmissionViewerPreference(this.showSubmissionPdf);
     this.setSelectedTab(InboxDashboardTab.submission);
   }
 
@@ -88,7 +93,7 @@ export class InboxDashboardComponent implements OnChanges {
   }
 
   private selectDefaultTab(): void {
-    this.showSubmissionPdf = true;
+    this.showSubmissionPdf = prefersSubmissionPdf();
     if (this.task) {
       this.setSelectedTab(InboxDashboardTab.submission);
     } else {
