@@ -5,7 +5,7 @@ import {HttpTestingController, provideHttpClientTesting} from '@angular/common/h
 import {SimpleChange} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {MatDialog} from '@angular/material/dialog';
-import {BehaviorSubject} from 'rxjs';
+import {BehaviorSubject, firstValueFrom} from 'rxjs';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {SubmissionFileUploadComponent} from './submission-file-upload.component';
@@ -73,10 +73,10 @@ describe('SubmissionFileUploadComponent', () => {
   }
 
   async function settle(): Promise<void> {
-    await vi.waitFor(() => {
-      expect(component.loadingPreviousFiles).toBe(false);
-      expect(component.isCheckingFiles).toBe(false);
-    });
+    // Each completed archive load or file check emits a readiness update.
+    while (component.loadingPreviousFiles || component.isCheckingFiles) {
+      await firstValueFrom(component.isReadyChange);
+    }
   }
 
   async function fillAllRows(): Promise<void> {
