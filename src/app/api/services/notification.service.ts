@@ -24,6 +24,7 @@ import {
   NotificationKind,
   NotificationPage,
   NotificationQuery,
+  TutorialReminderResponse,
   WeeklySummary,
   WeeklySummaryTask,
   WeeklySummaryTutorialStream,
@@ -222,6 +223,17 @@ export class NotificationService implements OnDestroy {
         ),
       );
     });
+  }
+
+  public getTutorialReminders(
+    readKeys: string[],
+    projectId?: number,
+  ): Observable<TutorialReminderResponse> {
+    // Keep session-only read keys out of request URLs and the notification ledger.
+    return this.httpClient.post<TutorialReminderResponse>(
+      `${API_URL}/notifications/tutorial_reminders`,
+      {read_keys: readKeys, project_id: projectId},
+    );
   }
 
   public getStaffWeeklySummary(
