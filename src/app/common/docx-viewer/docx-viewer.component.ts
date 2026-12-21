@@ -19,6 +19,67 @@ import {renderWordDocument} from './docx-renderer';
 const SEARCH_HIGHLIGHT = 'docx-search';
 const CURRENT_SEARCH_HIGHLIGHT = 'docx-search-current';
 
+// Group only fragments produced by pagination. Headers and footers can sit
+// between them in the DOM, so each fragment needs its own highlight range.
+function searchParagraphs(wrapper: HTMLElement, reading: boolean): HTMLParagraphElement[][] {
+  const groups: HTMLParagraphElement[][] = [];
+  let body: HTMLParagraphElement[];
+  for (const paragraph of wrapper.querySelectorAll('p')) {
+    if (paragraph.closest('header, footer')) {
+      if (!reading) {
+        groups.push([paragraph]);
+      }
+    } else if (body && paragraph.classList.contains('continued-paragraph')) {
+      body.push(paragraph);
+    } else {
+      body = [paragraph];
+      groups.push(body);
+    }
+  }
+  return groups;
+}
+
+function paragraphMatches(fragments: HTMLParagraphElement[], pattern: RegExp): Range[][] {
+  let text = '';
+  const runs: {node: Node; offset: number; fragment: HTMLParagraphElement}[] = [];
+  for (const fragment of fragments) {
+    const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      if (node.textContent) {
+        runs.push({node, offset: text.length, fragment});
+        text += node.textContent;
+      }
+    }
+  }
+  const matches: Range[][] = [];
+  let index = 0;
+  for (const match of text.matchAll(pattern)) {
+    const ranges: Range[] = [];
+    const end = match.index + match[0].length;
+    while (runs[index + 1]?.offset <= match.index) {
+      index++;
+    }
+    while (index < runs.length) {
+      const start = runs[index];
+      const range = document.createRange();
+      range.setStart(start.node, Math.max(0, match.index - start.offset));
+      while (runs[index + 1]?.offset < end && runs[index + 1].fragment === start.fragment) {
+        index++;
+      }
+      const last = runs[index];
+      range.setEnd(last.node, Math.min(last.node.textContent.length, end - last.offset));
+      ranges.push(range);
+      if (last.offset + last.node.textContent.length >= end) {
+        break;
+      }
+      index++;
+    }
+    matches.push(ranges);
+  }
+  return matches;
+}
+
 @Component({
   selector: 'f-docx-viewer',
   templateUrl: './docx-viewer.component.html',
@@ -48,7 +109,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
   public pageNumber = 1;
   public pageCount = 0;
   public fitWidth = true;
-  public searchMatches: Range[] = [];
+  public searchMatches: Range[][] = [];
   public searchMatchIndex = -1;
 
   private renderToken = 0;
@@ -60,7 +121,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
   private paperWidth = 0;
   private wrapper?: HTMLElement;
   private firstPage = 1;
-  private currentSearchMatch: Range | null = null;
+  private currentSearchMatch: Range[] = [];
   private readonly handleDocumentClick = (event: MouseEvent): void => {
     const link =
       event.target instanceof Element
@@ -227,37 +288,13 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     // Word frequently splits one word into multiple runs for formatting,
     // proofing, or edit history. Match across runs within each paragraph.
     const pattern = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
-    for (const paragraph of this.wrapper.querySelectorAll('p')) {
-      if (this.useReadingView && paragraph.closest('header, footer')) {
-        continue;
-      }
-      const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
-      let text = '';
-      const runs: {node: Node; offset: number}[] = [];
-      let node: Node | null;
-      while ((node = walker.nextNode())) {
-        runs.push({node, offset: text.length});
-        text += node.textContent;
-      }
-      let index = 0;
-      for (const match of text.matchAll(pattern)) {
-        const range = document.createRange();
-        while (runs[index + 1]?.offset <= match.index) {
-          index++;
-        }
-        range.setStart(runs[index].node, match.index - runs[index].offset);
-        const end = match.index + match[0].length;
-        while (runs[index + 1]?.offset < end) {
-          index++;
-        }
-        range.setEnd(runs[index].node, end - runs[index].offset);
-        this.searchMatches.push(range);
-      }
-    }
+    this.searchMatches = searchParagraphs(this.wrapper, this.useReadingView).flatMap((fragments) =>
+      paragraphMatches(fragments, pattern),
+    );
     const registry = this.highlightRegistry();
     if (registry && this.searchMatches.length > 0) {
       const highlight = registry.get(SEARCH_HIGHLIGHT) ?? new Highlight();
-      for (const match of this.searchMatches) {
+      for (const match of this.searchMatches.flat()) {
         highlight.add(match);
       }
       registry.set(SEARCH_HIGHLIGHT, highlight);
@@ -272,8 +309,8 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     }
 
     const registry = this.highlightRegistry();
-    if (registry && this.currentSearchMatch) {
-      registry.get(CURRENT_SEARCH_HIGHLIGHT)?.delete(this.currentSearchMatch);
+    for (const range of this.currentSearchMatch) {
+      registry?.get(CURRENT_SEARCH_HIGHLIGHT)?.delete(range);
     }
 
     this.searchMatchIndex =
@@ -283,10 +320,12 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     if (registry) {
       const highlight = registry.get(CURRENT_SEARCH_HIGHLIGHT) ?? new Highlight();
       highlight.priority = 1;
-      highlight.add(match);
+      for (const range of match) {
+        highlight.add(range);
+      }
       registry.set(CURRENT_SEARCH_HIGHLIGHT, highlight);
     }
-    match.startContainer.parentElement?.scrollIntoView({block: 'center'});
+    match[0].startContainer.parentElement?.scrollIntoView({block: 'center'});
   }
 
   public ngOnChanges(): void {
@@ -317,7 +356,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     }
 
     const allMatches = registry.get(SEARCH_HIGHLIGHT);
-    for (const match of this.searchMatches) {
+    for (const match of this.searchMatches.flat()) {
       allMatches?.delete(match);
     }
     if (allMatches?.size === 0) {
@@ -325,13 +364,13 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     }
 
     const currentMatch = registry.get(CURRENT_SEARCH_HIGHLIGHT);
-    if (this.currentSearchMatch) {
-      currentMatch?.delete(this.currentSearchMatch);
+    for (const range of this.currentSearchMatch) {
+      currentMatch?.delete(range);
     }
     if (currentMatch?.size === 0) {
       registry.delete(CURRENT_SEARCH_HIGHLIGHT);
     }
-    this.currentSearchMatch = null;
+    this.currentSearchMatch = [];
   }
 
   private releaseFonts(): void {

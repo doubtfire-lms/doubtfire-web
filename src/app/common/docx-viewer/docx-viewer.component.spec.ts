@@ -6,7 +6,7 @@ import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
 import {sanitizeDocxInlineStyles, sanitizeDocxStyles} from './docx-css-sanitizer';
-import {layoutPages} from './docx-layout';
+import {VIEWER_STYLES, layoutPages} from './docx-layout';
 import {renderWordDocument} from './docx-renderer';
 import {DocxViewerComponent} from './docx-viewer.component';
 
@@ -84,6 +84,136 @@ async function maliciousDocument(): Promise<Blob> {
 }
 
 describe('Word document layout', () => {
+  it('constrains floating pictures only in reading view and preserves their paper dimensions', () => {
+    // jsdom only computes styles for stylesheets attached to the document.
+    const styles = document.createElement('style');
+    styles.textContent = VIEWER_STYLES;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'docx-wrapper';
+    wrapper.innerHTML =
+      '<article><div class="floating-picture"><img style="width:582px"></div></article>';
+    document.head.append(styles);
+    document.body.append(wrapper);
+    try {
+      const image = wrapper.querySelector('img');
+      wrapper.classList.add('reading');
+      expect(getComputedStyle(image).maxWidth).toBe('100%');
+      expect(getComputedStyle(image.parentElement).position).toBe('static');
+      wrapper.classList.remove('reading');
+      expect(getComputedStyle(image).maxWidth).not.toBe('100%');
+      expect(getComputedStyle(image).width).toBe('582px');
+    } finally {
+      wrapper.remove();
+      styles.remove();
+    }
+  });
+
+  it('restarts PAGE at section boundaries and continues numbering across hard breaks', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${relationshipNamespace}">
+        <Relationship Id="footer" Type="${officeRelationshipNamespace}/footer" Target="footer.xml"/>
+      </Relationships>`,
+    );
+    zip.file(
+      'word/footer.xml',
+      `<w:ftr xmlns:w="${wordNamespace}"><w:p>
+        <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+        <w:r><w:instrText> PAGE </w:instrText></w:r>
+        <w:r><w:fldChar w:fldCharType="end"/></w:r>
+      </w:p></w:ftr>`,
+    );
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}" xmlns:r="${officeRelationshipNamespace}"><w:body>
+        <w:p><w:pPr><w:sectPr>
+          <w:footerReference w:type="default" r:id="footer"/><w:pgNumType w:start="5"/>
+        </w:sectPr></w:pPr><w:r><w:t>Cover</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Chapter</w:t><w:br w:type="page"/><w:t>Continued</w:t></w:r></w:p>
+        <w:sectPr><w:pgNumType w:start="1"/></w:sectPr>
+      </w:body></w:document>`,
+    );
+    const {rendered, firstPage} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.append(rendered);
+    const pages = layoutPages(root, firstPage);
+    expect(pages.map((page) => page.querySelector('footer').textContent)).toEqual(['5', '1', '2']);
+    expect(pages[1].getAttribute('aria-label')).toBe('Page 2 of 3');
+  });
+
+  it('moves a body anchor when only the floating photo crosses the page bottom', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article><p>Intro</p><p>Anchor</p></article></section>';
+    const article = root.querySelector('article');
+    const anchor = article.lastElementChild;
+    const box = document.createElement('div');
+    box.style.cssText = 'width:0;height:0;top:4px';
+    const image = document.createElement('img');
+    box.append(image);
+    anchor.append(box);
+    Object.defineProperty(article, 'offsetHeight', {value: 90});
+    article.firstElementChild.getBoundingClientRect = () => new DOMRect(0, 0, 80, 70);
+    anchor.getBoundingClientRect = () => new DOMRect(0, article.contains(anchor) ? 70 : 0, 80, 20);
+    image.getBoundingClientRect = () =>
+      new DOMRect(0, anchor.getBoundingClientRect().top + 4, 70, 60);
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages.map((page) => page.textContent)).toEqual(['Intro', 'Anchor']);
+      expect(pages[1].querySelector('.floating-picture img')).toBe(image);
+    } finally {
+      root.host.remove();
+    }
+  });
+
+  it('breaks a table before overlapping vertical merges and preserves the grid', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article>' +
+      '<table><colgroup><col><col></colgroup><tbody><tr><td>A</td><td>B</td></tr>' +
+      '<tr><td rowspan="2">C</td><td>D</td></tr><tr><td rowspan="2">E</td></tr>' +
+      '<tr><td>F</td></tr></tbody></table></article></section>';
+    const article = root.querySelector('article');
+    Object.defineProperty(article, 'offsetHeight', {value: 120});
+    article.querySelectorAll('tr').forEach((row, index) => {
+      row.getBoundingClientRect = () => new DOMRect(0, index * 30, 80, 30);
+    });
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages.map((page) => page.textContent)).toEqual(['AB', 'CDEF']);
+      expect(pages[1].querySelectorAll('td[rowspan="2"]')).toHaveLength(2);
+      expect(pages[1].querySelectorAll('col')).toHaveLength(2);
+    } finally {
+      root.host.remove();
+    }
+  });
+
+  it('moves chained headings with the following unsplittable paragraph', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article>' +
+      '<p>Intro</p><p class="keep-next">Title</p><p class="keep-next">Subtitle</p>' +
+      '<p class="keep-lines">Answer</p></article></section>';
+    const article = root.querySelector('article');
+    Object.defineProperty(article, 'offsetHeight', {value: 120});
+    let top = 0;
+    article.querySelectorAll('p').forEach((paragraph, index) => {
+      const rect = new DOMRect(0, top, 80, [60, 10, 10, 40][index]);
+      paragraph.getBoundingClientRect = () => rect;
+      top += rect.height;
+    });
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages.map((page) => page.textContent)).toEqual(['Intro', 'TitleSubtitleAnswer']);
+    } finally {
+      root.host.remove();
+    }
+  });
+
   it('reflows saved breaks on sized sheets, honours hard breaks and fills uncached page fields', async () => {
     const zip = wordPackage();
     zip.file(
@@ -606,6 +736,30 @@ describe('Word document layout', () => {
 });
 
 describe('DocxViewerComponent navigation', () => {
+  it('counts a cross-page phrase once and excludes intervening headers and footers', () => {
+    TestBed.configureTestingModule({declarations: [DocxViewerComponent]}).overrideComponent(
+      DocxViewerComponent,
+      {set: {template: '<div #viewport><div #documentContainer></div></div>'}},
+    );
+    const fixture = TestBed.createComponent(DocxViewerComponent);
+    fixture.detectChanges();
+    const viewer = fixture.componentInstance;
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML =
+      '<article><p><span>maps </span>to </p></article><footer><p>7</p></footer>' +
+      '<header><p>Title</p></header><article><p class="continued-paragraph">communicate the</p>' +
+      '<p>maps to </p><p>communicate the</p></article>';
+    viewer['wrapper'] = wrapper;
+    const scroll = vi.fn();
+    wrapper.querySelector('span').scrollIntoView = scroll;
+    viewer.searchDocx('maps to communicate the');
+    expect(viewer.searchMatches).toHaveLength(1);
+    expect(viewer.searchMatches[0].map(String)).toEqual(['maps to ', 'communicate the']);
+    expect(scroll).toHaveBeenCalledOnce();
+    viewer.closeSearch();
+    expect(viewer.searchMatches).toHaveLength(0);
+  });
+
   it('steps through pages sharing the bottom scroll position and resumes tracking manual scroll', () => {
     TestBed.configureTestingModule({declarations: [DocxViewerComponent]}).overrideComponent(
       DocxViewerComponent,

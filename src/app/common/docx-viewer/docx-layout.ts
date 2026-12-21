@@ -36,6 +36,14 @@ export const VIEWER_STYLES = `
   .reading > section.docx > :is(header, footer) { display: none; }
   .reading table { width: 100% !important; table-layout: fixed !important; margin-inline: 0 !important; }
   .reading :is(col, td, th) { width: auto !important; }
+  /* Return anchored photos to the flow when the paper becomes a narrow column.
+     Page offsets and the original dimensions remain intact for page view. */
+  .reading article .floating-picture {
+    display: block !important; position: static !important; width: 100% !important;
+    height: auto !important; line-height: 0;
+  }
+  .reading article .floating-picture > img { max-width: 100%; height: auto !important; }
+  .reading tr.has-floating-picture { height: auto !important; }
   .reading article { column-count: 1 !important; }
   .reading article p { text-align: start; }
   ::highlight(docx-search) { background-color: #ffe066; }
@@ -224,18 +232,43 @@ function fitPictures(block: HTMLElement, height: number): void {
   }
 }
 
-// Absolute drawings do not contribute to a cell's measured height. Account
-// for their actual bottom edge without adding the blank lines under them twice.
-function reserveFloatingPictures(article: HTMLElement): void {
-  for (const image of article.querySelectorAll('td .floating-picture:not(.page-y) > img')) {
+// Reserve space inside cells. For body anchors, keep Word's text overlap but
+// include the bottom of the drawing when deciding where its paragraph fits.
+function reserveFloatingPictures(article: HTMLElement, height: number): Map<HTMLElement, number> {
+  const extents: Map<HTMLElement, number> = new Map();
+  for (const image of article.querySelectorAll<HTMLImageElement>(
+    '.floating-picture:not(.page-y) > img',
+  )) {
     const cell = image.closest('td');
+    if (!cell) {
+      const paragraph = image.closest('p');
+      const top = paragraph.getBoundingClientRect().top;
+      const rect = image.getBoundingClientRect();
+      // Preserve the drawing's size where possible. An offset that would
+      // push it off even a fresh sheet must give way before we shrink it.
+      if (rect.bottom - top > height) {
+        const box = image.parentElement;
+        const offset = Math.max(0, height - rect.height);
+        box.style.top = offset + 'px';
+        if (rect.height > height) {
+          const scale = height / rect.height;
+          image.style.width = image.offsetWidth * scale + 'px';
+          image.style.height = image.offsetHeight * scale + 'px';
+        }
+      }
+      const bottom = image.getBoundingClientRect().bottom - top;
+      extents.set(paragraph, Math.max(extents.get(paragraph) ?? 0, bottom));
+      continue;
+    }
     const row = cell.closest('tr');
     const rect = cell.getBoundingClientRect();
     const extent = image.getBoundingClientRect().bottom - rect.top;
     if (extent > rect.height) {
       row.style.height = extent + 'px';
+      row.classList.add('has-floating-picture');
     }
   }
+  return extents;
 }
 
 // Find the first character on the overflowing line, preserving the original
@@ -389,17 +422,28 @@ function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
   return next;
 }
 
-function pageBlocks(article: HTMLElement): HTMLElement[] {
-  return Array.from(article.children).flatMap((block: HTMLElement) => {
-    if (
-      block instanceof HTMLTableElement &&
-      block.rows.length &&
-      !block.querySelector('[rowspan]')
-    ) {
-      return Array.from(block.rows);
+// A break is safe after the last row touched by any overlapping vertical merge.
+function pageBlocks(article: HTMLElement): {first: HTMLElement; last: HTMLElement}[] {
+  const blocks: {first: HTMLElement; last: HTMLElement}[] = [];
+  for (const block of Array.from(article.children) as HTMLElement[]) {
+    if (!(block instanceof HTMLTableElement) || !block.rows.length) {
+      blocks.push({first: block, last: block});
+      continue;
     }
-    return [block];
-  });
+    const rows = Array.from(block.rows);
+    let start = 0;
+    let end = 0;
+    for (const [index, row] of rows.entries()) {
+      for (const cell of row.cells) {
+        end = Math.max(end, cell.rowSpan ? index + cell.rowSpan - 1 : rows.length - 1);
+      }
+      if (index >= end || index === rows.length - 1) {
+        blocks.push({first: rows[start], last: row});
+        start = index + 1;
+      }
+    }
+  }
+  return blocks;
 }
 
 function splittable(block: HTMLElement): boolean {
@@ -473,8 +517,8 @@ function paginateOverflow(page: HTMLElement): HTMLElement[] {
     return sheets;
   }
   fitIndentedTables(article);
-  reserveFloatingPictures(article);
-  for (const block of pageBlocks(article)) {
+  const floatingExtents = reserveFloatingPictures(article, height);
+  for (const {first: block, last} of pageBlocks(article)) {
     if (
       block instanceof HTMLTableRowElement &&
       block.classList.contains('minimum-row-height') &&
@@ -485,47 +529,53 @@ function paginateOverflow(page: HTMLElement): HTMLElement[] {
       const cell = getComputedStyle(block.cells[0]);
       block.style.height = `calc(${block.style.height} + ${cell.paddingTop} + ${cell.paddingBottom})`;
     }
-    if (splittable(block) && block.querySelector('.inline-picture')) {
+    if (block === last && splittable(block) && block.querySelector('.inline-picture')) {
       fitPictures(block, height);
     }
   }
   // Re-measure the remaining content after each break. First-line indents,
   // table padding and collapsed margins can change on the continuation.
-  while (article.offsetHeight > height + 0.5) {
+  while (article.offsetHeight > height + 0.5 || floatingExtents.size > 0) {
     const bottom = article.getBoundingClientRect().top + height;
     const blocks = pageBlocks(article);
     let first: HTMLElement;
-    let hasContent = false;
-    for (const [index, block] of blocks.entries()) {
+    const placed: HTMLElement[] = [];
+    for (const {first: block, last} of blocks) {
       const rect = block.getBoundingClientRect();
-      if (!rect.height) {
+      const blockBottom = Math.max(
+        last === block ? rect.bottom : last.getBoundingClientRect().bottom,
+        rect.top + (floatingExtents.get(block) ?? 0),
+      );
+      if (blockBottom <= rect.top) {
         continue;
       }
-      if (rect.bottom > bottom) {
+      if (blockBottom > bottom) {
         if (block.matches('p:empty:not([id], [class*="docx-num-"])')) {
           block.remove();
           continue;
         }
         // A floating image stays with its anchor when the row moves.
-        if (splittable(block) && !block.querySelector('.floating-picture:not(.page-y)')) {
+        if (
+          block === last &&
+          splittable(block) &&
+          !block.querySelector('.floating-picture:not(.page-y)')
+        ) {
           first = splitContent(block, bottom);
         }
-        if (!first && hasContent) {
-          first = block;
+        if (!first && placed.length) {
+          // Only move a heading when none of the following content fits.
+          // Keep the whole chain unless it already starts on a fresh sheet.
+          let start = placed.length;
+          while (start && placed[start - 1].classList.contains('keep-next')) {
+            start--;
+          }
+          first = start > 0 && start < placed.length ? placed[start] : block;
         }
         if (first) {
           break;
         }
       }
-      if (
-        hasContent &&
-        block.classList.contains('keep-next') &&
-        blocks[index + 1]?.getBoundingClientRect().top + rect.height > bottom
-      ) {
-        first = block;
-        break;
-      }
-      hasContent = true;
+      placed.push(block);
     }
     if (!first) {
       break;
@@ -563,6 +613,7 @@ export function layoutPages(root: ShadowRoot, firstPage: number): HTMLElement[] 
   preparePictures(root);
   setLineMetrics(root);
   const pages: HTMLElement[] = [];
+  let pageNumber = firstPage;
   let first: HTMLElement;
   let even: HTMLElement;
   for (const page of root.querySelectorAll<HTMLElement>('section.docx')) {
@@ -576,20 +627,24 @@ export function layoutPages(root: ShadowRoot, firstPage: number): HTMLElement[] 
       page.remove();
       continue;
     }
+    if (page.dataset.pageStart !== undefined) {
+      pageNumber = Number(page.dataset.pageStart);
+    }
     for (const sheet of paginateOverflow(page)) {
-      const template = first ?? (pages.length % 2 === 1 ? even : undefined);
+      const template = first ?? (pageNumber % 2 === 0 ? even : undefined);
       if (template) {
         applyHeaderFooter(sheet, template);
       }
       first = undefined;
+      for (const field of sheet.querySelectorAll('.docx-field-page')) {
+        field.textContent = String(pageNumber);
+      }
+      pageNumber++;
       pages.push(sheet);
     }
   }
   for (const [index, page] of pages.entries()) {
     page.setAttribute('aria-label', `Page ${index + 1} of ${pages.length}`);
-    for (const field of page.querySelectorAll('.docx-field-page')) {
-      field.textContent = String(firstPage + index);
-    }
     for (const field of page.querySelectorAll('.docx-field-numpages')) {
       field.textContent = String(pages.length);
     }

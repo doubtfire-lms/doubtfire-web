@@ -307,17 +307,12 @@ function restorePageBreaks(body: WordNode): void {
 // docx-preview chooses a single header/footer pair before we know how many
 // sheets each section needs. Render the alternatives on temporary sheets so
 // their relationships, margins and sanitisation follow the normal path.
-function prepareHeaderFooterVariants(doc: WordDocument): void {
+function prepareSections(doc: WordDocument) {
   const body = doc.documentPart.body;
   const settings = doc.settingsPart?.settings;
   const alternating = settings?.evenAndOddHeaders;
-  if (
-    !alternating &&
-    !body.props?.titlePage &&
-    !body.children.some((node) => node.sectionProps?.titlePage)
-  ) {
-    return;
-  }
+  const restarts: Map<string, number> = new Map();
+  let firstPage = 1;
   if (alternating) {
     settings.evenAndOddHeaders = false;
   }
@@ -331,6 +326,16 @@ function prepareHeaderFooterVariants(doc: WordDocument): void {
     const props = index === body.children.length ? body.props : body.children[index].sectionProps;
     if (!props) {
       continue;
+    }
+    // The body properties describe the final section. Earlier sections end
+    // with a paragraph carrying their own properties.
+    if (start === 0) {
+      firstPage = props.pageNumber?.start ?? 1;
+    } else if (props.pageNumber?.start != null && body.children[start]) {
+      const marker = 'docx-section-' + start;
+      const block = body.children[start];
+      block.className = (block.className ?? '') + ' ' + marker;
+      restarts.set(marker, props.pageNumber.start);
     }
     for (const ref of props.headerRefs ?? []) {
       headers.set(ref.type, ref);
@@ -367,6 +372,7 @@ function prepareHeaderFooterVariants(doc: WordDocument): void {
     }
   }
   body.children = blocks;
+  return {firstPage, restarts};
 }
 
 // Repeated headers/footers otherwise display the cached result (often "1")
@@ -476,7 +482,7 @@ export async function renderWordDocument(blob: Blob) {
   const body = doc.documentPart.body;
   restoreFormatting(doc.documentPart, body);
   preparePagination(doc);
-  prepareHeaderFooterVariants(doc);
+  const {firstPage, restarts} = prepareSections(doc);
   for (const part of doc.parts) {
     if (part.rootElement?.type === 'header' || part.rootElement?.type === 'footer') {
       restoreFormatting(part, part.rootElement);
@@ -487,5 +493,12 @@ export async function renderWordDocument(blob: Blob) {
   const [nodes, fonts] = await Promise.all([renderDocument(doc, options), embeddedFonts(doc)]);
   const rendered = document.createElement('div');
   rendered.append(...nodes);
-  return {rendered, fonts, firstPage: body.props?.pageNumber?.start ?? 1};
+  // A hard break can duplicate the marked block. Only its first sheet restarts.
+  for (const [marker, start] of restarts) {
+    const page = rendered.querySelector('article > .' + marker)?.closest('section');
+    if (page) {
+      page.dataset.pageStart = String(start);
+    }
+  }
+  return {rendered, fonts, firstPage};
 }
