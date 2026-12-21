@@ -84,6 +84,84 @@ async function maliciousDocument(): Promise<Blob> {
 }
 
 describe('Word document layout', () => {
+  it.each([
+    ['math', '<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>'],
+    ['svg', '<svg><text>A</text><text>B</text></svg>'],
+  ])('moves an overflowing %s intact without splitting its internal text', (tag, markup) => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article>' +
+      '<p>Intro</p><p>Before<span>' +
+      markup +
+      '</span>After</p></article></section>';
+    const article = root.querySelector('article');
+    const graphic = article.querySelector(tag);
+    Object.defineProperty(article, 'offsetHeight', {value: 130});
+    article.firstElementChild.getBoundingClientRect = () => new DOMRect(0, 0, 80, 60);
+    article.lastElementChild.getBoundingClientRect = () => new DOMRect(0, 60, 80, 70);
+    graphic.getBoundingClientRect = () => new DOMRect(0, 80, 40, 50);
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages[0].textContent).toBe('IntroBefore');
+      expect(pages[1].querySelector(tag)).toBe(graphic);
+      expect(pages[1].textContent).toBe(graphic.textContent + 'After');
+      expect(root.querySelectorAll(tag)).toHaveLength(1);
+    } finally {
+      root.host.remove();
+    }
+  });
+
+  it('moves saved breaks before a connected group of vertical merges only once', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}"><w:body><w:tbl>
+        <w:tr><w:tc><w:p><w:r><w:t>Intro</w:t></w:r></w:p></w:tc></w:tr>
+        <w:tr>
+          <w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc>
+          <w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>
+          <w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr>
+            <w:p><w:r><w:lastRenderedPageBreak/><w:t>C</w:t></w:r></w:p>
+          </w:tc>
+        </w:tr>
+        <w:tr>
+          <w:tc><w:p><w:r><w:lastRenderedPageBreak/><w:t>D</w:t></w:r></w:p></w:tc>
+          <w:tc><w:tcPr><w:vMerge w:val="continue"/></w:tcPr><w:p/></w:tc>
+        </w:tr>
+      </w:tbl><w:sectPr/></w:body></w:document>`,
+    );
+    const {rendered} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    const pages = rendered.querySelectorAll('article');
+    expect(Array.from(pages, (page) => page.textContent)).toEqual(['Intro', 'ABCD']);
+    expect(pages[1].querySelectorAll('td[rowspan="2"]')).toHaveLength(2);
+    expect(pages[1].querySelectorAll('tr')).toHaveLength(3);
+  });
+
+  it('marks only the second half of a saved run split and leaves manual breaks alone', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}"><w:body>
+        <w:p><w:r><w:t>One</w:t><w:lastRenderedPageBreak/><w:t>Two</w:t></w:r></w:p>
+        <w:p><w:r><w:t>Three</w:t><w:br w:type="page"/><w:t>Four</w:t></w:r></w:p>
+        <w:sectPr/>
+      </w:body></w:document>`,
+    );
+    const {rendered} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    expect(Array.from(rendered.querySelectorAll('article'), (page) => page.textContent)).toEqual([
+      'One',
+      'TwoThree',
+      'Four',
+    ]);
+    expect(
+      Array.from(rendered.querySelectorAll('p.continued-paragraph'), (p) => p.textContent),
+    ).toEqual(['Two']);
+  });
+
   it('constrains floating pictures only in reading view and preserves their paper dimensions', () => {
     // jsdom only computes styles for stylesheets attached to the document.
     const styles = document.createElement('style');
@@ -736,6 +814,43 @@ describe('Word document layout', () => {
 });
 
 describe('DocxViewerComponent navigation', () => {
+  it('joins multiple page fragments in reading view and restores the same runs on return', () => {
+    TestBed.configureTestingModule({declarations: [DocxViewerComponent]}).overrideComponent(
+      DocxViewerComponent,
+      {set: {template: '<div #viewport><div #documentContainer></div></div>'}},
+    );
+    const fixture = TestBed.createComponent(DocxViewerComponent);
+    fixture.detectChanges();
+    const viewer = fixture.componentInstance;
+    const viewport = fixture.nativeElement.firstElementChild as HTMLElement;
+    viewport.style.padding = '0';
+    Object.defineProperty(viewport, 'clientWidth', {value: 400});
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML =
+      '<section><article><p>First </p></article><ol><li><p>Note</p></li></ol></section>' +
+      '<section><header><p>Heading</p></header><article><p class="continued-paragraph"><a href="#end">linked</a></p></article></section>' +
+      '<section><article><p class="continued-paragraph"> words</p><p>Next</p></article></section>';
+    const original = wrapper.innerHTML;
+    const link = wrapper.querySelector('a');
+    viewer['wrapper'] = wrapper;
+    viewer['paperWidth'] = 800;
+    viewer['pages'] = Array.from(wrapper.querySelectorAll('section'));
+    viewer.pageCount = 3;
+    viewer.useReadingView = true;
+    viewer.setZoom();
+    viewer.setZoom(1.2);
+    expect(wrapper.querySelector('article p').textContent).toBe('First linked words');
+    expect(wrapper.querySelector('article p a')).toBe(link);
+    expect(wrapper.querySelector('ol').textContent).toBe('Note');
+    expect(wrapper.querySelector('section:last-child article p:last-child').textContent).toBe(
+      'Next',
+    );
+    viewer.useReadingView = false;
+    viewer.setZoom();
+    expect(wrapper.innerHTML).toBe(original);
+    expect(wrapper.querySelector('.continued-paragraph a')).toBe(link);
+  });
+
   it('counts a cross-page phrase once and excludes intervening headers and footers', () => {
     TestBed.configureTestingModule({declarations: [DocxViewerComponent]}).overrideComponent(
       DocxViewerComponent,

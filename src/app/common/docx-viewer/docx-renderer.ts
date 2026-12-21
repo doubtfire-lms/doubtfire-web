@@ -24,6 +24,7 @@ interface WordNode {
   pageBreakBefore?: boolean;
   keepLines?: boolean;
   keepNext?: boolean;
+  verticalMerge?: 'restart' | 'continue';
   styleName?: string;
   sectionProps?: SectionProperties;
   className?: string;
@@ -256,20 +257,31 @@ function restorePageBreaks(body: WordNode): void {
   for (const block of body.children) {
     const rows = block.type === 'table' ? block.children : [block];
     let firstRow = 0;
+    let groupStart = 0;
+    let groupAtPageStart = atPageStart;
     for (const [index, row] of rows.entries()) {
+      // Any continuation connects this row to the previous one, including
+      // overlapping merges that start in different columns.
+      if (
+        block.type === 'table' &&
+        !row.children.some((cell) => cell.verticalMerge === 'continue')
+      ) {
+        groupStart = index;
+        groupAtPageStart = atPageStart;
+      }
       let atStart = true;
-      let run: WordNode;
       for (const item of descendants(row)) {
-        if (item.type === 'run') {
-          run = item;
-        }
         if (item.break === 'lastRenderedPageBreak') {
           if (atStart && !atPageStart && !block.pageBreakBefore) {
             if (block.type === 'table') {
-              if (index > firstRow) {
-                blocks.push({...block, children: rows.slice(firstRow, index)});
-                firstRow = index;
+              if (groupAtPageStart) {
+                continue;
               }
+              if (groupStart > firstRow) {
+                blocks.push({...block, children: rows.slice(firstRow, groupStart)});
+                firstRow = groupStart;
+              }
+              groupAtPageStart = true;
               blocks.push({
                 type: 'paragraph',
                 pageBreakBefore: true,
@@ -281,9 +293,13 @@ function restorePageBreaks(body: WordNode): void {
             }
             atPageStart = true;
           } else if (!atStart && block.type === 'paragraph' && !atPageStart) {
-            item.break = 'page';
-            if (run) {
-              run.className = 'continued-run';
+            // docx-preview splits once per paragraph and copies its class to
+            // both halves. Preserve an explicit break in preference to a hint.
+            if (
+              !block.children.some((run) => run.children?.some((child) => child.break === 'page'))
+            ) {
+              item.break = 'page';
+              block.className = (block.className ?? '') + ' docx-saved-split-' + blocks.length;
             }
             atPageStart = true;
           }
@@ -493,6 +509,19 @@ export async function renderWordDocument(blob: Blob) {
   const [nodes, fonts] = await Promise.all([renderDocument(doc, options), embeddedFonts(doc)]);
   const rendered = document.createElement('div');
   rendered.append(...nodes);
+  // Only the second half is a continuation, even when both halves came
+  // from the same run. Use the same marker as the measured page breaks.
+  const splits: Set<string> = new Set();
+  for (const paragraph of rendered.querySelectorAll('article > p[class*="docx-saved-split-"]')) {
+    const marker = Array.from(paragraph.classList).find((name) =>
+      name.startsWith('docx-saved-split-'),
+    );
+    if (splits.has(marker)) {
+      paragraph.classList.add('continued-paragraph');
+    }
+    splits.add(marker);
+    paragraph.classList.remove(marker);
+  }
   // A hard break can duplicate the marked block. Only its first sheet restarts.
   for (const [marker, start] of restarts) {
     const page = rendered.querySelector('article > .' + marker)?.closest('section');

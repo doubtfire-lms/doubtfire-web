@@ -21,8 +21,8 @@ export const VIEWER_STYLES = `
   .docx p[class*="docx-num-"]::before {
     display: inline-block; min-width: 1.5em; text-align: left; text-indent: 0;
   }
-  .docx p:is(.continued-paragraph, :has(> .continued-run:first-child)) { margin-top: 0; text-indent: 0; }
-  .docx p:is(.continued-paragraph, :has(> .continued-run:first-child))::before { content: none; }
+  .docx p.continued-paragraph { margin-top: 0; text-indent: 0; }
+  .docx p.continued-paragraph::before { content: none; }
   .docx a[href] { cursor: pointer; }
   .docx a[href]:hover { text-decoration: underline; }
   .docx td { overflow-wrap: anywhere; }
@@ -44,6 +44,8 @@ export const VIEWER_STYLES = `
   }
   .reading article .floating-picture > img { max-width: 100%; height: auto !important; }
   .reading tr.has-floating-picture { height: auto !important; }
+  .reading p.continued-paragraph:empty,
+  .reading tr:has(> td:only-child > p.continued-paragraph:only-child:empty) { display: none !important; }
   .reading article { column-count: 1 !important; }
   .reading article p { text-align: start; }
   ::highlight(docx-search) { background-color: #ffe066; }
@@ -330,6 +332,8 @@ function cellBottom(cell: HTMLTableCellElement, bottom: number): number {
   );
 }
 
+const atomicContent = '.inline-picture, math, svg';
+
 // A one-cell row may hold several paragraphs or a sequence of photos in
 // one run. Split at an actual line boundary, never through a drawing.
 function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
@@ -346,13 +350,13 @@ function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
   for (const paragraph of paragraphs) {
     if (
       paragraph.getBoundingClientRect().bottom <= bottom &&
-      !paragraph.querySelector('.inline-picture')
+      !paragraph.querySelector(atomicContent)
     ) {
       continue;
     }
     const limit = paragraphLimit(
       paragraph,
-      cell && !paragraph.querySelector('.inline-picture') ? bottom + 1 : bottom,
+      cell && !paragraph.querySelector(atomicContent) ? bottom + 1 : bottom,
     );
     if (!cell && limit === -Infinity) {
       return null;
@@ -365,6 +369,14 @@ function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
     const walker = document.createTreeWalker(
       paragraph,
       NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+      {
+        // Measure the entire equation or drawing. Its internal text may be
+        // above or below the line, as in the denominator of a fraction.
+        acceptNode: (node) =>
+          node.parentElement?.matches(atomicContent)
+            ? NodeFilter.FILTER_REJECT
+            : NodeFilter.FILTER_ACCEPT,
+      },
     );
     let node: Node;
     while ((node = walker.nextNode())) {
@@ -375,8 +387,8 @@ function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
         }
         tail.setStart(node, offset);
       } else if (
-        node instanceof HTMLElement &&
-        node.matches('.inline-picture, br') &&
+        node instanceof Element &&
+        node.matches(atomicContent + ', br') &&
         node.getBoundingClientRect().bottom > limit
       ) {
         tail.setStartBefore(node);
@@ -387,7 +399,7 @@ function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
       prefix.selectNodeContents(paragraph);
       prefix.setEnd(tail.startContainer, tail.startOffset);
       const fragment = prefix.cloneContents();
-      continued = !!fragment.textContent.trim() || !!fragment.querySelector('.inline-picture');
+      continued = !!fragment.textContent.trim() || !!fragment.querySelector(atomicContent);
       if (!continued) {
         if (!cell) {
           return null;

@@ -21,7 +21,7 @@ const CURRENT_SEARCH_HIGHLIGHT = 'docx-search-current';
 
 // Group only fragments produced by pagination. Headers and footers can sit
 // between them in the DOM, so each fragment needs its own highlight range.
-function searchParagraphs(wrapper: HTMLElement, reading: boolean): HTMLParagraphElement[][] {
+function groupParagraphs(wrapper: HTMLElement, reading: boolean): HTMLParagraphElement[][] {
   const groups: HTMLParagraphElement[][] = [];
   let body: HTMLParagraphElement[];
   for (const paragraph of wrapper.querySelectorAll('p')) {
@@ -29,6 +29,9 @@ function searchParagraphs(wrapper: HTMLElement, reading: boolean): HTMLParagraph
       if (!reading) {
         groups.push([paragraph]);
       }
+    } else if (!paragraph.closest('article')) {
+      // Page notes may also appear between two halves of a body paragraph.
+      groups.push([paragraph]);
     } else if (body && paragraph.classList.contains('continued-paragraph')) {
       body.push(paragraph);
     } else {
@@ -37,6 +40,24 @@ function searchParagraphs(wrapper: HTMLElement, reading: boolean): HTMLParagraph
     }
   }
   return groups;
+}
+
+// Move the original runs so bookmarks, links and drawings stay live. Keep
+// the empty page fragments as insertion points for switching back to paper.
+function joinReadingParagraphs(wrapper: HTMLElement): () => void {
+  const moved: {fragment: HTMLParagraphElement; nodes: ChildNode[]}[] = [];
+  for (const [first, ...rest] of groupParagraphs(wrapper, true)) {
+    for (const fragment of rest) {
+      const nodes = Array.from(fragment.childNodes);
+      first.append(...nodes);
+      moved.push({fragment, nodes});
+    }
+  }
+  return () => {
+    for (const {fragment, nodes} of moved) {
+      fragment.append(...nodes);
+    }
+  };
 }
 
 function paragraphMatches(fragments: HTMLParagraphElement[], pattern: RegExp): Range[][] {
@@ -120,6 +141,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
   private resizeObserver?: ResizeObserver;
   private paperWidth = 0;
   private wrapper?: HTMLElement;
+  private restorePageFragments?: () => void;
   private firstPage = 1;
   private currentSearchMatch: Range[] = [];
   private readonly handleDocumentClick = (event: MouseEvent): void => {
@@ -205,6 +227,12 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
         : Math.min(available / this.paperWidth, this.ZOOM_MAX);
     }
 
+    if (this.useReadingView) {
+      this.restorePageFragments ??= joinReadingParagraphs(this.wrapper);
+    } else if (this.restorePageFragments) {
+      this.restorePageFragments();
+      this.restorePageFragments = undefined;
+    }
     this.wrapper.classList.toggle('reading', this.useReadingView);
     if (this.useReadingView) {
       canvas.style.width = '100%';
@@ -288,7 +316,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     // Word frequently splits one word into multiple runs for formatting,
     // proofing, or edit history. Match across runs within each paragraph.
     const pattern = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu');
-    this.searchMatches = searchParagraphs(this.wrapper, this.useReadingView).flatMap((fragments) =>
+    this.searchMatches = groupParagraphs(this.wrapper, this.useReadingView).flatMap((fragments) =>
       paragraphMatches(fragments, pattern),
     );
     const registry = this.highlightRegistry();
@@ -337,6 +365,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
   public ngOnDestroy(): void {
     this.renderToken++;
     this.resizeObserver?.disconnect();
+    this.restorePageFragments = undefined;
     this.releaseFonts();
     this.clearSearchHighlights();
     this.documentRoot?.removeEventListener('click', this.handleDocumentClick);
@@ -477,6 +506,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
     this.releaseFonts();
     this.pages = [];
     this.wrapper = undefined;
+    this.restorePageFragments = undefined;
     this.pageCount = 0;
     this.pageNumber = 1;
     this.selectedScrollTop = undefined;
@@ -514,6 +544,7 @@ export class DocxViewerComponent implements AfterViewInit, OnChanges, OnDestroy,
       if (token === this.renderToken) {
         this.releaseFonts();
         this.wrapper = undefined;
+        this.restorePageFragments = undefined;
         this.pages = [];
         this.pageCount = 0;
         root.replaceChildren();
