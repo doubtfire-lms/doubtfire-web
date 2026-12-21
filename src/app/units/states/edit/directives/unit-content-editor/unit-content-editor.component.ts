@@ -5,9 +5,12 @@ import {finalize} from 'rxjs/operators';
 import {TaskDefinition} from 'src/app/api/models/doubtfire-model';
 import {GradeDefinition, Unit} from 'src/app/api/models/unit';
 import {
+  ContentRoute,
   UnitContentContextType,
   UnitContentLink,
   UnitContentSite,
+  defaultTaskSheetRoute,
+  normalizeContentRoute,
 } from 'src/app/api/models/unit-content-link';
 import {UnitContentLinkService} from 'src/app/api/services/unit-content-link.service';
 import {UnitContentSiteService} from 'src/app/api/services/unit-content-site.service';
@@ -16,12 +19,7 @@ import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal
 import {AlertService} from 'src/app/common/services/alert.service';
 import {UnitContentViewerComponent} from 'src/app/projects/states/content/unit-content-viewer.component';
 
-interface ContentRouteSnapshot {
-  route: string;
-  unitContentSiteId: number | null;
-}
-
-interface ContentRouteRow extends ContentRouteSnapshot {
+interface ContentRouteRow extends ContentRoute {
   contextKey: string;
   contextType: UnitContentContextType;
   defaultRoute: string;
@@ -90,7 +88,7 @@ export class UnitContentEditorComponent implements OnInit {
     },
   ];
 
-  private savedRouteSnapshots: Map<string, ContentRouteSnapshot> = new Map();
+  private savedRouteSnapshots: Map<string, ContentRoute> = new Map();
 
   constructor(
     private dialog: MatDialog,
@@ -152,6 +150,7 @@ export class UnitContentEditorComponent implements OnInit {
     this.unitContentSiteService.deleteForUnit(this.unit, site).subscribe({
       next: () => {
         this.alerts.success('Content site deleted', 2000);
+        this.unit.unitContentLinkCache.clear();
         this.loadContentManagement(true);
       },
       error: (error) => this.alerts.error(`Failed to delete content site: ${error}`, 6000),
@@ -324,7 +323,7 @@ export class UnitContentEditorComponent implements OnInit {
       return true;
     }
 
-    return this.filePathsForRow(row).includes(this.normalizedRoute(row.route));
+    return this.filePathsForRow(row).includes(normalizeContentRoute(row.route));
   }
 
   public routeHasUnsavedChanges(row: ContentRouteRow): boolean {
@@ -340,7 +339,7 @@ export class UnitContentEditorComponent implements OnInit {
 
     return (
       savedRoute.unitContentSiteId !== row.unitContentSiteId ||
-      this.normalizedRoute(savedRoute.route) !== this.normalizedRoute(row.route)
+      normalizeContentRoute(savedRoute.route) !== normalizeContentRoute(row.route)
     );
   }
 
@@ -365,17 +364,11 @@ export class UnitContentEditorComponent implements OnInit {
   private openPreview(contentRoute: string, contentSiteId: number): void {
     const contentVersion = this.sites.find((site) => site.id === contentSiteId)?.contentVersion;
 
-    this.dialog.open(UnitContentViewerComponent, {
-      data: {
-        contentRoute,
-        contentSiteId,
-        contentVersion,
-        unit: this.unit,
-      },
-      height: '90vh',
-      maxWidth: 'calc(100vw - 32px)',
-      panelClass: 'overflow-hidden',
-      width: 'calc(100vw - 32px)',
+    UnitContentViewerComponent.openPreview(this.dialog, {
+      contentRoute,
+      contentSiteId,
+      contentVersion,
+      unit: this.unit,
     });
   }
 
@@ -391,23 +384,51 @@ export class UnitContentEditorComponent implements OnInit {
         next: ({sites, links}) => {
           this.sites = sites;
           this.unit.hasMainContentSite = sites.some((site) => site.isMain);
-          this.routeSections = this.buildRouteSections(links);
+          const byContext = new Map(
+            links.map((link) => [this.routeId(link.contextType, link.contextKey), link]),
+          );
+          this.syncTaskLinks(byContext);
+          this.routeSections = this.buildRouteSections(byContext);
           this.savedRouteSnapshots = this.snapshotRoutes(this.allRouteRows);
         },
         error: (error) => this.alerts.error(`Failed to load unit content: ${error}`, 6000),
       });
   }
 
-  private buildRouteSections(savedLinks: UnitContentLink[] = []): ContentRouteSection[] {
-    return this.routeSectionDefinitions.map((definition) => ({
-      id: definition.id,
-      title: definition.title,
-      subtitle: definition.subtitle,
-      valueLabel: definition.valueLabel,
-      rows: definition
-        .buildRows(this.unit)
-        .map((row) => this.applySavedContentLink(row, savedLinks)),
-    }));
+  // The task editor uses the same unit instance when switching admin tabs.
+  private syncTaskLinks(byContext: Map<string, UnitContentLink>): void {
+    for (const task of this.unit.taskDefinitions) {
+      if (task.moduleTaskDefinitionId) {
+        continue;
+      }
+      const key = this.taskKey(task);
+      task.contentLink = byContext.get(this.routeId('task_definition', key));
+      task.taskResourceLink = byContext.get(this.routeId('task_definition_resource', key));
+      task.hasTaskResources =
+        task.hasUploadedTaskResources ||
+        !!task.taskResourceLink?.site?.filePaths?.includes(task.taskResourceLink.route);
+    }
+  }
+
+  private taskKey(task: TaskDefinition): string {
+    // A draft abbreviation in the task editor does not move links until the task is saved.
+    return task.originalJson?.abbreviation ?? task.abbreviation;
+  }
+
+  private buildRouteSections(
+    savedLinks: Map<string, UnitContentLink> = new Map(),
+  ): ContentRouteSection[] {
+    return this.routeSectionDefinitions
+      .filter((definition) => !this.unit.learningModule || definition.id !== 'grades')
+      .map((definition) => ({
+        id: definition.id,
+        title: definition.title,
+        subtitle: definition.subtitle,
+        valueLabel: definition.valueLabel,
+        rows: definition
+          .buildRows(this.unit)
+          .map((row) => this.applySavedContentLink(row, savedLinks)),
+      }));
   }
 
   private gradeRouteRows(unit: Unit): ContentRouteRow[] {
@@ -436,29 +457,33 @@ export class UnitContentEditorComponent implements OnInit {
   }
 
   private taskSheetRouteRows(unit: Unit): ContentRouteRow[] {
-    return unit.taskDefinitions.map((taskDefinition: TaskDefinition) =>
-      this.contentRouteRow({
-        label: `${taskDefinition.abbreviation} ${taskDefinition.name}`,
-        description: 'Task sheet replacement content.',
-        contextType: 'task_definition',
-        contextKey: taskDefinition.abbreviation,
-        defaultRoute: `/tasks/${taskDefinition.abbreviation}`,
-        valueKind: 'route',
-      }),
-    );
+    return unit.taskDefinitions
+      .filter((task) => !task.moduleTaskDefinitionId)
+      .map((taskDefinition: TaskDefinition) =>
+        this.contentRouteRow({
+          label: `${this.taskKey(taskDefinition)} ${taskDefinition.name}`,
+          description: 'Task sheet replacement content.',
+          contextType: 'task_definition',
+          contextKey: this.taskKey(taskDefinition),
+          defaultRoute: defaultTaskSheetRoute(this.taskKey(taskDefinition)),
+          valueKind: 'route',
+        }),
+      );
   }
 
   private taskResourceRows(unit: Unit): ContentRouteRow[] {
-    return unit.taskDefinitions.map((taskDefinition: TaskDefinition) =>
-      this.contentRouteRow({
-        label: `${taskDefinition.abbreviation} ${taskDefinition.name}`,
-        description: 'Task resource replacement file.',
-        contextType: 'task_definition_resource',
-        contextKey: taskDefinition.abbreviation,
-        defaultRoute: '',
-        valueKind: 'file',
-      }),
-    );
+    return unit.taskDefinitions
+      .filter((task) => !task.moduleTaskDefinitionId)
+      .map((taskDefinition: TaskDefinition) =>
+        this.contentRouteRow({
+          label: `${this.taskKey(taskDefinition)} ${taskDefinition.name}`,
+          description: 'Task resource replacement file.',
+          contextType: 'task_definition_resource',
+          contextKey: this.taskKey(taskDefinition),
+          defaultRoute: '',
+          valueKind: 'file',
+        }),
+      );
   }
 
   private contentRouteRow(params: {
@@ -479,12 +504,9 @@ export class UnitContentEditorComponent implements OnInit {
 
   private applySavedContentLink(
     row: ContentRouteRow,
-    savedLinks: UnitContentLink[],
+    savedLinks: Map<string, UnitContentLink>,
   ): ContentRouteRow {
-    const link = savedLinks.find(
-      (candidate) =>
-        candidate.contextType === row.contextType && candidate.contextKey === row.contextKey,
-    );
+    const link = savedLinks.get(row.id);
 
     if (!link) {
       return row;
@@ -503,12 +525,12 @@ export class UnitContentEditorComponent implements OnInit {
     link.contextType = row.contextType;
     link.contextKey = row.contextKey;
     link.unitContentSiteId = row.unitContentSiteId;
-    link.route = this.normalizedRoute(row.route || row.defaultRoute);
+    link.route = normalizeContentRoute(row.route || row.defaultRoute);
 
     return link;
   }
 
-  private snapshotRoutes(rows: ContentRouteRow[]): Map<string, ContentRouteSnapshot> {
+  private snapshotRoutes(rows: ContentRouteRow[]): Map<string, ContentRoute> {
     return new Map(
       rows.map((row) => [
         row.id,
@@ -521,10 +543,6 @@ export class UnitContentEditorComponent implements OnInit {
   }
 
   private routeId(contextType: UnitContentContextType, contextKey: string): string {
-    return `${contextType}:${contextKey}`;
-  }
-
-  private normalizedRoute(route: string): string {
-    return `/${(route ?? '').replace(/^\/+|\/+$/g, '')}`;
+    return `${contextType}:${contextKey.toLowerCase()}`;
   }
 }

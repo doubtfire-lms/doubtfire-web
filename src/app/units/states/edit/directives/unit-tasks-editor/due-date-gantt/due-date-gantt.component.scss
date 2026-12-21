@@ -1,0 +1,42 @@
+@reference 'tailwindcss';
+
+// Worktile renders these elements inside its own components.
+:host ::ng-deep {
+  .column-resize-handle,
+  .table-resize-handle,
+  .gantt-calendar-today-overlay {
+    @apply hidden;
+  }
+
+  .gantt-scrollbar .h-100 {
+    @apply h-full!;
+  }
+
+  .gantt-bar {
+    @apply top-1.25! bg-transparent!;
+  }
+
+  .gantt-bar-active {
+    @apply z-3!;
+  }
+
+  // The snapped position already includes the drag distance.
+  .gantt-bar-draggable-drag,
+  .handle {
+    @apply transform-none!;
+  }
+
+  // Centre the grips on the first and last dates. Keep both reachable on short tasks.
+  .gantt-bar-layer {
+    @apply pointer-events-none -top-px! left-1/2! z-2! h-6! min-w-9 -translate-x-1/2;
+    width: calc(100% - var(--day-width) + 14px) !important;
+  }
+
+  .drag-handles {
+    @apply top-0! h-full! bg-transparent! shadow-none!;
+  }
+
+  .handle {
+    @apply pointer-events-auto w-3.5! rounded-sm bg-white shadow-sm;
+  }
+}

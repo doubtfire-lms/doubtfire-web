@@ -69,6 +69,7 @@ export class LmsIntegrationService extends EntityService<LmsIntegration> {
     this.mapping.mapAllKeysToJsonExcept(
       'id',
       'source',
+      'sendGradeRationale',
       'validated',
       'validatedAt',
       'autoSyncFailingSince',
@@ -88,13 +89,19 @@ export class LmsIntegrationService extends EntityService<LmsIntegration> {
 
   public getOverview(unit: Unit): Observable<LmsOverview> {
     return this.http
-      .get<{link: LmsLink | null; link_error: string | null; integration: object}>(
-        `${this.url}/${unit.id}/lms`,
-      )
+      .get<{
+        link: LmsLink | null;
+        link_error: string | null;
+        can_manage: boolean;
+        grade_rationale_enabled?: boolean;
+        integration: object;
+      }>(`${this.url}/${unit.id}/lms`)
       .pipe(
         map((response) => ({
           link: response.link,
           linkError: response.link_error,
+          canManage: response.can_manage === true,
+          gradeRationaleEnabled: response.grade_rationale_enabled !== false,
           integration: this.buildInstance(response.integration, {constructorParams: unit}),
         })),
       );

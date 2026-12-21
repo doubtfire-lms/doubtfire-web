@@ -46,6 +46,17 @@ describe('TaskSkillsCardComponent', () => {
     expect(render([], []).querySelector('mat-card')).toBeNull();
   });
 
+  it('shows shared evidence on the module dashboard without a teaching unit link', () => {
+    fixture.componentRef.setInput('projectId', null);
+    const card = render(
+      [base],
+      [Object.assign(new SkillEvidence(), base, {endorsedAt: reviewed})],
+      'complete',
+    );
+    expect(card.textContent).toContain('Awarded');
+    expect(card.querySelector('a')).toBeNull();
+  });
+
   it('changes one mapped level from grey to blue to green without duplicating it', () => {
     const card = render([base], [], 'not_started');
     expect(card.querySelector('.skill-evidence-stamp--mapped')).toBeTruthy();

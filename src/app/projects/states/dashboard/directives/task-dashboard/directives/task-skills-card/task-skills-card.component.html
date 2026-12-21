@@ -2,10 +2,12 @@
   <mat-card appearance="outlined" class="p-4">
     <div class="flex flex-wrap items-center justify-between gap-x-3">
       <mat-card-title class="f-card-title">Task Skills</mat-card-title>
-      <a mat-button [routerLink]="['/projects', projectId(), 'skills']">
-        Skills in this unit
-        <mat-icon iconPositionEnd>arrow_forward</mat-icon>
-      </a>
+      @if (projectId()) {
+        <a mat-button [routerLink]="['/projects', projectId(), 'skills']">
+          Skills in this unit
+          <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+        </a>
+      }
     </div>
     <mat-card-subtitle>
       These are the skills you can earn by completing this task. Your tutor must sign off on any

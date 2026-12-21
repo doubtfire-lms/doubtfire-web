@@ -2,6 +2,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {SimpleChange} from '@angular/core';
 import {of} from 'rxjs';
 import {Unit} from 'src/app/api/models/doubtfire-model';
+import {UnitContentLink, UnitContentSite} from 'src/app/api/models/unit-content-link';
 import {UnitContentViewerComponent} from './unit-content-viewer.component';
 
 describe('UnitContentViewerComponent', () => {
@@ -50,6 +51,28 @@ describe('UnitContentViewerComponent', () => {
     );
 
     expect(route?.path).toBe('/Course Worksheet.docx');
+  });
+
+  it('uses the module site URL while retaining the teaching unit context', async () => {
+    const moduleUnitId = 44;
+    component.unit = {id: unitId, myRole: 'Tutor'} as Unit;
+    component.contentLink = Object.assign(new UnitContentLink(component.unit), {
+      route: '/tasks/intro',
+      unitContentSiteId: siteId,
+      site: new UnitContentSite({id: siteId, unitId: moduleUnitId, contentVersion}),
+    });
+    component.ngOnInit();
+
+    const viewer = component as unknown as {
+      contentUrl: (unitId: number, route: string) => Promise<string>;
+      currentUnitId: number;
+      routeFromHref: (href: string) => {path: string} | undefined;
+    };
+    const prefix = `/api/units/${moduleUnitId}/content/sites/${siteId}/files/v/${contentVersion}`;
+
+    expect(viewer.currentUnitId).toBe(unitId);
+    expect(await viewer.contentUrl(unitId, '/tasks/intro')).toContain(`${prefix}/tasks/intro`);
+    expect(viewer.routeFromHref(`${prefix}/tasks/next`)?.path).toBe('/tasks/next');
   });
 
   it('scrolls to a fragment link instead of reloading the document', () => {

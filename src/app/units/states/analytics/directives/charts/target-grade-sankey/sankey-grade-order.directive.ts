@@ -1,6 +1,6 @@
 import {SankeyComponent} from '@glitchtip/ng-charts';
 import {area, curveBumpX} from 'd3';
-import {sankey, sankeyLeft} from 'd3-sankey';
+import {sankey} from 'd3-sankey';
 import {AfterContentChecked, AfterViewChecked, Directive, ElementRef, Input} from '@angular/core';
 
 // A thick stroke folds over itself on short, steep links. Draw the two edges
@@ -25,13 +25,14 @@ export function weekSpacing(labels: string[]): number {
   return Math.max(68, Math.ceil(15 + 20 + 2 * widest));
 }
 
-/** ng-charts lets D3 reorder nodes to reduce crossings and doesn't expose nodeSort. */
+/** ng-charts doesn't expose D3's column alignment or grade ordering. */
 @Directive({
   selector: 'ng-charts-sankey[fSankeyGradeOrder]',
   standalone: false,
 })
 export class SankeyGradeOrderDirective implements AfterContentChecked, AfterViewChecked {
   @Input() fSankeyGradeOrder: ReadonlyMap<string, string> = new Map();
+  @Input({required: true}) weeks: readonly string[];
   @Input() orderByGrade = true;
 
   private lastRects?: SankeyComponent['nodeRects'];
@@ -53,9 +54,7 @@ export class SankeyGradeOrderDirective implements AfterContentChecked, AfterView
 
     const labels = [...this.fSankeyGradeOrder.keys()];
     const rank = new Map(nodeRects.map(({node, label}) => [node, labels.indexOf(label)]));
-    if (this.orderByGrade) {
-      this.applyGradeOrder(rank);
-    }
+    const flows = this.layoutByWeek(rank);
 
     const spacing = Math.min(...linkPaths.map(({source, target}) => target.x0 - source.x0));
     const compact = spacing < weekSpacing(labels);
@@ -63,18 +62,18 @@ export class SankeyGradeOrderDirective implements AfterContentChecked, AfterView
       if (compact) {
         rect.label = this.fSankeyGradeOrder.get(rect.label) ?? rect.label;
       }
-      for (const flow of rect.node.sourceLinks) {
-        const link = linkPaths[flow.index];
-        link.path = ribbon([
-          {x: flow.source.x1, y: flow.y0, width: flow.width},
-          {x: flow.target.x0, y: flow.y1, width: flow.width},
-        ]);
-        link.strokeWidth = 0;
-        if (rank.get(flow.source) === rank.get(flow.target)) {
-          link.gradientFill = link.startColor;
-        }
-      }
     }
+    linkPaths.forEach((link, index) => {
+      const flow = flows[index];
+      link.path = ribbon([
+        {x: flow.source.x1, y: flow.y0, width: flow.width},
+        {x: flow.target.x0, y: flow.y1, width: flow.width},
+      ]);
+      link.strokeWidth = 0;
+      if (rank.get(flow.source) === rank.get(flow.target)) {
+        link.gradientFill = link.startColor;
+      }
+    });
     this.fillPending = true;
   }
 
@@ -89,26 +88,50 @@ export class SankeyGradeOrderDirective implements AfterContentChecked, AfterView
     }
   }
 
-  private applyGradeOrder(rank: Map<object, number>): void {
+  private layoutByWeek(rank: Map<object, number>) {
     const {nodeRects, linkPaths, dims} = this.chart;
+    const nodes = nodeRects.map(({node}) => node);
+    const links = linkPaths.map(({source, target, data}) => ({source, target, value: data.value}));
+    // A grade with no incoming students still belongs under its own week heading.
+    const columns = new Map(this.weeks.map((week, index) => [week, index]));
+    const column = (node: {name: string}) => columns.get(node.name.split('|')[0]);
+
+    // D3 caps the column count at the longest path, even with a custom alignment.
+    // When comparisons are disconnected, span the weeks with zero-weight links
+    // for layout only. Only the original linkPaths are drawn or used for tooltips.
+    if (Math.max(...nodes.map((node) => node.depth)) < this.weeks.length - 1) {
+      const anchors = this.weeks.map((_, index) => nodes.find((node) => column(node) === index));
+      for (let i = 1; i < anchors.length; i++) {
+        const source = anchors[i - 1];
+        const target = anchors[i];
+        if (!source.sourceLinks.some((link) => link.target === target)) {
+          links.push({source, target, value: 0});
+        }
+      }
+    }
+
     const layout = sankey()
-      .nodeAlign(sankeyLeft)
-      .nodeSort((a, b) => rank.get(a) - rank.get(b))
+      .nodeAlign(column)
       .nodeWidth(nodeRects[0].width)
       .nodePadding(10)
       .extent([
         [1, 5],
         [dims.width - 1, dims.height - 5],
       ]);
+    if (this.orderByGrade) {
+      layout.nodeSort((a, b) => rank.get(a) - rank.get(b));
+    }
 
     // Reuse the chart's nodes so its labels, gradients and hover targets stay attached.
-    layout({
-      nodes: nodeRects.map(({node}) => node),
-      links: linkPaths.map(({source, target, data}) => ({source, target, value: data.value})),
-    });
+    const graph = layout({nodes, links});
+    this.chart.nodeLayerMap = this.chart.getNodeLayerMap(nodes);
     for (const rect of nodeRects) {
+      rect.x = rect.node.x0;
       rect.y = rect.node.y0;
+      rect.height = rect.node.y1 - rect.node.y0;
+      rect.labelAnchor = this.chart.getTextAnchor(rect.node);
       rect.transform = `translate(${rect.x},${rect.y})`;
     }
+    return graph.links;
   }
 }

@@ -8,12 +8,21 @@ import {
   Input,
   OnChanges,
   OnDestroy,
-  OnInit,
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
 import {MatSelectChange} from '@angular/material/select';
-import {Observable, Subscription, finalize, forkJoin, of, shareReplay, tap} from 'rxjs';
+import {
+  Observable,
+  Subscription,
+  catchError,
+  finalize,
+  forkJoin,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+} from 'rxjs';
 import {
   OverseerImage,
   OverseerImageService,
@@ -27,6 +36,7 @@ import {OverseerStep} from 'src/app/api/models/overseer/overseer-step';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
 import {Unit} from 'src/app/api/models/unit';
 import {OverseerStepService} from 'src/app/api/services/overseer-step.service';
+import {ProjectService} from 'src/app/api/services/project.service';
 import {TaskDefinitionService} from 'src/app/api/services/task-definition.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {ConfirmationModalService} from 'src/app/common/modals/confirmation-modal/confirmation-modal.service';
@@ -43,12 +53,14 @@ import {OverseerScriptEditorModalService} from './overseer-script-editor-modal/o
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDestroy, OnInit {
+export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDestroy {
   @Input() taskDefinition: TaskDefinition;
+  @Input() readOnly = false;
 
   @ViewChild('editor') editorComponent?: MonacoEditorComponent;
 
   public currentUserTask: Task;
+  private testProjectSubscription?: Subscription;
 
   editorOptions = {
     theme: 'vs',
@@ -84,6 +96,7 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
     private overseerImageService: OverseerImageService,
     private modalService: TaskAssessmentModalService,
     private submissions: TaskSubmissionService,
+    private projectService: ProjectService,
     private userService: UserService,
     private taskDefinitionService: TaskDefinitionService,
     private fileDownloaderService: FileDownloaderService,
@@ -109,7 +122,9 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
   private readonly stepSaveRequests: Map<OverseerStep, Observable<OverseerStep>> = new Map();
 
   onRunCommandChange(step: OverseerStep, value: string) {
-    step.runCommand = `b64:${this.base64UrlEncode(value)}`;
+    if (!this.readOnly) {
+      step.runCommand = `b64:${this.base64UrlEncode(value)}`;
+    }
   }
 
   private base64UrlEncode(str) {
@@ -128,7 +143,7 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
   }
 
   addStep() {
-    if (this.taskDefinitionDirty) {
+    if (this.readOnly || this.taskDefinitionDirty) {
       return;
     }
 
@@ -159,10 +174,6 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
     }
   }
 
-  ngOnInit(): void {
-    this.images = this.overseerImageService.query();
-  }
-
   public get getLanguages() {
     return monaco?.languages.getLanguages() ?? [];
   }
@@ -174,6 +185,10 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
   }
 
   drop(event: CdkDragDrop<string[]>) {
+    if (this.readOnly) {
+      return;
+    }
+
     if (this.newOverseerStep) {
       this.alerts.error('Please save changes before re-ordering steps', 3000);
       return;
@@ -266,6 +281,10 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
   }
 
   public saveOverseerSteps(): Observable<OverseerStep[]> {
+    if (this.readOnly) {
+      return of([]);
+    }
+
     const stepsToSave = this.taskDefinition.overseerStepsCache.currentValues.filter((step) =>
       this.overseerStepHasUnsavedChanges(step),
     );
@@ -298,6 +317,14 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
   }
 
   public ngOnChanges(changes: SimpleChanges) {
+    if (!this.images || changes['readOnly']) {
+      const canViewImages = ['Admin', 'Convenor', 'Auditor'].includes(this.currentUser.systemRole);
+      this.images =
+        this.readOnly && !canViewImages
+          ? of([])
+          : this.overseerImageService.query().pipe(catchError(() => of([])));
+    }
+
     if (changes['taskDefinition']) {
       this.selectedOverseerStep = null;
       this.newOverseerStep = null;
@@ -307,7 +334,28 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
       this.overseerResourcesArchive = null;
     }
 
+    this.testProjectSubscription?.unsubscribe();
     this.currentUserTask = null;
+    if (this.readOnly) {
+      return;
+    }
+
+    if (this.unit.learningModule && this.taskDefinition.id) {
+      const definition = this.taskDefinition;
+      this.testProjectSubscription = this.submissions
+        .getModuleTestProjectId(definition)
+        .pipe(
+          switchMap((id) => (id ? this.projectService.loadProject(id, definition.unit) : of(null))),
+        )
+        .subscribe({
+          next: (project) => {
+            this.currentUserTask = project?.findTaskForDefinition(definition.id);
+          },
+          error: () => this.alerts.error('Could not load your Overseer test submissions.'),
+        });
+      return;
+    }
+
     const proj = this.unit.findProjectForUsername(this.currentUser.username);
     if (proj) {
       this.currentUserTask = proj.findTaskForDefinition(this.taskDefinition.id);
@@ -316,14 +364,16 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
   }
 
   public ngDoCheck(): void {
-    this.taskDefinitionDirty = this.taskDefinitionHasChanges();
+    this.taskDefinitionDirty = !this.readOnly && this.taskDefinitionHasChanges();
     this.overseerStepsDirty =
-      !!this.newOverseerStep ||
-      this.overseerSteps.some((step) => this.overseerStepHasUnsavedChanges(step));
+      !this.readOnly &&
+      (!!this.newOverseerStep ||
+        this.overseerSteps.some((step) => this.overseerStepHasUnsavedChanges(step)));
   }
 
   public ngOnDestroy(): void {
     this.overseerStepsSubscription?.unsubscribe();
+    this.testProjectSubscription?.unsubscribe();
   }
 
   testSubmission() {
@@ -360,12 +410,15 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
   }
 
   public removeOverseerResources() {
-    this.taskDefinition.deleteOverseerResources().subscribe({
+    const taskDefinition = this.taskDefinition;
+    taskDefinition.deleteOverseerResources().subscribe({
       next: () => {
         this.alerts.success('Deleted Overseer Resources', 2000);
-        this.taskDefinition.hasTaskAssessmentResources = false;
-        this.showOverseerResourcesEditor = false;
-        this.overseerResourcesArchive = null;
+        taskDefinition.hasTaskAssessmentResources = false;
+        if (this.taskDefinition === taskDefinition) {
+          this.showOverseerResourcesEditor = false;
+          this.overseerResourcesArchive = null;
+        }
       },
     });
   }
@@ -383,12 +436,15 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
     );
     if (validFiles.length > 0) {
       const file = validFiles[0];
-      this.taskDefinitionService.uploadOverseerResources(this.taskDefinition, file).subscribe({
+      const taskDefinition = this.taskDefinition;
+      this.taskDefinitionService.uploadOverseerResources(taskDefinition, file).subscribe({
         next: (resourceFiles) => {
           this.alerts.success('Uploaded Overseer Resources', 2000);
-          this.taskDefinition.hasTaskAssessmentResources = true;
-          this.taskDefinition.overseerResourceFiles = [...resourceFiles];
-          this.overseerResourcesArchive = file;
+          taskDefinition.hasTaskAssessmentResources = true;
+          taskDefinition.overseerResourceFiles = [...resourceFiles];
+          if (this.taskDefinition === taskDefinition) {
+            this.overseerResourcesArchive = file;
+          }
         },
         error: (message) => this.alerts.error(message, 6000),
       });
@@ -494,7 +550,7 @@ export class TaskDefinitionOverseerComponent implements DoCheck, OnChanges, OnDe
   }
 
   private saveStepWithFeedback(step: OverseerStep): void {
-    if (!step) {
+    if (this.readOnly || !step) {
       return;
     }
 

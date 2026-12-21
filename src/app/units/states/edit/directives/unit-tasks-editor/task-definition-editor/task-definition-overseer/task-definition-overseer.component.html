@@ -1,10 +1,19 @@
 <div class="flex flex-col gap-5">
   <mat-form-field appearance="outline" class="grow">
     <mat-label>Docker Image</mat-label>
-    <mat-select [disabled]="!overseerEnabled" [(value)]="taskDefinition.overseerImageId">
+    <mat-select
+      [disabled]="readOnly || !overseerEnabled"
+      [(value)]="taskDefinition.overseerImageId"
+    >
       <mat-option [value]="null">None</mat-option>
       @for (image of images | async; track image.id) {
         <mat-option [value]="image.id">{{ image.description }}</mat-option>
+      } @empty {
+        @if (readOnly && taskDefinition.overseerImageId) {
+          <mat-option [value]="taskDefinition.overseerImageId">
+            Image #{{ taskDefinition.overseerImageId }}
+          </mat-option>
+        }
       }
     </mat-select>
     <mat-hint>Required to set up automated assessment for this task.</mat-hint>
@@ -20,20 +29,34 @@
         accept="application/zip,application/x-zip-compressed"
         mode="event"
         [desiredFileName]="'Task ' + taskDefinition.abbreviation + ' Overseer zip'"
+        [disabled]="readOnly"
         (filesDropped)="uploadOverseerResources($event)"
       />
       @if (taskDefinition.hasTaskAssessmentResources) {
         <div class="flex flex-row flex-wrap gap-2.5 pt-2.5">
-          <button class="grow" color="warn" mat-flat-button (click)="removeOverseerResources()">
+          <button
+            class="grow"
+            color="warn"
+            mat-flat-button
+            [disabled]="readOnly"
+            (click)="removeOverseerResources()"
+          >
             Delete Overseer Resources Zip
           </button>
-          <button class="grow" color="accent" mat-flat-button (click)="downloadOverseerResources()">
+          <button
+            class="grow"
+            color="accent"
+            mat-flat-button
+            [disabled]="readOnly"
+            (click)="downloadOverseerResources()"
+          >
             Download Overseer Resources Zip
           </button>
           <button
             class="grow"
             color="primary"
             mat-flat-button
+            [disabled]="readOnly"
             (click)="toggleOverseerResourcesEditor()"
           >
             <mat-icon>{{ showOverseerResourcesEditor ? 'visibility_off' : 'edit' }}</mat-icon>
@@ -45,7 +68,7 @@
           </button>
         </div>
 
-        @if (showOverseerResourcesEditor) {
+        @if (!readOnly && showOverseerResourcesEditor) {
           <div class="mt-2.5 rounded border border-slate-200 p-1">
             @if (isLoadingOverseerResourcesArchive) {
               <div class="flex h-128 items-center justify-center text-slate-600">
@@ -79,7 +102,9 @@
 
       <div class="flex justify-end">
         <div class="flex gap-1">
-          @if (selectedOverseerStep && overseerStepHasUnsavedChanges(selectedOverseerStep)) {
+          @if (
+            !readOnly && selectedOverseerStep && overseerStepHasUnsavedChanges(selectedOverseerStep)
+          ) {
             <button
               color="primary"
               mat-raised-button
@@ -102,7 +127,7 @@
               <button
                 mat-icon-button
                 matTooltip="Add step"
-                [disabled]="taskDefinitionDirty"
+                [disabled]="readOnly || taskDefinitionDirty"
                 (click)="addStep()"
               >
                 <mat-icon>add</mat-icon>
@@ -112,7 +137,7 @@
           <div
             cdkDropList
             class="block min-h-[50px] bg-white"
-            [cdkDropListDisabled]="taskDefinitionDirty"
+            [cdkDropListDisabled]="readOnly || taskDefinitionDirty"
             (cdkDropListDropped)="drop($event)"
           >
             @for (step of overseerSteps; track step.id) {
@@ -125,13 +150,13 @@
                 }"
                 (click)="selectStep(step)"
               >
-                <mat-icon cdkDragHandle [class.cursor-move]="!taskDefinitionDirty"
+                <mat-icon cdkDragHandle [class.cursor-move]="!readOnly && !taskDefinitionDirty"
                   >drag_indicator</mat-icon
                 >
                 <span class="min-w-0 flex-1 truncate">
                   {{ step.sortOrder }}. {{ step.name ?? 'Untitled Step' }}
                 </span>
-                @if (overseerStepHasUnsavedChanges(step)) {
+                @if (!readOnly && overseerStepHasUnsavedChanges(step)) {
                   <button
                     class="shrink-0"
                     color="primary"
@@ -148,7 +173,7 @@
                   color="warn"
                   mat-icon-button
                   matTooltip="Delete step"
-                  [disabled]="taskDefinitionDirty"
+                  [disabled]="readOnly || taskDefinitionDirty"
                   (click)="deleteStepFromRow(step, $event)"
                 >
                   <mat-icon>delete</mat-icon>
@@ -157,7 +182,10 @@
             }
             @if (!overseerSteps.length && !newOverseerStep) {
               <p class="m-0 px-4 py-3 text-sm text-gray-500">
-                No steps yet. Add one to start building the test.
+                No steps yet.
+                @if (!readOnly) {
+                  Add one to start building the test.
+                }
               </p>
             }
             @if (newOverseerStep) {
@@ -205,7 +233,12 @@
                 <div class="flex w-full gap-3">
                   <mat-form-field appearance="outline" class="basis-2/5" subscriptSizing="dynamic">
                     <mat-label>Step Name</mat-label>
-                    <input matInput required [(ngModel)]="selectedOverseerStep.name" />
+                    <input
+                      matInput
+                      required
+                      [disabled]="readOnly"
+                      [(ngModel)]="selectedOverseerStep.name"
+                    />
                     <mat-hint>Visible to staff only</mat-hint>
                   </mat-form-field>
                   <mat-form-field
@@ -219,6 +252,7 @@
                       matInput
                       placeholder="Description"
                       required
+                      [disabled]="readOnly"
                       [(ngModel)]="selectedOverseerStep.description"
                     />
                     <mat-hint>Visible to staff only</mat-hint>
@@ -227,7 +261,11 @@
 
                 <mat-form-field appearance="outline" class="mt-3">
                   <mat-label>Step Type</mat-label>
-                  <mat-select required [(ngModel)]="selectedOverseerStep.stepType">
+                  <mat-select
+                    required
+                    [disabled]="readOnly"
+                    [(ngModel)]="selectedOverseerStep.stepType"
+                  >
                     <mat-option value="status_check">Custom Script</mat-option>
                     <mat-option value="output_diff">Input/Output</mat-option>
                   </mat-select>
@@ -239,7 +277,10 @@
                       <mat-form-field appearance="outline" class="w-full">
                         <mat-label>Script Input File</mat-label>
                         <!-- Input for command (Standard input)-->
-                        <mat-select [(ngModel)]="selectedOverseerStep.stdinInputFile">
+                        <mat-select
+                          [disabled]="readOnly"
+                          [(ngModel)]="selectedOverseerStep.stdinInputFile"
+                        >
                           <mat-option value="">(none)</mat-option>
                           @for (file of taskDefinition.overseerResourceFiles; track file) {
                             <mat-option [value]="file">{{ file }}</mat-option>
@@ -252,6 +293,7 @@
                       </mat-form-field>
                       <f-setting-toggle
                         label="Show input file to student"
+                        [disabled]="readOnly"
                         [(checked)]="selectedOverseerStep.showStdin"
                       >
                         Students can open this input file from the Overseer report.
@@ -260,7 +302,10 @@
                     <div class="w-full">
                       <mat-form-field appearance="outline" class="w-full">
                         <mat-label>Expected Output File</mat-label>
-                        <mat-select [(ngModel)]="selectedOverseerStep.expectedOutputFile">
+                        <mat-select
+                          [disabled]="readOnly"
+                          [(ngModel)]="selectedOverseerStep.expectedOutputFile"
+                        >
                           <mat-option value="">(none)</mat-option>
                           @for (file of taskDefinition.overseerResourceFiles; track file) {
                             <mat-option [value]="file">{{ file }}</mat-option>
@@ -270,6 +315,7 @@
                       </mat-form-field>
                       <f-setting-toggle
                         label="Show expected output to student"
+                        [disabled]="readOnly"
                         [(checked)]="selectedOverseerStep.showExpectedOutput"
                       >
                         Students can open this expected output file from the Overseer report.
@@ -278,6 +324,7 @@
                       <f-setting-toggle
                         class="border-t border-gray-200"
                         label="Partial output comparison"
+                        [disabled]="readOnly"
                         [(checked)]="selectedOverseerStep.partialOutputDiff"
                       >
                         The step passes if the expected output appears anywhere in the student's
@@ -292,6 +339,7 @@
                   <mat-form-field appearance="outline">
                     <mat-label>Language</mat-label>
                     <mat-select
+                      [disabled]="readOnly"
                       [(ngModel)]="selectedOverseerStep.commandLanguage"
                       (selectionChange)="onLanguageChange($event)"
                     >
@@ -309,6 +357,7 @@
                   <f-monaco-editor
                     #editor
                     class="w-full"
+                    [disabled]="readOnly"
                     [options]="editorOptions"
                     [(ngModel)]="selectedOverseerStep.decodedRunCommand"
                     (ngModelChange)="onRunCommandChange(selectedOverseerStep, $event)"
@@ -330,6 +379,7 @@
                     name="Time Limit"
                     placeholder="60"
                     required
+                    [disabled]="readOnly"
                     [(ngModel)]="selectedOverseerStep.timeout"
                   />
                   <mat-hint
@@ -343,13 +393,17 @@
                     <div class="w-full">
                       <f-setting-toggle
                         label="Halt on success"
+                        [disabled]="readOnly"
                         [(checked)]="selectedOverseerStep.haltOnSuccess"
                       >
                       </f-setting-toggle>
                       @if (selectedOverseerStep.haltOnSuccess) {
                         <mat-form-field appearance="outline" class="w-full">
                           <mat-label>Status on Success</mat-label>
-                          <mat-select [(ngModel)]="selectedOverseerStep.statusOnSuccess">
+                          <mat-select
+                            [disabled]="readOnly"
+                            [(ngModel)]="selectedOverseerStep.statusOnSuccess"
+                          >
                             <mat-option value="no_change">No Change</mat-option>
                             @for (status of statusKeys; track status) {
                               <mat-option [value]="status">{{ statusName(status) }}</mat-option>
@@ -366,6 +420,7 @@
                       <!-- On Sucesss, which status, should halt? -->
                       <f-setting-toggle
                         label="Halt on failure"
+                        [disabled]="readOnly"
                         [(checked)]="selectedOverseerStep.haltOnFailure"
                       >
                       </f-setting-toggle>
@@ -373,7 +428,10 @@
                         <mat-form-field appearance="outline" class="w-full">
                           <!-- On Fail, which status, should halt, feedback message? -->
                           <mat-label>Status on Fail</mat-label>
-                          <mat-select [(ngModel)]="selectedOverseerStep.statusOnFailure">
+                          <mat-select
+                            [disabled]="readOnly"
+                            [(ngModel)]="selectedOverseerStep.statusOnFailure"
+                          >
                             <mat-option value="no_change">No Change</mat-option>
                             @for (status of statusKeys; track status) {
                               <mat-option [value]="status">{{ statusName(status) }}</mat-option>
@@ -394,6 +452,7 @@
                       matInput
                       name="Name"
                       required
+                      [disabled]="readOnly"
                       [(ngModel)]="selectedOverseerStep.displayName"
                     />
                     <mat-hint>Shown to student in overseer report</mat-hint>
@@ -403,6 +462,7 @@
                     <input
                       matInput
                       required
+                      [disabled]="readOnly"
                       [(ngModel)]="selectedOverseerStep.displayDescription"
                     />
                     <mat-hint>Shown to student in overseer report</mat-hint>
@@ -417,6 +477,7 @@
                   <mat-label>Feedback message</mat-label>
                   <input
                     matInput
+                    [disabled]="readOnly"
                     [placeholder]="getFeedbackMessagePlaceholder()"
                     [(ngModel)]="selectedOverseerStep.feedbackMessage"
                   />
@@ -429,6 +490,7 @@
                 <f-setting-toggle
                   class="mt-3"
                   label="Show output to student"
+                  [disabled]="readOnly"
                   [(checked)]="selectedOverseerStep.showStdout"
                 >
                   Students can see this step's standard output, including script output, program
@@ -438,6 +500,7 @@
                 <f-setting-toggle
                   class="border-t border-gray-200"
                   label="Enabled"
+                  [disabled]="readOnly"
                   [(checked)]="selectedOverseerStep.enabled"
                 >
                   When off, this step does not run and does not appear in the Overseer report.
@@ -457,9 +520,11 @@
                 >
                 <div class="flex flex-col gap-1">
                   <h4 class="m-0 text-base font-bold text-gray-900">No steps yet</h4>
-                  <p class="m-0 max-w-prose text-sm text-gray-600">
-                    Add a step with + in the list to start building the test.
-                  </p>
+                  @if (!readOnly) {
+                    <p class="m-0 max-w-prose text-sm text-gray-600">
+                      Add a step with + in the list to start building the test.
+                    </p>
+                  }
                 </div>
               } @else {
                 <mat-icon
@@ -471,7 +536,8 @@
                 <div class="flex flex-col gap-1">
                   <h4 class="m-0 text-base font-bold text-gray-900">No step selected</h4>
                   <p class="m-0 max-w-prose text-sm text-gray-600">
-                    Pick a step from the list to edit its script and settings.
+                    Pick a step from the list to {{ readOnly ? 'view' : 'edit' }} its script and
+                    settings.
                   </p>
                 </div>
               }
@@ -480,17 +546,19 @@
         </mat-drawer-content>
       </mat-drawer-container>
 
-      <p class="m-0 text-sm text-gray-600">
-        Test submissions run the steps against a submission of your own, with automation still off.
-        Student tasks are not affected.
-      </p>
+      @if (!readOnly) {
+        <p class="m-0 text-sm text-gray-600">
+          Test submissions run the steps against a submission of your own, with automation still
+          off. Student tasks are not affected.
+        </p>
+      }
 
       <div class="flex flex-row gap-2.5 pt-2.5">
         <button
           class="me-4 grow"
           color="primary"
           mat-flat-button
-          [disabled]="!taskDefinition.id || taskDefinitionDirty || overseerStepsDirty"
+          [disabled]="readOnly || !taskDefinition.id || taskDefinitionDirty || overseerStepsDirty"
           (click)="testSubmission()"
         >
           <mat-icon>upload_file</mat-icon> Test Submission
@@ -499,7 +567,7 @@
           class="ms-4 grow"
           color="accent"
           mat-flat-button
-          [disabled]="!this.currentUserTask?.project"
+          [disabled]="readOnly || !this.currentUserTask?.project"
           (click)="testSubmissionHistory()"
         >
           <mat-icon>preview</mat-icon> Submission History
@@ -514,7 +582,7 @@
 
       <f-setting-toggle
         label="Run automation on student submissions"
-        [disabled]="!overseerEnabled"
+        [disabled]="readOnly || !overseerEnabled"
         [(checked)]="taskDefinition.assessmentEnabled"
       >
         Leave this off while you build and test your steps. Once it's on, they run on every student

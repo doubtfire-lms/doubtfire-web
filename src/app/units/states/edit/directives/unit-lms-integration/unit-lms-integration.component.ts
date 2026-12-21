@@ -1,3 +1,4 @@
+import {format, parseISO} from 'date-fns';
 import {ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnInit} from '@angular/core';
 import {finalize} from 'rxjs/operators';
 import {Campus, Group, Tutorial, TutorialService} from 'src/app/api/models/doubtfire-model';
@@ -46,10 +47,14 @@ const TOGGLE_LABELS: Record<LmsToggleSetting, string> = {
 export class UnitLmsIntegrationComponent implements OnInit {
   @Input({required: true}) unit: Unit;
 
+  public canManage = false;
+  public gradeRationaleEnabled = false;
   public loading = true;
   public refreshing = false;
   public link: LmsLink | null = null;
   public linkError: string | null = null;
+  public studentSyncEndDate = '';
+  public extensionSyncEndDate = '';
   public integration: LmsIntegration;
   public courseData: LmsCourseData | null = null;
   public loadingCourseData = false;
@@ -106,6 +111,12 @@ export class UnitLmsIntegrationComponent implements OnInit {
   }
 
   public ngOnInit(): void {
+    // UnitService parses the date-only end date as midnight UTC.
+    const endDate = this.unit.endDate?.toISOString().slice(0, 10);
+    this.studentSyncEndDate = this.formatSyncDate(endDate);
+    this.extensionSyncEndDate = this.formatSyncDate(
+      this.unit.teachingPeriod?.activeUntil ?? endDate,
+    );
     this.integration = new LmsIntegration(this.unit);
     this.campusService.query().subscribe((campuses) => (this.campuses = campuses));
     this.loadOverview();
@@ -145,9 +156,11 @@ export class UnitLmsIntegrationComponent implements OnInit {
   }
 
   private applyOverview(overview: LmsOverview, keepUnsavedSettings: boolean): void {
+    this.canManage = overview.canManage;
+    this.gradeRationaleEnabled = overview.gradeRationaleEnabled;
     this.link = overview.link;
     this.linkError = overview.linkError;
-    if (!keepUnsavedSettings) {
+    if (!this.canManage || !keepUnsavedSettings) {
       this.integration = overview.integration;
       this.courseData = null;
       this.restoreSavedAssignment();
@@ -163,6 +176,13 @@ export class UnitLmsIntegrationComponent implements OnInit {
     } else {
       this.courseData = null;
     }
+  }
+
+  private formatSyncDate(date: Date | string | undefined): string {
+    if (!date) {
+      return '';
+    }
+    return format(typeof date === 'string' ? parseISO(date) : date, 'do MMM yyyy');
   }
 
   public get courseTitle(): string {
@@ -193,8 +213,11 @@ export class UnitLmsIntegrationComponent implements OnInit {
           this.courseData = courseData;
           this.assignments = courseData.assignments;
           this.lmsGroups = courseData.groups;
-          this.reconcileLmsAssignment();
-          this.reconcileLmsGroupMappings();
+          // Reconciliation edits the draft and may request a prefill. Viewers see saved settings.
+          if (this.canManage) {
+            this.reconcileLmsAssignment();
+            this.reconcileLmsGroupMappings();
+          }
         },
         error: (error) => this.alerts.error(this.errorMessage(error)),
       });
@@ -279,12 +302,19 @@ export class UnitLmsIntegrationComponent implements OnInit {
   }
 
   public syncGrades(): void {
+    const gradeItemLabel = this.gradeLineItem?.lineItem?.label ?? 'OnTrack';
+    const platformName = this.link?.platformName || 'the LMS';
+
     this.confirmationModal.show(
       'Send grades to the LMS?',
-      `Enrolled students' OnTrack grades will be sent to the ${this.gradeLineItem?.lineItem?.label ?? 'OnTrack'} grade item in ${this.courseTitle}. Run Preview grade sync first to check each LMS student is matched to the right OnTrack student. Check in the LMS gradebook that the grade item is hidden from students unless grades are approved for release.`,
+      `Enrolled students' OnTrack grades will be sent to the ${gradeItemLabel} grade item in ${this.courseTitle}. Run Preview grade sync first to check each LMS student is matched to the right OnTrack student.<p><b>Check in the LMS gradebook that the grade item is hidden from students unless grades are approved for release.</b></p>`,
       () => this.startGradeSync(false),
       undefined,
       'Send grades',
+      undefined,
+      undefined,
+      undefined,
+      `I confirm the ${gradeItemLabel} grade item in ${platformName} is hidden from students or the grades are approved for release.`,
     );
   }
 
@@ -341,6 +371,9 @@ export class UnitLmsIntegrationComponent implements OnInit {
   }
 
   public saveToggle(setting: LmsToggleSetting, value: boolean): void {
+    if (!this.canManage || (setting === 'sendGradeRationale' && !this.gradeRationaleEnabled)) {
+      return;
+    }
     const label = TOGGLE_LABELS[setting];
     this.integration[setting] = value;
     if (setting === 'fetchExtensions') {
@@ -806,7 +839,7 @@ export class UnitLmsIntegrationComponent implements OnInit {
 
   public createTutorial(mapping: LmsGroupMapping): void {
     const draft = mapping.tutorialDraft;
-    if (!draft || !mapping.lmsGroupId || !this.tutorialDraftValid(mapping)) {
+    if (!this.canManage || !draft || !mapping.lmsGroupId || !this.tutorialDraftValid(mapping)) {
       return;
     }
 
@@ -886,7 +919,9 @@ export class UnitLmsIntegrationComponent implements OnInit {
 
   // Toggles and the assignment save on their own, so only mapping edits can be unsaved
   public get groupMappingsDirty(): boolean {
-    return JSON.stringify(this.integration.groupMappings) !== this.savedGroupMappings;
+    return (
+      this.canManage && JSON.stringify(this.integration.groupMappings) !== this.savedGroupMappings
+    );
   }
 
   private rememberSavedSettings(): void {

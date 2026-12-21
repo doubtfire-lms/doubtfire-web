@@ -1,5 +1,13 @@
 import {addWeeks} from 'date-fns';
-import {ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit} from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  Input,
+  OnDestroy,
+  OnInit,
+} from '@angular/core';
+import {MatDialog} from '@angular/material/dialog';
 import {MatTableDataSource} from '@angular/material/table';
 import {Subscription} from 'rxjs';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
@@ -13,6 +21,11 @@ import {
 } from 'src/app/common/modals/csv-result-modal/csv-result-modal.service';
 import {CsvUploadModalService} from 'src/app/common/modals/csv-upload-modal/csv-upload-modal.service';
 import {AlertService} from 'src/app/common/services/alert.service';
+import {AddModuleTaskDialogComponent} from './add-module-task-dialog/add-module-task-dialog.component';
+import {TaskDateChange, applyTaskDateChange} from './task-dates';
+
+// A single ungraded column edits every task's default dates.
+type DateColumn = GradeDefinition | undefined;
 
 @Component({
   selector: 'f-unit-task-editor',
@@ -33,7 +46,8 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
 
   public manageDueDates: boolean = false;
 
-  public dueDateMode: 'date' | 'weekDay' = 'date';
+  public dueDateMode: 'date' | 'weekDay' | 'gantt' = 'date';
+  readonly savingDates: Set<number> = new Set();
 
   // Monday first, valued by Date#getDay
   public readonly weekDays = [1, 2, 3, 4, 5, 6, 0].map((value) => ({
@@ -56,8 +70,7 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
 
   // The feedback deadline belongs to the task itself, so it is shown at the task's minimum grade.
   setFeedbackDeadline(td: TaskDefinition, value: Date | null): void {
-    td.dueDate = value;
-    this.saveTaskDefinition(td);
+    this.saveDateChange({task: td, field: 'deadline', value});
   }
 
   setFeedbackDeadlineWeekDay(td: TaskDefinition, week: number, day: number): void {
@@ -67,19 +80,14 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     }
   }
 
-  setGradeStartWeekDay(
-    td: TaskDefinition,
-    grade: GradeDefinition,
-    week: number,
-    day: number,
-  ): void {
+  setGradeStartWeekDay(td: TaskDefinition, grade: DateColumn, week: number, day: number): void {
     const date = this.unit.dateForWeekAndDay(week, day);
     if (date) {
       this.setGradeStartDate(td, grade, date);
     }
   }
 
-  setGradeDueWeekDay(td: TaskDefinition, grade: GradeDefinition, week: number, day: number): void {
+  setGradeDueWeekDay(td: TaskDefinition, grade: DateColumn, week: number, day: number): void {
     const date = this.unit.dateForWeekAndDay(week, day);
     if (date) {
       this.setGradeDueDate(td, grade, date);
@@ -92,7 +100,10 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     );
   }
 
-  public get gradeColumns(): GradeDefinition[] {
+  public get gradeColumns(): DateColumn[] {
+    if (!this.unit.allowFlexibleDates) {
+      return [undefined];
+    }
     return this.unit.gradeDefinitions.filter((definition) => definition.value >= 0);
   }
 
@@ -103,11 +114,11 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     ];
   }
 
-  public gradeColumnId(grade: GradeDefinition): string {
-    return `grade-${grade.value}`;
+  public gradeColumnId(grade: DateColumn): string {
+    return grade ? `grade-${grade.value}` : 'dates';
   }
 
-  isStartAfterTarget(td: TaskDefinition, grade: GradeDefinition): boolean {
+  isStartAfterTarget(td: TaskDefinition, grade: DateColumn): boolean {
     const start = this.getGradeStartDate(td, grade);
     const target = this.getGradeDueDate(td, grade);
     if (!start || !target) {
@@ -116,48 +127,32 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     return new Date(start).getTime() > new Date(target).getTime();
   }
 
-  getGradeStartDate(td: TaskDefinition, grade: GradeDefinition): Date | null {
-    return grade.value === td.targetGrade
+  getGradeStartDate(td: TaskDefinition, grade: DateColumn): Date | null {
+    return !grade || grade.value === td.targetGrade
       ? td.startDate
       : (td.gradeStartDate(grade.value) ?? td.startDate);
   }
 
-  isFallbackStartDate(td: TaskDefinition, grade: GradeDefinition): boolean {
-    return grade.value !== td.targetGrade && !td.gradeStartDate(grade.value);
+  isFallbackStartDate(td: TaskDefinition, grade: DateColumn): boolean {
+    return !!grade && grade.value !== td.targetGrade && !td.gradeStartDate(grade.value);
   }
 
-  setGradeStartDate(td: TaskDefinition, grade: GradeDefinition, value: Date | null): void {
-    if (grade.value === td.targetGrade) {
-      td.startDate = value;
-      if (grade.value > 0 && td.gradeStartDate(grade.value)) {
-        td.setGradeStartDate(grade.value, null);
-      }
-    } else {
-      td.setGradeStartDate(grade.value, value);
-    }
-    this.saveTaskDefinition(td);
+  setGradeStartDate(td: TaskDefinition, grade: DateColumn, value: Date | null): void {
+    this.saveDateChange({task: td, grade, field: 'start', value});
   }
 
-  getGradeDueDate(td: TaskDefinition, grade: GradeDefinition): Date | null {
-    return grade.value === td.targetGrade
+  getGradeDueDate(td: TaskDefinition, grade: DateColumn): Date | null {
+    return !grade || grade.value === td.targetGrade
       ? td.targetDate
       : (td.gradeTargetDate(grade.value) ?? td.targetDate);
   }
 
-  isFallbackTargetDate(td: TaskDefinition, grade: GradeDefinition): boolean {
-    return grade.value !== td.targetGrade && !td.gradeTargetDate(grade.value);
+  isFallbackTargetDate(td: TaskDefinition, grade: DateColumn): boolean {
+    return !!grade && grade.value !== td.targetGrade && !td.gradeTargetDate(grade.value);
   }
 
-  setGradeDueDate(td: TaskDefinition, grade: GradeDefinition, value: Date | null): void {
-    if (grade.value === td.targetGrade) {
-      td.targetDate = value;
-      if (grade.value > 0 && td.gradeTargetDate(grade.value)) {
-        td.setGradeTargetDate(grade.value, null);
-      }
-    } else {
-      td.setGradeTargetDate(grade.value, value);
-    }
-    this.saveTaskDefinition(td);
+  setGradeDueDate(td: TaskDefinition, grade: DateColumn, value: Date | null): void {
+    this.saveDateChange({task: td, grade, field: 'target', value});
   }
 
   hasMinimumGradeDateOverride(td: TaskDefinition): boolean {
@@ -168,12 +163,39 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   clearMinimumGradeDateOverride(td: TaskDefinition): void {
-    td.setGradeStartDate(td.targetGrade, null);
-    td.setGradeTargetDate(td.targetGrade, null);
-    this.saveTaskDefinition(td);
+    this.saveDateChange({task: td, field: 'reset', value: null});
+  }
+
+  saveDateChange(change: TaskDateChange): void {
+    const {task} = change;
+    const previous = {
+      startDate: task.startDate,
+      targetDate: task.targetDate,
+      dueDate: task.dueDate,
+      gradeDueDates: task.gradeDueDates.map((dates) => ({...dates})),
+    };
+    applyTaskDateChange(change);
+    this.savingDates.add(task.id);
+    this.taskDefinitionService
+      .updateDates(task, previous)
+      .subscribe({
+        next: () => this.alerts.success('Task dates saved'),
+        error: (error) => {
+          Object.assign(task, previous);
+          this.alerts.error(`Failed to update task dates: ${error}`, 6000);
+        },
+      })
+      .add(() => {
+        this.savingDates.delete(task.id);
+        // Rebuild the chart from the saved or restored dates.
+        this.dueDateSource.data = [...this.dueDateSource.data];
+        this.changeDetector.markForCheck();
+      });
   }
 
   constructor(
+    private dialog: MatDialog,
+    private changeDetector: ChangeDetectorRef,
     private taskDefinitionService: TaskDefinitionService,
     private feedbackTemplateService: FeedbackTemplateService,
     private alerts: AlertService,
@@ -183,26 +205,67 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   ) {
     this.taskDefinitionSource.filterPredicate = (data: TaskDefinition, filter: string) =>
       data.matches(filter);
+    this.dueDateSource.filterPredicate = this.taskDefinitionSource.filterPredicate;
   }
 
   ngOnInit(): void {
     this.subscriptions.push(
       this.unit.taskDefinitionCache.values.subscribe((taskDefinitions) => {
-        this.taskDefinitionSource.data = taskDefinitions;
+        this.updateTaskList(taskDefinitions);
       }),
     );
   }
 
-  public saveTaskDefinition(taskDefinition: TaskDefinition) {
+  public saveTaskDefinition(taskDefinition: TaskDefinition): void {
     taskDefinition.save().subscribe({
       next: () => {
         this.alerts.success('Task Saved');
         taskDefinition.setOriginalSaveData(this.taskDefinitionService.mapping);
       },
-      error: (error) => {
-        this.alerts.error(`Failed to update task: ${error}`, 6000);
-      },
+      error: (error) => this.alerts.error(`Failed to update task: ${error}`, 6000),
     });
+  }
+
+  public openModuleTaskPicker(): void {
+    const dialog = this.dialog.open<AddModuleTaskDialogComponent, Unit, TaskDefinition[]>(
+      AddModuleTaskDialogComponent,
+      {
+        width: '1000px',
+        height: '640px',
+        maxWidth: '95vw',
+        maxHeight: '92dvh',
+        data: this.unit,
+      },
+    );
+    this.subscriptions.push(
+      dialog.afterClosed().subscribe((placements) => {
+        if (!placements?.length) {
+          return;
+        }
+
+        this.manageDueDates = false;
+        this.filter = '';
+        this.applyFilter('');
+        this.selectTaskDefinition(placements[0]);
+        this.alerts.success(placements.length === 1 ? 'Module task added' : 'Module tasks added');
+        this.unit.refresh();
+      }),
+    );
+  }
+
+  private updateTaskList(taskDefinitions: readonly TaskDefinition[]): void {
+    // Match the unit API's start-date and abbreviation ordering.
+    const orderedTasks = [...taskDefinitions].sort(
+      (a, b) =>
+        (a.startDate?.valueOf() ?? Number.NEGATIVE_INFINITY) -
+          (b.startDate?.valueOf() ?? Number.NEGATIVE_INFINITY) ||
+        (a.abbreviation ?? '').localeCompare(b.abbreviation ?? '', undefined, {
+          sensitivity: 'base',
+        }),
+    );
+    this.taskDefinitionSource.data = orderedTasks;
+    this.dueDateSource.data = orderedTasks;
+    this.changeDetector.markForCheck();
   }
 
   private subscriptions: Subscription[] = [];
@@ -216,6 +279,10 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     }
 
     this.selectedTaskDefinition = taskDefinition;
+    this.changeDetector.markForCheck();
+    if (taskDefinition.isNew) {
+      return;
+    }
 
     // Record original save data if none present
     if (!this.selectedTaskDefinition.hasOriginalSaveData) {
@@ -243,11 +310,21 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     }
 
     this.taskDefinitionSource.filter = filterValue.trim().toLowerCase();
+    this.dueDateSource.filter = this.taskDefinitionSource.filter;
 
     this.selectedTaskDefinition = null;
   }
 
   private guessTaskAbbreviation() {
+    if (this.unit.learningModule) {
+      const abbreviations = new Set(this.unit.taskDefinitions.map((task) => task.abbreviation));
+      let number = 1;
+      while (abbreviations.has(`${this.unit.code}-${number}`)) {
+        number++;
+      }
+      return `${this.unit.code}-${number}`;
+    }
+
     if (this.unit.taskDefinitions.length == 0) {
       return '1.1P';
     } else {
@@ -263,24 +340,24 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
   }
 
   public taskDefinitionHasChanges(taskDefinition: TaskDefinition): boolean {
-    return taskDefinition.hasChanges(this.taskDefinitionService.mapping);
+    return taskDefinition.isNew || taskDefinition.hasChanges(this.taskDefinitionService.mapping);
   }
 
   public deleteTaskDefinition(taskDefinition: TaskDefinition) {
-    this.confirmationModal.show(
-      `Delete Task ${taskDefinition.abbreviation}`,
-      'Are you sure you want to delete this task? This action is final and will delete student work associated with this task.',
-      () => {
-        this.unit.deleteTaskDefinition(taskDefinition);
-        //TODO: reinstate ProgressModal.show "Deleting Task #{task.abbreviation}", 'Please wait while student projects are updated.', promise
-      },
-    );
+    const isModuleTask = !!taskDefinition.moduleTaskDefinitionId;
+    const title = isModuleTask ? 'Remove Module Task' : 'Delete Task';
+    const message = isModuleTask
+      ? 'Remove this task from this unit? Shared student work will be kept in the learning module.'
+      : 'Are you sure you want to delete this task? This action is final and will delete student work associated with this task.';
+    this.confirmationModal.show(`${title} ${taskDefinition.abbreviation}`, message, () => {
+      this.unit.deleteTaskDefinition(taskDefinition);
+    });
   }
 
   public uploadTaskDefinitionsCsv() {
     this.csvUploadModal.show(
       'Upload Task Definitions as CSV',
-      'Upload a CSV of task definitions.',
+      'Keep module_unit_id and module_task_definition_id unchanged to link shared tasks. Tasks exported directly from a module use this unit’s default dates, grade and weighting.',
       {file: {name: 'Task Definition CSV Data', type: 'csv'}},
       this.unit.getTaskDefinitionBatchUploadUrl(),
       (response: CsvResult) => {
@@ -316,8 +393,10 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
     task.name = `Task ${abbr}`;
     task.abbreviation = abbr;
     task.description = 'New Description';
-    task.startDate = new Date();
-    task.targetDate = addWeeks(new Date(), 2);
+    if (!this.unit.learningModule) {
+      task.startDate = new Date();
+      task.targetDate = addWeeks(new Date(), 2);
+    }
     task.uploadRequirements = [];
     task.weighting = 4;
     task.targetGrade = 0;

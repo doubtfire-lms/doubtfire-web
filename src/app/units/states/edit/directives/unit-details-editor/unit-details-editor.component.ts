@@ -210,6 +210,11 @@ export class UnitDetailsEditorComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.unit.learningModule) {
+      this.unitDefinitionLoading = false;
+      return;
+    }
+
     this.unitDefinitionId = this.unit.unitDefinitionId ?? null;
     this.teachingPeriodService.query().subscribe((periods) => {
       this.teachingPeriods = [...periods].sort(

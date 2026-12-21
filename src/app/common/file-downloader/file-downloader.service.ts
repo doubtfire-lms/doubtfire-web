@@ -1,5 +1,6 @@
 import {HttpClient, HttpResponse} from '@angular/common/http';
 import {Injectable} from '@angular/core';
+import {switchMap} from 'rxjs';
 import {AlertService} from '../services/alert.service';
 
 interface FileDownloaderData {
@@ -179,18 +180,26 @@ export class FileDownloaderService {
    * to disk and appears in the browser's Downloads UI immediately.
    */
   public downloadNativeFile(url: string): void {
-    this.httpClient.post<void>(`${url}/access`, null).subscribe({
-      next: () => {
-        const downloadLink = document.createElement('a');
-        downloadLink.href = url;
-        downloadLink.setAttribute('download', '');
-        document.body.appendChild(downloadLink);
-        downloadLink.click();
-        downloadLink.remove();
-      },
-      error: (error) => {
-        this.alerts.error(`Error starting download - ${error}`);
-      },
-    });
+    const accessUrl = `${url}/access`;
+    this.httpClient
+      .get<{csrf_token: string}>(accessUrl)
+      .pipe(
+        switchMap(({csrf_token}) =>
+          this.httpClient.post<void>(accessUrl, null, {headers: {'X-CSRF-Token': csrf_token}}),
+        ),
+      )
+      .subscribe({
+        next: () => {
+          const downloadLink = document.createElement('a');
+          downloadLink.href = url;
+          downloadLink.setAttribute('download', '');
+          document.body.appendChild(downloadLink);
+          downloadLink.click();
+          downloadLink.remove();
+        },
+        error: (error) => {
+          this.alerts.error(`Error starting download - ${error}`);
+        },
+      });
   }
 }

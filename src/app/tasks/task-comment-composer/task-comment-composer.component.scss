@@ -226,12 +226,23 @@ form {
 }
 
 .composer-action-group {
+  --button-margin: -12px;
+  --button-width: calc(var(--mat-icon-button-state-layer-size, 48px) + 2 * var(--button-margin));
+
+  width: calc(var(--action-count) * var(--button-width));
   margin-right: 6px;
+
+  &.is-typing {
+    --button-margin: -4px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: width 150ms ease-in-out;
+  }
 }
 
 button.btn-no-outline {
-  margin-left: -12px;
-  margin-right: -12px;
+  margin-inline: var(--button-margin);
   color: $emoji-color;
   line-height: 1;
   transform: scale(0.8);

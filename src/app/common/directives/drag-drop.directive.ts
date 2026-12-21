@@ -1,4 +1,4 @@
-import {Directive, EventEmitter, HostBinding, HostListener, Output} from '@angular/core';
+import {Directive, EventEmitter, HostBinding, HostListener, Input, Output} from '@angular/core';
 
 /**
  * The "appDragDrop" directive can be added to angular components to allow them to act as
@@ -11,6 +11,7 @@ import {Directive, EventEmitter, HostBinding, HostListener, Output} from '@angul
   standalone: false,
 })
 export class DragDropDirective {
+  @Input() dragDropDisabled = false;
   @Output() fileDropped: EventEmitter<FileList> = new EventEmitter();
 
   // @HostBinding('style.background-color') private background = '#f5fcff';
@@ -23,7 +24,7 @@ export class DragDropDirective {
     evt.stopPropagation();
     // this.background = '#9ecbec';
     // this.opacity = '0.8';
-    this.dragOver = true;
+    this.dragOver = !this.dragDropDisabled;
   }
 
   // Dragleave listener
@@ -43,7 +44,7 @@ export class DragDropDirective {
     // this.background = '#f5fcff';
     // this.opacity = '1';
     const files = evt.dataTransfer.files;
-    if (files.length > 0) {
+    if (!this.dragDropDisabled && files.length > 0) {
       this.fileDropped.emit(files);
     }
   }

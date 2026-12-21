@@ -101,6 +101,7 @@ export class Unit extends Entity {
   unitDefinition?: UnitDefinition;
 
   active: boolean;
+  learningModule: boolean;
 
   myRole: string; //TODO: add more type details?
   unitRole: UnitRole; // mapped unit role during admin edits
@@ -196,18 +197,28 @@ export class Unit extends Entity {
   }
 
   public get nameAndPeriod(): string {
+    if (this.learningModule) {
+      return this.name;
+    }
     return `${this.name} (${
       this.teachingPeriod ? this.teachingPeriod.name : this.startDate.toLocaleDateString()
     })`;
   }
 
   public get codeAndPeriod(): string {
+    if (this.learningModule) {
+      return this.code;
+    }
     return `${this.code} (${
       this.teachingPeriod ? this.teachingPeriod.name : this.startDate.toLocaleDateString()
     })`;
   }
 
   public get periodLabel(): string {
+    if (this.learningModule) {
+      return 'Learning Module';
+    }
+
     if (this.teachingPeriod?.name) {
       return this.teachingPeriod.name;
     }

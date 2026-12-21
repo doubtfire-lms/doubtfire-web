@@ -95,6 +95,60 @@ describe('TargetGradeSankeyComponent', () => {
     expect(labels('Week 2')).toEqual(gradeOrder);
   });
 
+  it.each(['grade', 'auto'] as const)(
+    'keeps a grade with no incoming students in its own week in the %s layout',
+    async (layout) => {
+      const fixture = await createFixture();
+      const {unit, snapshots} = chart();
+      snapshots[1].target_grade_transitions.all = {0: {0: 8}};
+      snapshots[1].target_grade_transitions.campuses = {West: {0: {0: 3}}};
+      snapshots.push({
+        snapshot_date: '2026-03-16',
+        snapshot_timestamp: '3',
+        stats: {},
+        target_grade_transitions: {
+          from_timestamp: '2',
+          from_week: 2,
+          to_week: 3,
+          all: {0: {0: 8}, 1: {0: 1, 1: 1}},
+          campuses: {West: {1: {1: 1}}},
+        },
+      });
+      fixture.componentRef.setInput('unit', unit);
+      fixture.componentRef.setInput('snapshots', snapshots);
+      fixture.componentInstance.setLayout(layout);
+      fixture.detectChanges();
+
+      const sankey: SankeyComponent = fixture.debugElement.query(
+        By.directive(SankeyComponent),
+      ).componentInstance;
+      const rect = (name: string) => sankey.nodeRects.find((r) => r.originalLabel === name);
+      const checkColumns = () => {
+        const credit = rect('Week 2|C');
+        expect(credit.x).toBeGreaterThan(rect('Week 1|P').x);
+        expect(credit.x).toBe(rect('Week 2|P').x);
+        expect(credit.x).toBeLessThan(rect('Week 3|C').x);
+        expect(credit.labelAnchor).toBe('end');
+        expect(credit.transform).toBe(`translate(${credit.x},${credit.y})`);
+        for (const link of sankey.linkPaths) {
+          expect(link.source.x0).toBe(rect(link.data.source).x);
+          expect(link.target.x0).toBe(rect(link.data.target).x);
+        }
+      };
+      checkColumns();
+      expect(sankey.linkPaths).toHaveLength(4);
+
+      // Filtering leaves two disconnected comparisons. Both still share the middle column.
+      fixture.componentRef.setInput('campusFilter', 'West');
+      fixture.detectChanges();
+      checkColumns();
+      expect(sankey.linkPaths.map((link) => link.data)).toEqual([
+        {source: 'Week 1|P', target: 'Week 2|P', value: 3},
+        {source: 'Week 2|C', target: 'Week 3|C', value: 1},
+      ]);
+    },
+  );
+
   it('uses filled ribbons and compact grade names for a full semester in both layouts', async () => {
     const fixture = await createFixture();
     const {snapshots} = chart();

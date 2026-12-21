@@ -1,7 +1,7 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {NO_ERRORS_SCHEMA, SimpleChange} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {ActivatedRoute} from '@angular/router';
+import {ActivatedRoute, provideRouter} from '@angular/router';
 import {BehaviorSubject, EMPTY} from 'rxjs';
 import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskService} from 'src/app/api/services/task.service';
@@ -20,6 +20,7 @@ describe('TaskDashboardComponent', () => {
     await TestBed.configureTestingModule({
       declarations: [TaskDashboardComponent],
       providers: [
+        provideRouter([]),
         {provide: TaskService, useValue: emptyProvider},
         {provide: TaskEventsService, useValue: {eventsFor: () => EMPTY}},
         {provide: FileDownloaderService, useValue: emptyProvider},

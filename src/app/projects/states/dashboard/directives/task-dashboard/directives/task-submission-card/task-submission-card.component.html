@@ -13,7 +13,9 @@
       You can choose to download your <em [hidden]="!task?.processingPdf">previous</em>
       submission or the files you uploaded below.
     </p>
-    @if (task?.hasPdf && task.submissionDate) {
+    @if (task?.historicalModuleTask) {
+      <p>Downloads show the latest files shared across units for this module task.</p>
+    } @else if (task?.hasPdf && task.submissionDate) {
       <p>
         {{ task.definition.staffManagedTask && !isTutor ? 'Teaching staff' : 'You' }} uploaded this
         submission <strong>{{ task.submissionDate | date: 'dd/MM/yyyy' }}</strong>.

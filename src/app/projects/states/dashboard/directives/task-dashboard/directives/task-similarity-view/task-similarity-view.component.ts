@@ -11,6 +11,7 @@ import {MatAccordion} from '@angular/material/expansion';
 import {Subscription, finalize} from 'rxjs';
 import {Task} from 'src/app/api/models/task';
 import {TaskSimilarity} from 'src/app/api/models/task-similarity';
+import {TaskEventsService} from 'src/app/api/services/task-events.service';
 import {TaskSimilarityService} from 'src/app/api/services/task-similarity.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {AlertService} from 'src/app/common/services/alert.service';
@@ -34,12 +35,14 @@ export class TaskSimilarityViewComponent implements OnChanges, OnDestroy {
   similaritiesLoadError = false;
   loadingJplagReportFor: TaskSimilarity | null = null;
   private similaritiesSubscription?: Subscription;
+  private taskEventsSubscription?: Subscription;
 
   constructor(
     private taskSimilarityService: TaskSimilarityService,
     private alertsService: AlertService,
     private selectedTaskService: SelectedTaskService,
     private fileDownloaderService: FileDownloaderService,
+    private taskEventsService: TaskEventsService,
   ) {}
 
   ngOnChanges(changes: SimpleChanges) {
@@ -47,15 +50,41 @@ export class TaskSimilarityViewComponent implements OnChanges, OnDestroy {
       return;
     }
 
+    this.taskEventsSubscription?.unsubscribe();
+    this.loadSimilarities();
+    if (this.task?.moduleTaskId) {
+      this.taskEventsSubscription = this.taskEventsService
+        .eventsFor(this.task)
+        .subscribe((event) => {
+          if (
+            event === 'submission_processed' ||
+            event === 'submission_failed' ||
+            event === 'reconnected'
+          ) {
+            this.loadSimilarities();
+          }
+        });
+    }
+  }
+
+  private loadSimilarities(): void {
     this.similaritiesSubscription?.unsubscribe();
     this.jplagOpenState = false;
+    this.loadingJplagReportFor = null;
     this.similaritiesLoadError = false;
-    this.loadingSimilarities = !!this.task?.id;
-    if (this.task?.id) {
-      this.similaritiesSubscription = this.task
+    const task = this.task;
+    this.loadingSimilarities = !!task?.id;
+    if (task?.id) {
+      if (task.moduleTaskId) {
+        task.similarityCache.clear();
+      }
+      this.similaritiesSubscription = task
         .fetchSimilarities()
         .pipe(finalize(() => (this.loadingSimilarities = false)))
         .subscribe({
+          next: (similarities) => {
+            task.similarityFlag = similarities.some((similarity) => similarity.flagged);
+          },
           error: () => {
             this.similaritiesLoadError = true;
           },
@@ -65,6 +94,8 @@ export class TaskSimilarityViewComponent implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     this.similaritiesSubscription?.unsubscribe();
+    this.taskEventsSubscription?.unsubscribe();
+    this.loadingJplagReportFor = null;
   }
 
   toggleFlag(e: Event, similarity: TaskSimilarity) {
@@ -108,6 +139,9 @@ export class TaskSimilarityViewComponent implements OnChanges, OnDestroy {
           .then((response) => response.blob())
           .then((report) => {
             this.fileDownloaderService.releaseBlob(url);
+            if (this.loadingJplagReportFor !== similarity) {
+              return;
+            }
             return this.jplagViewer.openComparison(
               report,
               similarity.task.project.student.username,
@@ -115,17 +149,23 @@ export class TaskSimilarityViewComponent implements OnChanges, OnDestroy {
             );
           })
           .then(() => {
-            this.jplagOpenState = true;
-            this.loadingJplagReportFor = null;
+            if (this.loadingJplagReportFor === similarity) {
+              this.jplagOpenState = true;
+              this.loadingJplagReportFor = null;
+            }
           })
           .catch((error) => {
             console.error(error);
-            this.loadingJplagReportFor = null;
+            if (this.loadingJplagReportFor === similarity) {
+              this.loadingJplagReportFor = null;
+            }
           });
       },
       (error) => {
         console.error(error);
-        this.loadingJplagReportFor = null;
+        if (this.loadingJplagReportFor === similarity) {
+          this.loadingJplagReportFor = null;
+        }
       },
     );
   }

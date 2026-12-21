@@ -1,7 +1,7 @@
 import {CachedEntityService} from 'ngx-entity-service';
 import {HttpClient} from '@angular/common/http';
 import {Injectable} from '@angular/core';
-import {Observable} from 'rxjs';
+import {Observable, map, of} from 'rxjs';
 import {
   LearningOutcomeService,
   TaskDefinition,
@@ -13,14 +13,40 @@ import API_URL from 'src/app/config/constants/apiUrl';
 import {DoubtfireConstants} from 'src/app/config/constants/doubtfire-constants';
 import {SidekiqJob} from '../models/sidekiq-job';
 import {TaskPrerequisite} from '../models/task-prerequisite';
+import {
+  UnitContentLink,
+  defaultTaskSheetRoute,
+  normalizeContentRoute,
+} from '../models/unit-content-link';
 import {MappingFunctions} from './mapping-fn';
 import {OverseerStepService} from './overseer-step.service';
 import {TaskPrerequisiteService} from './task-prerequisite.service';
 import {UnitContentLinkService} from './unit-content-link.service';
 
+type TaskDates = Pick<TaskDefinition, 'startDate' | 'targetDate' | 'dueDate' | 'gradeDueDates'>;
+
 @Injectable()
 export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
   protected readonly endpointFormat = 'units/:unitId:/task_definitions/:id:';
+
+  public placeModuleTasks(unit: Unit, taskDefinitionIds: number[]): Observable<TaskDefinition[]> {
+    return this.post<{id: number}[]>(
+      {unitId: unit.id},
+      {
+        endpointFormat: 'units/:unitId:/module_task_definitions',
+        body: {task_definition_ids: taskDefinitionIds},
+      },
+    ).pipe(
+      map((placements) =>
+        placements.map((placement) =>
+          unit.taskDefinitionCache.getOrCreate(placement.id, this, placement, {
+            constructorParams: unit,
+            updateOnCacheRead: false,
+          }),
+        ),
+      ),
+    );
+  }
 
   constructor(
     httpClient: HttpClient,
@@ -33,6 +59,7 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
 
     this.mapping.addKeys(
       'id',
+      'moduleTaskDefinitionId',
       'abbreviation',
       'name',
       'description',
@@ -123,45 +150,39 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
       },
       'hasTaskSheet',
       'hasTaskResources',
+      'hasUploadedTaskResources',
       'hasTaskAssessmentResources',
       'hasTaskAssessmentScript',
       'scormEnabled',
       'hasScormData',
       {
-        keys: ['contentLink', 'content_link'],
-        toEntityFn: (data: object, key: string, taskDefinition: TaskDefinition) => {
-          const linkData = data[key] as {id?: number};
-          if (!linkData) {
+        keys: ['contentLinkChanges', 'content_links'],
+        toJsonFn: (task: TaskDefinition) => {
+          const changes = Object.entries(task.contentLinkChanges);
+          if (!changes.length || task.moduleTaskDefinitionId) {
             return undefined;
           }
 
-          return taskDefinition.unit.unitContentLinkCache.getOrCreate(
-            linkData.id,
-            this.unitContentLinkService,
-            linkData,
-            {
-              constructorParams: taskDefinition.unit,
-            },
-          );
+          return changes.map(([contextType, {unitContentSiteId, route}]) => {
+            const defaultRoute =
+              contextType === 'task_definition' ? defaultTaskSheetRoute(task.abbreviation) : '';
+            return {
+              context_type: contextType,
+              unit_content_site_id: unitContentSiteId,
+              route: unitContentSiteId ? normalizeContentRoute(route || defaultRoute) : undefined,
+            };
+          });
         },
       },
       {
+        keys: ['contentLink', 'content_link'],
+        toEntityFn: (data, key, task) =>
+          this.mapContentLink(task.unit, task.contentLink, data[key]),
+      },
+      {
         keys: ['taskResourceLink', 'task_resource_link'],
-        toEntityFn: (data: object, key: string, taskDefinition: TaskDefinition) => {
-          const linkData = data[key] as {id?: number};
-          if (!linkData) {
-            return undefined;
-          }
-
-          return taskDefinition.unit.unitContentLinkCache.getOrCreate(
-            linkData.id,
-            this.unitContentLinkService,
-            linkData,
-            {
-              constructorParams: taskDefinition.unit,
-            },
-          );
-        },
+        toEntityFn: (data, key, task) =>
+          this.mapContentLink(task.unit, task.taskResourceLink, data[key]),
       },
       'scormAllowReview',
       'scormBypassTest',
@@ -216,17 +237,6 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
               : undefined,
           }));
         },
-        toJsonFn: (taskDefinition: TaskDefinition) => {
-          return taskDefinition.gradeDueDates.map((gradeDate) => ({
-            target_grade: gradeDate.targetGrade,
-            target_due_date: gradeDate.targetDueDate
-              ? MappingFunctions.mapDayToJson(gradeDate, 'targetDueDate')
-              : undefined,
-            start_date: gradeDate.startDate
-              ? MappingFunctions.mapDayToJson(gradeDate, 'startDate')
-              : undefined,
-          }));
-        },
       },
       {
         keys: ['submissionOpensOn', 'submission_opens_on'],
@@ -243,15 +253,78 @@ export class TaskDefinitionService extends CachedEntityService<TaskDefinition> {
       'id',
       'hasTaskSheet',
       'hasTaskResources',
+      'hasUploadedTaskResources',
       'hasTaskAssessmentResources',
       'hasScormData',
       'contentLink',
       'taskResourceLink',
+      'gradeDueDates', // Saved directly by Manage Due Dates.
     );
+  }
+
+  private mapContentLink(
+    unit: Unit,
+    previous: UnitContentLink | undefined,
+    data: {id: number} | null,
+  ): UnitContentLink | undefined {
+    if (previous && previous.id !== data?.id) {
+      unit.unitContentLinkCache.delete(previous);
+    }
+    if (!data) {
+      return undefined;
+    }
+    return unit.unitContentLinkCache.getOrCreate(data.id, this.unitContentLinkService, data, {
+      constructorParams: unit,
+    });
   }
 
   public override createInstanceFrom(_json: object, other?: Unit): TaskDefinition {
     return new TaskDefinition(other);
+  }
+
+  public updateDates(task: TaskDefinition, previous: TaskDates): Observable<void> {
+    const dates: Record<string, unknown> = {};
+    if (task.startDate !== previous.startDate) {
+      dates.start_date = MappingFunctions.mapDayToJson(task, 'startDate') ?? null;
+    }
+    if (task.targetDate !== previous.targetDate) {
+      dates.target_date = MappingFunctions.mapDayToJson(task, 'targetDate') ?? null;
+    }
+    if (task.dueDate !== previous.dueDate) {
+      dates.due_date = MappingFunctions.mapDayToJson(task, 'dueDate') ?? null;
+    }
+
+    if (task.unit.allowFlexibleDates) {
+      // The API replaces both dates for each submitted grade, including resets.
+      const changedGrades = task.gradeDueDates.filter((row) => {
+        const old = previous.gradeDueDates.find((date) => date.targetGrade === row.targetGrade);
+        return !old || old.startDate !== row.startDate || old.targetDueDate !== row.targetDueDate;
+      });
+      if (changedGrades.length) {
+        dates.grade_due_dates = changedGrades.map((row) => ({
+          target_grade: row.targetGrade,
+          target_due_date: MappingFunctions.mapDayToJson(row, 'targetDueDate'),
+          start_date: MappingFunctions.mapDayToJson(row, 'startDate'),
+        }));
+      }
+    }
+
+    const keys = Object.keys(dates);
+    if (!keys.length) {
+      return of(undefined);
+    }
+
+    return this.put<Record<string, unknown>>(
+      {unitId: task.unitId, id: task.id},
+      {body: {task_def: dates}},
+    ).pipe(
+      map((response) => {
+        // The response is a full task, which can include older values for other edits.
+        const saved = Object.fromEntries(keys.map((key) => [key, response[key]]));
+        task.updateFromJson(saved, this.mapping);
+        task.unit.taskDefinitionCache.add(task);
+      }),
+    );
   }
 
   public uploadTaskSheet(taskDefinition: TaskDefinition, file: File): Observable<boolean> {

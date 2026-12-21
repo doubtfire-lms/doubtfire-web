@@ -59,7 +59,11 @@ describe('UnitLmsIntegrationComponent grade setup', () => {
 
 describe('UnitLmsIntegrationComponent setting toggles', () => {
   function buildComponent(updateResult: Observable<LmsIntegration>) {
-    const lmsService = {updateToggle: vi.fn(() => updateResult)};
+    const lmsService = {
+      updateToggle: vi.fn(() => updateResult),
+      getCourseData: vi.fn(() => of({assignments: [], groups: [{id: 8, name: 'New lab'}]})),
+      prefillGroupMappings: vi.fn(() => of({groupMappings: []})),
+    };
     const alerts = {success: vi.fn(), error: vi.fn()};
     const component = new UnitLmsIntegrationComponent(
       lmsService as never,
@@ -74,6 +78,7 @@ describe('UnitLmsIntegrationComponent setting toggles', () => {
     );
     component.unit = {id: 42} as Unit;
     component.integration = new LmsIntegration(component.unit);
+    component.canManage = true;
     return {component, lmsService, alerts};
   }
 
@@ -93,6 +98,42 @@ describe('UnitLmsIntegrationComponent setting toggles', () => {
     expect(component.groupMappingsDirty).toBe(false);
     expect(component.togglesSaving.size).toBe(0);
     expect(alerts.success).toHaveBeenCalledWith('Sync students daily turned on.');
+  });
+
+  it('keeps saved toggles unchanged for a read-only convenor', () => {
+    const {component, lmsService} = buildComponent(of(new LmsIntegration({id: 42} as Unit)));
+    component.canManage = false;
+
+    component.saveToggle('autoSyncStudents', true);
+
+    expect(component.integration.autoSyncStudents).toBe(false);
+    expect(lmsService.updateToggle).not.toHaveBeenCalled();
+  });
+
+  it('does not save grade rationale feedback when the deployment disables it', () => {
+    const {component, lmsService} = buildComponent(of(new LmsIntegration({id: 42} as Unit)));
+    component.gradeRationaleEnabled = false;
+
+    component.saveToggle('sendGradeRationale', true);
+
+    expect(component.integration.sendGradeRationale).toBe(false);
+    expect(lmsService.updateToggle).not.toHaveBeenCalled();
+  });
+
+  it('loads live data without prefilling new groups or clearing the saved assignment for viewers', () => {
+    const {component, lmsService} = buildComponent(of(new LmsIntegration({id: 42} as Unit)));
+    component.canManage = false;
+    component.integration.groupMappingEnabled = true;
+    component.integration.fetchExtensions = true;
+    component.integration.assignmentId = 7;
+    component.integration.assignmentName = 'Portfolio';
+
+    component.loadCourseData();
+
+    expect(component.lmsGroups).toEqual([{id: 8, name: 'New lab'}]);
+    expect(component.integration.assignmentId).toBe(7);
+    expect(lmsService.prefillGroupMappings).not.toHaveBeenCalled();
+    expect(component.groupMappingsDirty).toBe(false);
   });
 
   it('reverts the toggle when saving fails', () => {

@@ -1,8 +1,13 @@
 <div class="flex flex-row gap-5 md:px-16">
   <div class="flex grow flex-col gap-5 gap-y-0">
     <div class="flex flex-col">
-      <div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h3>{{ title }}</h3>
+        @if (mode === 'admin') {
+          <a mat-button routerLink="/admin/modules">Manage Modules</a>
+        } @else if (mode === 'modules') {
+          <a mat-button routerLink="/admin/units">Manage Units</a>
+        }
       </div>
       <div>
         <mat-form-field appearance="outline" class="w-full max-w-180 min-w-40">
@@ -16,10 +21,10 @@
       class="f-table selectable grow"
       mat-table
       matSort
-      matSortActive="start_date"
-      matSortDirection="desc"
       matSortDisableClear
       [dataSource]="dataSource"
+      [matSortActive]="mode === 'modules' ? 'name' : 'start_date'"
+      [matSortDirection]="mode === 'modules' ? 'asc' : 'desc'"
       (matSortChange)="sortTableData($event)"
     >
       <!-- Unit Code Column -->
@@ -36,6 +41,13 @@
         <td *matCellDef="let element" mat-cell>{{ element.name }}</td>
       </ng-container>
 
+      <ng-container matColumnDef="description">
+        <th *matHeaderCellDef mat-header-cell mat-sort-header>Description</th>
+        <td *matCellDef="let element" mat-cell>
+          <span class="line-clamp-2">{{ element.description }}</span>
+        </td>
+      </ng-container>
+
       <!-- Unit Role Column -->
       <ng-container matColumnDef="unit_role" sticky>
         <th
@@ -44,7 +56,7 @@
           mat-sort-header
           [hidden]="!shouldShowUnitRoleColumn()"
         >
-          Unit Role
+          {{ mode === 'modules' ? 'Role' : 'Unit Role' }}
         </th>
         <td *matCellDef="let element" mat-cell [hidden]="!shouldShowUnitRoleColumn()">
           {{ element.unit_role }}
@@ -111,6 +123,18 @@
           [routerLink]="['/units', row.id, 'admin']"
         ></tr>
       }
+      @if (mode === 'modules') {
+        <tr
+          *matRowDef="let row; columns: displayedColumns"
+          mat-row
+          [routerLink]="['/units', row.id, 'admin', 'tasks']"
+        ></tr>
+        <tr *matNoDataRow>
+          <td class="px-4 py-5 text-gray-600" [attr.colspan]="displayedColumns.length">
+            {{ dataSource.filter ? 'No matching modules' : 'No modules to manage' }}
+          </td>
+        </tr>
+      }
       @if (mode === 'observer') {
         <tr
           *matRowDef="let row; columns: displayedColumns"
@@ -129,10 +153,10 @@
     <span class="flex items-center">
       <mat-paginator class="mat-elevation-z0" [pageSizeOptions]="[10, 25, 100]"></mat-paginator>
       <span class="grow"></span>
-      @if (mode === 'admin') {
+      @if (mode === 'admin' || mode === 'modules') {
         <button color="primary" mat-raised-button (click)="createUnit()">
           <mat-icon class="icon_display">add</mat-icon>
-          Create Unit
+          {{ mode === 'modules' ? 'Create Module' : 'Create Unit' }}
         </button>
       }
     </span>

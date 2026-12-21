@@ -80,7 +80,6 @@ import {
 } from '@angular/material/tooltip';
 import {MatTreeModule} from '@angular/material/tree';
 import {BrowserModule, DomSanitizer, Title} from '@angular/platform-browser';
-import {BrowserAnimationsModule} from '@angular/platform-browser/animations';
 import {Router, RouterModule} from '@angular/router';
 import {ServiceWorkerModule} from '@angular/service-worker';
 import {interval} from 'rxjs';
@@ -156,6 +155,7 @@ import {CommunicationSetService} from './api/services/communication-set.service'
 import {DiscussionPromptService} from './api/services/discussion-prompt.service';
 import {FeedbackTemplateService} from './api/services/feedback-template.service';
 import {GroupService} from './api/services/group.service';
+import {LearningModuleService} from './api/services/learning-module.service';
 import {LtiService} from './api/services/lti.service';
 import {MarkingSessionService} from './api/services/marking-session.service';
 import {NotificationSettingsService} from './api/services/notification-settings.service';
@@ -275,6 +275,7 @@ import {SplashScreenComponent} from './home/splash-screen/splash-screen.componen
 import {HomeComponent} from './home/states/home/home.component';
 import {LtiDashboardComponent} from './home/states/lti-dashboard/lti-dashboard.component';
 import {LtiUnitLinkComponent} from './home/states/lti-unit-link/lti-unit-link.component';
+import {StudentModulesComponent} from './home/states/student-modules/student-modules.component';
 import {LegacyRoutePlaceholderComponent} from './legacy-route-placeholder.component';
 import {NotificationSettingsComponent} from './notifications/notification-settings/notification-settings.component';
 import {NotificationsComponent} from './notifications/notifications.component';
@@ -391,6 +392,7 @@ import {UnitStaffEditorComponent} from './units/states/edit/directives/unit-staf
 import {StudentCampusSelectComponent} from './units/states/edit/directives/unit-students-editor/student-campus-select/student-campus-select.component';
 import {StudentTutorialSelectComponent} from './units/states/edit/directives/unit-students-editor/student-tutorial-select/student-tutorial-select.component';
 import {UnitStudentsEditorComponent} from './units/states/edit/directives/unit-students-editor/unit-students-editor.component';
+import {DueDateGanttComponent} from './units/states/edit/directives/unit-tasks-editor/due-date-gantt/due-date-gantt.component';
 import {TaskDefinitionDatesComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-dates/task-definition-dates.component';
 import {TaskDefinitionDiscussionPromptsComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-discussion-prompts/task-definition-discussion-prompts.component';
 import {TaskDefinitionEditorComponent} from './units/states/edit/directives/unit-tasks-editor/task-definition-editor/task-definition-editor.component';
@@ -564,6 +566,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     ProjectPlanComponent,
     SuccessCloseComponent,
     HomeComponent,
+    StudentModulesComponent,
     CommentBubbleActionComponent,
     UnitTutorialsListComponent,
     UnitTutorialsManagerComponent,
@@ -572,6 +575,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     UnitLmsIntegrationComponent,
     StudentsListComponent,
     UnitTaskEditorComponent,
+    DueDateGanttComponent,
     TaskDefinitionEditorComponent,
     TaskDefinitionGeneralComponent,
     TaskDefinitionWhoComponent,
@@ -794,6 +798,7 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     ProjectService,
     UnitRoleService,
     LearningOutcomeService,
+    LearningModuleService,
     TaskDefinitionService,
     TeachingPeriodService,
     TiiActionService,
@@ -901,7 +906,6 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     FrameworkEditorComponent,
     FlexLayoutModule,
     BrowserModule,
-    BrowserAnimationsModule,
     RouterModule.forRoot(routes, {
       initialNavigation: 'enabledNonBlocking',
     }),

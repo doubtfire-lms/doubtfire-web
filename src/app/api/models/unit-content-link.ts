@@ -1,8 +1,21 @@
 import {Entity} from 'ngx-entity-service';
 import type {Unit} from './unit';
 
-export type UnitContentContextType =
-  'grade' | 'grade_overview' | 'task_definition' | 'task_definition_resource';
+export type TaskContentContext = 'task_definition' | 'task_definition_resource';
+export type UnitContentContextType = 'grade' | 'grade_overview' | TaskContentContext;
+
+export interface ContentRoute {
+  route: string;
+  unitContentSiteId: number | null;
+}
+
+export function defaultTaskSheetRoute(abbreviation: string): string {
+  return `/tasks/${abbreviation}`;
+}
+
+export function normalizeContentRoute(route: string): string {
+  return `/${(route ?? '').replace(/^\/+|\/+$/g, '')}`;
+}
 
 export class UnitContentSite extends Entity {
   id: number;

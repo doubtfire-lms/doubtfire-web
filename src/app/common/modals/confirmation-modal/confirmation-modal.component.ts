@@ -10,6 +10,7 @@ export interface ConfirmationModalData {
   confirmText?: string;
   cancelText?: string;
   hideCancel?: boolean;
+  acknowledgement?: string;
 }
 
 @Component({
@@ -27,6 +28,8 @@ export class ConfirmationModalComponent implements OnInit {
   @Input() confirmText: string;
   @Input() cancelText: string;
   @Input() hideCancel: boolean = false;
+
+  public acknowledgementChecked = false;
 
   constructor(
     @Inject(AlertService) private alertService: AlertService,

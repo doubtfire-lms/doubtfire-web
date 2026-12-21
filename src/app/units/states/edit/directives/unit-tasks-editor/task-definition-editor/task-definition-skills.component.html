@@ -1,7 +1,3 @@
-<p class="text-gray-600">
-  Choose one level per skill. Skill mappings save immediately. These levels are included by default
-  when a student submits this task.
-</p>
 @if (saving) {
   <p class="text-gray-600" role="status">Saving task skills...</p>
 }
@@ -14,43 +10,75 @@
   @if (current.message) {
     <p class="text-green-700" role="status">{{ current.message }}</p>
   }
-  @let skills = current.skills;
-  @if (skills.length) {
-    <div class="mt-3">
-      <f-skill-level-picker
-        [disabled]="saving"
-        [requiredSkillIds]="current.requiredSkillIds"
-        [selection]="current.selectedLevels"
-        [skills]="skills"
-        [suggestedSkillIds]="current.suggestedSkillIds"
-        (selectionUpdated)="saveMappings()"
-      ></f-skill-level-picker>
-    </div>
-  } @else {
-    <p>
-      No skills available yet. Administrators can add unit requirements after the framework catalog
-      is populated.
-    </p>
-  }
-  <f-setting-toggle
-    class="mt-3"
-    label="Allow students to add their own skills"
-    [disabled]="
-      !!taskDefinition.groupSet ||
-      taskDefinition.staffManagedTask ||
-      !taskDefinition.uploadRequirements?.length
-    "
-    [(checked)]="taskDefinition.allowStudentSkillSelection"
-  >
-    @if (taskDefinition.groupSet || taskDefinition.staffManagedTask) {
-      Students can claim skills only on individual tasks they submit themselves.
-    } @else if (!taskDefinition.uploadRequirements?.length) {
-      Add at least one file upload requirement to let students select skills.
+  @if (inherited) {
+    <p class="text-gray-600">The learning module sets the skills and levels for this task.</p>
+    @if (current.mappings.length) {
+      <ul
+        aria-label="Skills from the learning module"
+        class="m-0 list-none divide-y divide-gray-200 p-0"
+      >
+        @for (level of current.mappings; track level.id) {
+          <li class="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
+            <span class="font-mono text-sm">{{ level.skillCode }}</span>
+            <span class="font-medium">{{ level.skillName }}</span>
+            <span class="text-gray-600">{{ level.name }}</span>
+          </li>
+        }
+      </ul>
     } @else {
-      Students must justify each claim. Tutors review claims before marking individually. Batch
-      completion awards only the task's assigned skills. Save the task to apply this setting.
+      <p>No skills have been assigned in the learning module.</p>
     }
-  </f-setting-toggle>
+  } @else {
+    <p class="text-gray-600">
+      Choose one level per skill. Changes save immediately and apply to future submissions
+      {{
+        taskDefinition.unit.learningModule
+          ? 'in every teaching unit that uses this task'
+          : 'for this task'
+      }}.
+    </p>
+    @let skills = current.skills;
+    @if (skills.length) {
+      <div class="mt-3">
+        <f-skill-level-picker
+          [disabled]="saving"
+          [requiredSkillIds]="current.requiredSkillIds"
+          [selection]="current.selectedLevels"
+          [skills]="skills"
+          [suggestedSkillIds]="current.suggestedSkillIds"
+          (selectionUpdated)="saveMappings()"
+        ></f-skill-level-picker>
+      </div>
+    } @else {
+      <p>No skills are available yet. An administrator can add skills to the framework catalog.</p>
+    }
+  }
+  @if (!taskDefinition.unit.learningModule) {
+    <f-setting-toggle
+      class="mt-3"
+      label="Allow students to add their own skills"
+      [disabled]="
+        !!taskDefinition.groupSet ||
+        taskDefinition.staffManagedTask ||
+        !taskDefinition.uploadRequirements?.length
+      "
+      [(checked)]="taskDefinition.allowStudentSkillSelection"
+    >
+      @if (taskDefinition.groupSet || taskDefinition.staffManagedTask) {
+        Students can claim skills only on individual tasks they submit themselves.
+      } @else if (!taskDefinition.uploadRequirements?.length) {
+        @if (inherited) {
+          The learning module must require a file upload before students can select skills.
+        } @else {
+          Add at least one file upload requirement to let students select skills.
+        }
+      } @else {
+        Students must justify each claim. Tutors review claims before marking individually. Batch
+        completion awards only the task's assigned skills. Save the task to apply this setting in
+        this unit.
+      }
+    </f-setting-toggle>
+  }
 } @else if (loadFailed) {
   <p class="text-red-700" role="alert">Could not load task skills.</p>
   <button mat-button type="button" (click)="load()">Retry</button>

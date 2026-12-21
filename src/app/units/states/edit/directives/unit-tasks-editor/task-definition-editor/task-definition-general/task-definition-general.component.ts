@@ -20,6 +20,6 @@ export class TaskDefinitionGeneralComponent {
   }
 
   public get unit(): Unit {
-    return this.taskDefinition?.unit;
+    return this.taskDefinition.unit;
   }
 }

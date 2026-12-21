@@ -74,6 +74,15 @@ describe('TutorDiscussionComponent', () => {
     expect(component.selectedTask).toBe(task);
   });
 
+  it('loads shared claims when student selection is disabled in this teaching unit', () => {
+    const task = {
+      definition: {moduleTaskDefinitionId: 55, allowStudentSkillSelection: false},
+      getSubmissionDetails: vi.fn(() => of({})),
+    };
+    component.selectTask(task as unknown as typeof component.selectedTask);
+    expect(task.getSubmissionDetails).toHaveBeenCalledOnce();
+  });
+
   it('marks a task complete with the discussed flag', async () => {
     let statusUpdateSucceeded: () => void = () => {
       throw new Error('Status update callback was not registered');

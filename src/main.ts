@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/angular';
 import {enableProdMode, provideZoneChangeDetection} from '@angular/core';
-import {platformBrowserDynamic} from '@angular/platform-browser-dynamic';
+import {platformBrowser} from '@angular/platform-browser';
 import {environment} from 'src/environments/environment';
 import {DoubtfireAngularModule} from './app/doubtfire-angular.module';
 
@@ -41,6 +41,6 @@ if (environment.production) {
   enableProdMode();
 }
 
-platformBrowserDynamic().bootstrapModule(DoubtfireAngularModule, {
+platformBrowser().bootstrapModule(DoubtfireAngularModule, {
   applicationProviders: [provideZoneChangeDetection()],
 });

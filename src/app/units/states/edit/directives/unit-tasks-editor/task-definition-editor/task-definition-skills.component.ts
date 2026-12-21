@@ -1,6 +1,6 @@
 import {ChangeDetectionStrategy, Component, Input, OnChanges, OnDestroy} from '@angular/core';
 import {MatButtonModule} from '@angular/material/button';
-import {Subscription, finalize, forkJoin} from 'rxjs';
+import {Subscription, finalize, forkJoin, of} from 'rxjs';
 import {SkillLevelPickerComponent} from 'src/app/admin/states/competencies/skill-level-picker.component';
 import {Skill, SkillFramework, SkillLevel, SkillSuggestion} from 'src/app/api/models/skills';
 import {TaskDefinition} from 'src/app/api/models/task-definition';
@@ -8,6 +8,7 @@ import {CompetencyService} from 'src/app/api/services/competency.service';
 import {SettingToggleComponent} from 'src/app/common/setting-toggle/setting-toggle.component';
 
 class TaskSkills {
+  mappings: SkillLevel[];
   selectedLevels: Record<number, number | null>;
   savedLevels: Record<number, number | null>;
   error = '';
@@ -24,6 +25,7 @@ class TaskSkills {
   }
 
   setMappings(mappings: SkillLevel[]): void {
+    this.mappings = mappings;
     this.savedLevels = Object.fromEntries(mappings.map((level) => [level.skillId, level.id]));
     this.selectedLevels = {...this.savedLevels};
   }
@@ -77,6 +79,10 @@ export class TaskDefinitionSkillsComponent implements OnChanges, OnDestroy {
     return this.pendingSaves.has(this.taskDefinition?.id);
   }
 
+  get inherited(): boolean {
+    return !!this.taskDefinition?.moduleTaskDefinitionId;
+  }
+
   load(): void {
     this.loadRequest?.unsubscribe();
     this.loadFailed = false;
@@ -88,8 +94,9 @@ export class TaskDefinitionSkillsComponent implements OnChanges, OnDestroy {
 
     const {id, unit} = this.taskDefinition;
     this.loadRequest = forkJoin({
-      frameworks: this.competencies.frameworks(),
-      suggestions: this.competencies.suggestions(unit.id),
+      frameworks: this.inherited ? of([]) : this.competencies.frameworks(),
+      suggestions:
+        this.inherited || unit.learningModule ? of([]) : this.competencies.suggestions(unit.id),
       mappings: this.competencies.taskMappings(unit.id, id),
     }).subscribe({
       next: ({frameworks, suggestions, mappings}) => {
@@ -101,7 +108,7 @@ export class TaskDefinitionSkillsComponent implements OnChanges, OnDestroy {
 
   saveMappings(): void {
     const editor = this.editor;
-    if (!editor || this.saving || editor.taskId !== this.taskDefinition?.id) {
+    if (!editor || this.inherited || this.saving || editor.taskId !== this.taskDefinition?.id) {
       return;
     }
     editor.error = '';

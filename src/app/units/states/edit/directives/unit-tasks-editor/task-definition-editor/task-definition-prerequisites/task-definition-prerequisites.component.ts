@@ -29,6 +29,7 @@ import {AlertService} from 'src/app/common/services/alert.service';
 export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, OnDestroy {
   @Input() taskDefinition: TaskDefinition;
   @Input() staffView: boolean;
+  @Input() readOnly = false;
   @Input() task?: Task;
 
   displayedColumns: string[];
@@ -42,7 +43,6 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   selectedTaskPrerequisite: TaskDefinition | null = null;
   searchCtrl = new FormControl('');
 
-  // All other task definitions in the unit (exclude the current one)
   filteredTaskDefs: TaskDefinition[] = [];
 
   public readonly STATES: Partial<Record<TaskStatusEnum, number>> = {
@@ -93,6 +93,16 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
         ? ['task-definition', 'minimum-required-state', 'actions']
         : ['task-definition', 'actions'];
 
+    if (changes.readOnly) {
+      if (this.readOnly) {
+        this.selectedTaskPrerequisite = null;
+        this.searchCtrl.reset('', {emitEvent: false});
+        this.searchCtrl.disable({emitEvent: false});
+      } else {
+        this.searchCtrl.enable({emitEvent: false});
+      }
+    }
+
     if (
       changes.taskDefinition &&
       changes.taskDefinition.previousValue?.id !== changes.taskDefinition.currentValue?.id
@@ -124,9 +134,12 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   }
 
   private filterTaskDefs(search: string) {
+    if (this.readOnly) {
+      return;
+    }
     this.filteredTaskDefs = this.taskDefinition.unit.taskDefinitionCache.currentValues
-      // Hide self from the list
-      .filter((td) => td.id !== this.taskDefinition.id)
+      // Only the module author can set prerequisites between module tasks.
+      .filter((td) => td.id !== this.taskDefinition.id && !td.moduleTaskDefinitionId)
       // Hide tasks already added as a prerequisite
       .filter(
         (td) =>
@@ -151,6 +164,9 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
 
   public addTaskPrerequisite(event: Event): void {
     event.stopPropagation();
+    if (this.readOnly) {
+      return;
+    }
     const taskDefinition = this.taskDefinition;
     const selectedTaskPrerequisite = this.selectedTaskPrerequisite;
 
@@ -160,7 +176,7 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
       return this.alertService.error('Invalid task definition', 6000);
     }
 
-    if (!selectedTaskPrerequisite) {
+    if (!selectedTaskPrerequisite?.id || selectedTaskPrerequisite.moduleTaskDefinitionId) {
       return this.alertService.error(
         'Please select a task definition to add as a prerequisite',
         6000,
@@ -197,6 +213,9 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   }
 
   public updateTaskPrerequisite(prerequisiteLink: TaskPrerequisite) {
+    if (this.readOnly) {
+      return;
+    }
     this.taskDefinitionService
       .updateTaskPrerequisite(prerequisiteLink, prerequisiteLink.taskStatus)
       .subscribe({
@@ -217,7 +236,7 @@ export class TaskDefinitionPrerequisitesComponent implements OnInit, OnChanges, 
   }
 
   public removePrerequisite(prerequisiteToRemove: TaskPrerequisite) {
-    if (!prerequisiteToRemove) {
+    if (this.readOnly || !prerequisiteToRemove) {
       return;
     }
     prerequisiteToRemove.delete().subscribe(() => {

@@ -13,6 +13,12 @@
     <!-- @if (task) {
       <f-task-date-slider [task]="task" />
     } -->
+    @if (!(unit ?? taskDef?.unit)?.learningModule) {
+      <ng-container [ngTemplateOutlet]="teachingDates" />
+    }
+  </mat-card-content>
+
+  <ng-template #teachingDates>
     <ul>
       <li class="my-3">{{ grades.names[taskDef?.targetGrade] }} Task</li>
 
@@ -135,21 +141,18 @@
         </span>
       </div>
     }
-  </mat-card-content>
-  @if (taskDef?.hasTaskSheet || taskDef?.hasTaskResources) {
+  </ng-template>
+  @let showPdf = taskDef?.hasTaskSheet && !taskDef?.hasContentLink;
+  @if (showPdf || taskDef?.hasTaskResources) {
     <mat-card-actions class="space-x-1">
-      <!-- <button mat-stroked-button [hidden]="!taskDef?.hasTaskSheet" (click)="viewTaskSheet()">
-      <mat-icon style="width: 20px; height: 20px; font-size: 20px" aria-label="View icon"
-        >description</mat-icon
-      >
-      Task Sheet
-    </button> -->
-      <button mat-stroked-button [hidden]="!taskDef?.hasTaskSheet" (click)="downloadTaskSheet()">
-        <mat-icon aria-label="Download icon" style="width: 20px; height: 20px; font-size: 20px"
-          >download</mat-icon
-        >
-        Task Sheet
-      </button>
+      @if (showPdf) {
+        <button mat-stroked-button (click)="downloadTaskSheet()">
+          <mat-icon aria-label="Download icon" style="width: 20px; height: 20px; font-size: 20px"
+            >download</mat-icon
+          >
+          Task Sheet
+        </button>
+      }
       <button
         mat-stroked-button
         [hidden]="!taskDef?.hasTaskResources"

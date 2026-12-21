@@ -66,6 +66,8 @@ export interface SubmittedSkillClaim extends StudentSkillClaim {
 
 export class Task extends Entity {
   id: number;
+  moduleTaskId?: number;
+  historicalModuleTask = false;
   skillClaims: SubmittedSkillClaim[] = [];
   skillProgress?: SkillOpportunity;
   canReviewSkillClaims = false;
@@ -193,6 +195,18 @@ export class Task extends Entity {
 
   public get canMarkComplete(): boolean {
     return !this.requiresDiscussionForComplete || this.hasDiscussedInClassComment;
+  }
+
+  public get isModuleTask(): boolean {
+    return !!(
+      this.moduleTaskId ||
+      this.definition?.moduleTaskDefinitionId ||
+      this.unit.learningModule
+    );
+  }
+
+  public get moduleProgressReadOnly(): boolean {
+    return this.historicalModuleTask || !!this.unit?.learningModule;
   }
 
   public get latestReadyForFeedbackAt(): Date | null {
@@ -357,6 +371,9 @@ export class Task extends Entity {
   }
 
   public localDueDate(): Date {
+    if (this.unit.learningModule) {
+      return this.targetDueDate;
+    }
     if (this.unit.allowFlexibleDates) {
       if (this.targetDueDate) {
         // Student's custom planned date
@@ -417,6 +434,9 @@ export class Task extends Entity {
   }
 
   public localDeadlineDate(): Date {
+    if (this.unit.learningModule) {
+      return null;
+    }
     return MappingFunctions.addDays(this.definition.localDeadlineDate(), this.project.specConDays);
   }
 
@@ -465,7 +485,7 @@ export class Task extends Entity {
    * @returns the time from date1 to date2
    */
   private timeBetween(date1: Date, date2: Date): number {
-    return date2.getTime() - date1.getTime();
+    return date2?.getTime() - date1?.getTime();
   }
 
   /**
@@ -518,6 +538,9 @@ export class Task extends Entity {
   }
 
   public get startDate(): Date {
+    if (this.unit.learningModule) {
+      return this.targetStartDate;
+    }
     if (this.unit.allowFlexibleDates) {
       if (this.targetStartDate) {
         return this.targetStartDate;
@@ -624,9 +647,8 @@ export class Task extends Entity {
   }
 
   public betweenDueDateAndDeadlineDate(): boolean {
-    const now = new Date().getTime();
-
-    return now > this.localDueDate().getTime() && now < this.localDeadlineDate().getTime();
+    const now = Date.now();
+    return now > this.localDueDate()?.getTime() && now < this.localDeadlineDate()?.getTime();
   }
 
   public timePastDueDate() {
@@ -815,6 +837,7 @@ export class Task extends Entity {
               )
             : undefined;
           this.canReviewSkillClaims = response['can_review_skill_claims'] ?? false;
+          this.historicalModuleTask = response['historical_module_task'] ?? false;
           this.processingPdf = response['processing_pdf'];
           this.submissionDate = MappingFunctions.mapDate(response, 'submission_date', this);
           if (response['task_status'] && TaskStatus.STATUS_KEYS.includes(response['task_status'])) {
@@ -834,6 +857,10 @@ export class Task extends Entity {
     // The submission_processed event follows archiving the files and generating the PDF.
     this.hasSubmissionFiles = true;
     this.submissionPdfRefreshToken = Date.now();
+    if (this.moduleTaskId) {
+      this.similarityCache.clear();
+      this.similarityFlag = false;
+    }
   }
 
   private mapUnitTaskPrerequisites(prerequisites: TaskPrerequisite[]): TaskPrerequisite[] {
@@ -894,6 +921,10 @@ export class Task extends Entity {
 
   public get scormEnabled(): boolean {
     return this.definition.scormEnabled && this.definition.hasScormData;
+  }
+
+  public get scormReadOnly(): boolean {
+    return this.moduleProgressReadOnly || (this.isModuleTask && this.loadingSubmissionDetails);
   }
 
   public get scormPassed(): boolean {
@@ -1273,6 +1304,7 @@ export class Task extends Entity {
 
   public canApplyForExtension(): boolean {
     return (
+      !this.unit.learningModule &&
       (this.unit.allowStudentExtensionRequests || this.unit.currentUserIsStaff) &&
       !this.unit.allowFlexibleDates &&
       this.inStateThatAllowsExtension() &&
@@ -1291,9 +1323,9 @@ export class Task extends Entity {
   }
 
   public wasSubmittedOnTime() {
+    const deadline = this.definition.finalDeadlineDate();
     return (
-      this.submissionDate &&
-      this.submissionDate.getTime() <= this.definition.finalDeadlineDate().getTime()
+      this.submissionDate && (!deadline || this.submissionDate.getTime() <= deadline.getTime())
     );
   }
 
