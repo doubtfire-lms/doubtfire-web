@@ -1,4 +1,3 @@
-import {HttpClient} from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,12 +14,7 @@ import {BehaviorSubject, Observable, filter, map, of, switchMap, tap} from 'rxjs
 import {Project, Tutorial} from 'src/app/api/models/doubtfire-model';
 import {TutorialService} from 'src/app/api/services/tutorial.service';
 import {UnitTimetableTutorial} from 'src/app/common/tutorial-timetable/tutorial-timetable.component';
-import API_URL from 'src/app/config/constants/apiUrl';
-
-interface StudentTimetableEntry extends Omit<UnitTimetableTutorial, 'location' | 'highlighted'> {
-  meetingLocation: string;
-  room: {location_label: string} | null;
-}
+import {TutorialTimetableService} from 'src/app/common/tutorial-timetable/tutorial-timetable.service';
 
 @Component({
   selector: 'f-tutorials',
@@ -32,7 +26,7 @@ export class TutorialsComponent implements OnInit {
   @Input() public project$: Observable<Project>;
 
   private readonly route = inject(ActivatedRoute);
-  private readonly http = inject(HttpClient);
+  private readonly timetable = inject(TutorialTimetableService);
   private readonly tutorialService = inject(TutorialService);
   private readonly refreshWeek: BehaviorSubject<void> = new BehaviorSubject(undefined);
 
@@ -116,19 +110,7 @@ export class TutorialsComponent implements OnInit {
 
   private loadWeek(project: Project, weekStart: string): Observable<UnitTimetableTutorial[]> {
     return this.refreshWeek.pipe(
-      switchMap(() =>
-        this.http.get<StudentTimetableEntry[]>(
-          `${API_URL}/projects/${project.id}/tutorials/timetable`,
-          {params: {week_start: weekStart}},
-        ),
-      ),
-      map((entries) =>
-        entries.map(({meetingLocation, room, ...tutorial}) => ({
-          ...tutorial,
-          location: room?.location_label || meetingLocation,
-          highlighted: project.tutorials.some((enrolment) => enrolment.id === tutorial.id),
-        })),
-      ),
+      switchMap(() => this.timetable.loadWeek('projects', project.id, weekStart)),
     );
   }
 
