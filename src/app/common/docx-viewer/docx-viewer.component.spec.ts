@@ -365,9 +365,9 @@ describe('Word document layout', () => {
     sanitizeDocxInlineStyles(rendered);
     const {style} = rendered.querySelector('img');
     expect(style.clipPath).toContain('50%');
-    expect(style.transform.replaceAll(' ', '')).toBe(
-      'rotate(90deg)' + flip + 'scale(1,2)translate(0%,25%)',
-    );
+    // CSSOM may serialize equal scale factors as a single argument.
+    const transform = style.transform.replaceAll(' ', '').replace('scale(-1)', 'scale(-1,-1)');
+    expect(transform).toBe('rotate(90deg)' + flip + 'scale(1,2)translate(0%,25%)');
   });
 
   it('reserves the floating picture footprint and moves its cell with the anchor', () => {
