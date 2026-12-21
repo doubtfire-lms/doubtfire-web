@@ -121,16 +121,30 @@ function setLineMetrics(root: ShadowRoot): void {
   const measurements = Array.from(root.querySelectorAll('p'), (paragraph) => {
     const style = getComputedStyle(paragraph.querySelector('span:not([id])') ?? paragraph);
     const font = style.fontWeight + ' 100px ' + style.fontFamily;
-    if (!heights.has(font)) {
+    const cjk = paragraph.classList.contains('cjk-spacing');
+    const key = font + (cjk ? ' cjk' : '');
+    if (!heights.has(key)) {
       context.font = font;
       const metrics = context.measureText('Mg');
       const line = (metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent) / 100;
-      // Compact fallback faces can report just the em box, without leading.
-      heights.set(font, line >= 1.1 ? line : 1.3);
+      // Detect substitution by comparing advances with the local fallback
+      // stack. A compact substitute loses the requested face's leading,
+      // particularly for Chinese, Japanese and Korean paragraph styles.
+      const fallback = font.indexOf('"Noto Serif"');
+      let spacing = line >= 1.1 ? line : 1.34;
+      if (fallback !== -1 && line < 1.2) {
+        const sample = 'MgWim 0123';
+        const advance = context.measureText(sample).width;
+        context.font = style.fontWeight + ' 100px ' + font.slice(fallback);
+        if (context.measureText(sample).width === advance) {
+          spacing = cjk ? 1.8 : 1.32;
+        }
+      }
+      heights.set(key, spacing);
     }
     return {
       paragraph,
-      line: heights.get(font),
+      line: heights.get(key),
       size: style.fontSize,
       normal: getComputedStyle(paragraph).lineHeight === 'normal',
     };
@@ -147,6 +161,17 @@ function setLineMetrics(root: ShadowRoot): void {
     }
     paragraph.style.setProperty('--word-line', String(line));
   }
+  // A square-wrapped drawing spanning the column pushes the anchor line
+  // below it. An inline drawing replaces the line instead.
+  for (const picture of root.querySelectorAll('.wrap-square.inline-picture')) {
+    const paragraph = picture.closest('p');
+    if (
+      paragraph.clientWidth - picture.getBoundingClientRect().width <
+      parseFloat(getComputedStyle(paragraph).fontSize)
+    ) {
+      paragraph.style.paddingBottom = '1lh';
+    }
+  }
   // Leave room for descenders when a drawing shares a line with text.
   const inline = Array.from(root.querySelectorAll<HTMLElement>('p .inline-picture')).filter(
     (box) => {
@@ -162,21 +187,54 @@ function setLineMetrics(root: ShadowRoot): void {
   }
 }
 
-// If a single picture fills the sheet, leave room for its cell padding and
-// surrounding text. The picture box already preserves the rotated aspect ratio.
-function fitPicture(block: Element, height: number): void {
+// Every picture has to fit on a fresh sheet, including those that will move
+// to continuation rows. Reserve the padding and borders on each fragment.
+function fitPictures(block: HTMLElement, height: number): void {
   const excess = block.getBoundingClientRect().height - height;
   if (excess <= 0) {
     return;
   }
   const pictures = block.querySelectorAll<HTMLElement>('.inline-picture');
-  if (pictures.length !== 1) {
-    return;
+  let available = height;
+  if (block instanceof HTMLTableRowElement) {
+    const cell = block.cells[0];
+    const style = getComputedStyle(cell);
+    available =
+      cellBottom(cell, height) -
+      (parseFloat(style.paddingTop) || 0) -
+      (parseFloat(style.borderTopWidth) || 0);
   }
-  const rect = pictures[0].getBoundingClientRect();
-  const available = rect.height - excess - 1;
-  if (available > 0) {
-    pictures[0].style.width = (rect.width * available) / rect.height + 'px';
+  for (const picture of pictures) {
+    const rect = picture.getBoundingClientRect();
+    const paragraph = picture.closest('p');
+    let leading = 0;
+    if (picture.style.verticalAlign === 'baseline' && paragraph) {
+      // Only the shared line needs room for descenders. Other lines and
+      // pictures in the same paragraph can flow to a new sheet.
+      const line = parseFloat(getComputedStyle(paragraph).lineHeight) || 0;
+      leading = Math.min(line, Math.max(0, paragraph.getBoundingClientRect().height - rect.height));
+    }
+    const limit =
+      pictures.length === 1 && !block.textContent.trim()
+        ? rect.height - excess - 1
+        : available - leading - 1;
+    if (limit > 0 && rect.height > limit) {
+      picture.style.width = (rect.width * limit) / rect.height + 'px';
+    }
+  }
+}
+
+// Absolute drawings do not contribute to a cell's measured height. Account
+// for their actual bottom edge without adding the blank lines under them twice.
+function reserveFloatingPictures(article: HTMLElement): void {
+  for (const image of article.querySelectorAll('td .floating-picture:not(.page-y) > img')) {
+    const cell = image.closest('td');
+    const row = cell.closest('tr');
+    const rect = cell.getBoundingClientRect();
+    const extent = image.getBoundingClientRect().bottom - rect.top;
+    if (extent > rect.height) {
+      row.style.height = extent + 'px';
+    }
   }
 }
 
@@ -228,7 +286,7 @@ function paragraphLimit(paragraph: Element, bottom: number): number {
     return bottom;
   }
   const count = Math.round(rect.height / line);
-  const fit = Math.min(count - 2, Math.floor((bottom - rect.top) / line));
+  const fit = Math.min(count - 2, Math.floor((bottom - rect.top + 1) / line));
   return fit < 2 ? -Infinity : Math.min(bottom, rect.top + (fit + 0.5) * line);
 }
 
@@ -245,15 +303,6 @@ function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
   const cell = block instanceof HTMLTableRowElement ? block.cells[0] : null;
   if (cell) {
     bottom = cellBottom(cell, bottom);
-    const first = cell.firstElementChild;
-    if (
-      first &&
-      !cell.querySelector('img') &&
-      first.getBoundingClientRect().top + 2 * parseFloat(getComputedStyle(first).lineHeight) >
-        bottom
-    ) {
-      return null;
-    }
   }
   const content = cell ?? block;
   const paragraphs = cell ? Array.from(cell.children) : [block];
@@ -268,7 +317,10 @@ function splitContent(block: HTMLElement, bottom: number): HTMLElement | null {
     ) {
       continue;
     }
-    const limit = paragraphLimit(paragraph, bottom);
+    const limit = paragraphLimit(
+      paragraph,
+      cell && !paragraph.querySelector('.inline-picture') ? bottom + 1 : bottom,
+    );
     if (!cell && limit === -Infinity) {
       return null;
     }
@@ -381,6 +433,28 @@ function moveTail(article: HTMLElement, first: HTMLElement): HTMLElement {
   return next;
 }
 
+// An indented fixed grid can specify the entire text width again. Constrain
+// single-column tables before measuring their photos and page breaks.
+function fitIndentedTables(article: HTMLElement): void {
+  const bounds = article.getBoundingClientRect();
+  for (const table of article.querySelectorAll<HTMLTableElement>(':scope > table')) {
+    const rect = table.getBoundingClientRect();
+    if (
+      rect.right > bounds.right + 1 &&
+      rect.left > bounds.left &&
+      rect.left < bounds.right &&
+      table.querySelectorAll('col').length === 1 &&
+      !table.querySelector('table')
+    ) {
+      table.style.width = bounds.right - rect.left + 'px';
+      table.querySelector('col').style.width = 'auto';
+      for (const cell of table.querySelectorAll<HTMLTableCellElement>('td')) {
+        cell.style.width = 'auto';
+      }
+    }
+  }
+}
+
 function paginateOverflow(page: HTMLElement): HTMLElement[] {
   const sheets = [page];
   let article = page.querySelector('article');
@@ -398,6 +472,8 @@ function paginateOverflow(page: HTMLElement): HTMLElement[] {
   if (!(height > 0)) {
     return sheets;
   }
+  fitIndentedTables(article);
+  reserveFloatingPictures(article);
   for (const block of pageBlocks(article)) {
     if (
       block instanceof HTMLTableRowElement &&
@@ -410,13 +486,13 @@ function paginateOverflow(page: HTMLElement): HTMLElement[] {
       block.style.height = `calc(${block.style.height} + ${cell.paddingTop} + ${cell.paddingBottom})`;
     }
     if (splittable(block) && block.querySelector('.inline-picture')) {
-      fitPicture(block, height);
+      fitPictures(block, height);
     }
   }
   // Re-measure the remaining content after each break. First-line indents,
   // table padding and collapsed margins can change on the continuation.
-  while (article.offsetHeight > height + 2) {
-    const bottom = article.getBoundingClientRect().top + height + 2;
+  while (article.offsetHeight > height + 0.5) {
+    const bottom = article.getBoundingClientRect().top + height;
     const blocks = pageBlocks(article);
     let first: HTMLElement;
     let hasContent = false;
@@ -430,7 +506,8 @@ function paginateOverflow(page: HTMLElement): HTMLElement[] {
           block.remove();
           continue;
         }
-        if (splittable(block)) {
+        // A floating image stays with its anchor when the row moves.
+        if (splittable(block) && !block.querySelector('.floating-picture:not(.page-y)')) {
           first = splitContent(block, bottom);
         }
         if (!first && hasContent) {

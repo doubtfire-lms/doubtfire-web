@@ -66,7 +66,10 @@ export function sanitizeDocxStyles(styles: string[], fonts?: Map<string, string>
           continue;
         }
 
-        const rule = postcss.rule({selector: node.selector});
+        // The renderer emits the default paragraph style as ".docx p".
+        // An explicit paragraph style must win even if its rule comes first.
+        const selector = node.selector.replace(/^\.docx p, /, ':where(.docx) p, ');
+        const rule = postcss.rule({selector});
         for (const child of node.nodes) {
           if (child.type !== 'decl') {
             continue;

@@ -42,7 +42,9 @@ interface WordPart {
 interface WordDocument {
   documentPart: WordPart & {body: WordNode & {props: SectionProperties}};
   settingsPart?: {settings?: {evenAndOddHeaders?: boolean}};
-  stylesPart?: {styles: {id: string; paragraphProps?: WordNode}[]};
+  stylesPart?: WordPart & {
+    styles: {id: string; isDefault?: boolean; target?: string; paragraphProps?: WordNode}[];
+  };
   parts: WordPart[];
   fontTablePart?: {
     fonts: {name: string; embedFontRefs: {id: string; key: string; type: string}[]}[];
@@ -66,7 +68,7 @@ function alignCrop(image: WordNode): void {
   const [left, top, right, bottom] = image.srcRect;
   const width = 1 - left - right;
   const height = 1 - top - bottom;
-  if (width <= 0 || height <= 0 || (left === right && top === bottom)) {
+  if (width <= 0 || height <= 0 || !(left || top || right || bottom)) {
     return;
   }
 
@@ -143,16 +145,26 @@ function restoreFormatting(part: WordPart, root: WordNode): void {
         node.cssStyle['margin-inline-start'] = twips / 20 + 'pt';
       }
     }
-    if (node.type === 'image') {
-      alignCrop(node);
-    }
     if (node.type !== 'drawing') {
       continue;
     }
     const image = node.children?.find((child) => child.type === 'image');
-    const drawing = pictures.get(image?.src)?.shift();
+    if (!image) {
+      continue;
+    }
+    alignCrop(image);
+    const drawing = pictures.get(image.src)?.shift();
     if (!drawing) {
       continue;
+    }
+    // DrawingML mirrors the cropped picture in its local axes. docx-preview
+    // then prepends the rotation to this transform.
+    const transform = drawing.querySelector('pic > spPr > xfrm');
+    const flipX = ['1', 'true'].includes(transform?.getAttribute('flipH'));
+    const flipY = ['1', 'true'].includes(transform?.getAttribute('flipV'));
+    if (flipX || flipY) {
+      const scale = `scale(${flipX ? -1 : 1}, ${flipY ? -1 : 1})`;
+      image.cssStyle.transform = scale + ' ' + (image.cssStyle.transform ?? '');
     }
     const alpha = drawing.querySelector('blip > alphaModFix')?.getAttribute('amt');
     if (alpha && Number.isFinite(Number(alpha))) {
@@ -162,6 +174,9 @@ function restoreFormatting(part: WordPart, root: WordNode): void {
     const vertical = drawing.querySelector('anchor > positionV');
     if (horizontal?.getAttribute('relativeFrom') === 'page') {
       node.className = 'page-x';
+    }
+    if (drawing.querySelector('anchor > wrapSquare')) {
+      node.className = (node.className ?? '') + ' wrap-square';
     }
     if (vertical?.getAttribute('relativeFrom') === 'page') {
       node.className = (node.className ?? '') + ' page-y';
@@ -178,9 +193,36 @@ function restoreFormatting(part: WordPart, root: WordNode): void {
 function preparePagination(doc: WordDocument): void {
   const body = doc.documentPart.body;
   const styles = new Map(doc.stylesPart?.styles.map((style) => [style.id, style.paragraphProps]));
+  const defaultStyle = doc.stylesPart?.styles.find(
+    (style) => style.isDefault && style.target === 'p',
+  );
+  const word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const styleElements = doc.stylesPart?._xmlDocument?.getElementsByTagNameNS(word, 'style');
+  const language = Array.from(styleElements ?? [])
+    .find((element) => element.getAttributeNS(word, 'styleId') === defaultStyle?.id)
+    ?.querySelector('rPr > lang')
+    ?.getAttributeNS(word, 'val');
   let canReflow = true;
   for (const node of descendants(body)) {
     if (node.type === 'paragraph') {
+      // Some editors leave an empty run in otherwise blank styled paragraphs.
+      // Let the paragraph mark determine the line height in that case.
+      if (
+        node.styleName &&
+        node.children?.every((run) => run.type === 'run' && !run.children?.length)
+      ) {
+        node.children = [];
+      }
+      // Apply default paragraph run formatting over the document run defaults.
+      node.styleName ??= defaultStyle?.id;
+      if (/^(zh|ja|ko)\b/i.test(language)) {
+        node.className = (node.className ?? '') + ' cjk-spacing';
+      }
+      // A trailing formatting-only run after a hard break makes docx-preview
+      // start the next sheet with a phantom paragraph.
+      if (node.children?.some((run) => run.children?.some((child) => child.break === 'page'))) {
+        node.children = node.children.filter((run) => run.type !== 'run' || run.children?.length);
+      }
       const style = styles.get(node.styleName);
       if (node.keepNext ?? style?.keepNext) {
         node.className = (node.className ?? '') + ' keep-next';
@@ -401,9 +443,9 @@ async function embeddedFonts(doc: WordDocument) {
           await face.load();
           const name = font.name.toLowerCase();
           families.set(name, family);
-          // A document can embed just the bold face of the base family.
-          // Using that face for a missing medium or light variant changes wrapping.
-          const variants = face.weight === 'bold' ? ['bold', 'semibold'] : ['light', 'medium'];
+          // Only alias known bold weights. Even an embedRegular entry may
+          // contain a bold face and distort missing medium or light variants.
+          const variants = face.weight === 'bold' ? ['bold', 'semibold'] : [];
           for (const variant of variants) {
             const alias = name + ' ' + variant;
             if (!families.has(alias)) {

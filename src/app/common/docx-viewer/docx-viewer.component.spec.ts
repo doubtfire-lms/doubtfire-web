@@ -328,7 +328,12 @@ describe('Word document layout', () => {
     }
   });
 
-  it('centres an asymmetric crop before rotating the image', async () => {
+  it.each([
+    ['', ''],
+    ['flipH="1"', 'scale(-1,1)'],
+    ['flipV="true"', 'scale(1,-1)'],
+    ['flipH="1" flipV="1"', 'scale(-1,-1)'],
+  ])('applies crop, local flips (%s) and rotation in drawing order', async (flags, flip) => {
     const zip = wordPackage();
     zip.file(
       'word/media/image.png',
@@ -351,7 +356,7 @@ describe('Word document layout', () => {
           <wp:extent cx="914400" cy="457200"/>
           <a:graphic><a:graphicData><pic:pic>
             <pic:blipFill><a:blip r:embed="photo"/><a:srcRect b="50000"/></pic:blipFill>
-            <pic:spPr><a:xfrm rot="5400000"><a:ext cx="914400" cy="457200"/></a:xfrm></pic:spPr>
+            <pic:spPr><a:xfrm rot="5400000" ${flags}><a:ext cx="914400" cy="457200"/></a:xfrm></pic:spPr>
           </pic:pic></a:graphicData></a:graphic>
         </wp:inline></w:drawing></w:r></w:p></w:body>
       </w:document>`,
@@ -360,7 +365,113 @@ describe('Word document layout', () => {
     sanitizeDocxInlineStyles(rendered);
     const {style} = rendered.querySelector('img');
     expect(style.clipPath).toContain('50%');
-    expect(style.transform.replaceAll(' ', '')).toBe('rotate(90deg)scale(1,2)translate(0%,25%)');
+    expect(style.transform.replaceAll(' ', '')).toBe(
+      'rotate(90deg)' + flip + 'scale(1,2)translate(0%,25%)',
+    );
+  });
+
+  it('reserves the floating picture footprint and moves its cell with the anchor', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article>' +
+      '<p>Intro</p><table><tbody><tr><td><p>Anchor</p><p></p></td></tr></tbody></table>' +
+      '</article></section>';
+    const article = root.querySelector('article');
+    const row = root.querySelector('tr');
+    const cell = row.cells[0];
+    const box = document.createElement('div');
+    box.style.cssText = 'width:0;height:0;top:4px';
+    const image = document.createElement('img');
+    box.append(image);
+    cell.firstElementChild.append(box);
+    // The floating drawing extends below the blank lines in the cell.
+    Object.defineProperty(article, 'offsetHeight', {
+      get: () => 70 + row.getBoundingClientRect().height,
+    });
+    article.firstElementChild.getBoundingClientRect = () => new DOMRect(0, 0, 80, 70);
+    row.getBoundingClientRect = () => new DOMRect(0, 70, 80, parseFloat(row.style.height) || 25);
+    cell.getBoundingClientRect = row.getBoundingClientRect;
+    image.getBoundingClientRect = () => new DOMRect(0, 74, 75, 60);
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages).toHaveLength(2);
+      expect(pages[0].querySelector('table')).toBeNull();
+      expect(pages[1].querySelector('.floating-picture img')).toBe(image);
+      expect(pages[1].querySelector('tr').style.height).toBe('64px');
+    } finally {
+      root.host.remove();
+    }
+  });
+
+  it('fits a page-sized photo inside the padded cell before splitting stacked pictures', () => {
+    const root = document.createElement('div').attachShadow({mode: 'open'});
+    root.innerHTML =
+      '<section class="docx" style="min-height:100px;padding:0"><article>' +
+      '<table><tbody><tr><td style="padding:4px 0;border:0"><p></p></td></tr></tbody></table>' +
+      '</article></section>';
+    const article = root.querySelector('article');
+    const row = root.querySelector('tr');
+    const first = document.createElement('div');
+    const second = document.createElement('div');
+    first.className = second.className = 'inline-picture';
+    first.style.width = '50px';
+    second.style.width = '40px';
+    row.querySelector('p').append(first, second);
+    // Simulate two portrait drawings whose heights follow their widths.
+    first.getBoundingClientRect = () =>
+      new DOMRect(0, 4, parseFloat(first.style.width), 2 * parseFloat(first.style.width));
+    second.getBoundingClientRect = () =>
+      new DOMRect(0, first.getBoundingClientRect().bottom, 40, 80);
+    row.getBoundingClientRect = () =>
+      new DOMRect(0, 0, 80, second.getBoundingClientRect().bottom + 4);
+    Object.defineProperty(article, 'offsetHeight', {value: 188});
+    document.body.append(root.host);
+    try {
+      const pages = layoutPages(root, 1);
+      expect(pages.map((page) => page.querySelectorAll('.inline-picture').length)).toEqual([1, 1]);
+      expect(first.getBoundingClientRect().bottom + 4).toBeLessThanOrEqual(100);
+      expect(second.style.width).toBe('40px');
+    } finally {
+      root.host.remove();
+    }
+  });
+
+  it('applies the default paragraph style to runs and ignores empty runs after a page break', async () => {
+    const zip = wordPackage();
+    zip.file(
+      'word/_rels/document.xml.rels',
+      `<Relationships xmlns="${relationshipNamespace}">
+      <Relationship Id="styles" Type="${officeRelationshipNamespace}/styles" Target="styles.xml"/>
+    </Relationships>`,
+    );
+    zip.file(
+      'word/styles.xml',
+      `<w:styles xmlns:w="${wordNamespace}">
+      <w:style w:type="paragraph" w:default="1" w:styleId="Body">
+        <w:rPr><w:rFonts w:ascii="Example"/><w:lang w:val="zh-CN"/></w:rPr>
+      </w:style>
+    </w:styles>`,
+    );
+    zip.file(
+      'word/document.xml',
+      `<w:document xmlns:w="${wordNamespace}"><w:body>
+      <w:p><w:r><w:t>First</w:t><w:br w:type="page"/></w:r><w:r><w:rPr><w:rtl w:val="0"/></w:rPr></w:r></w:p>
+      <w:p><w:r><w:t>Second</w:t></w:r></w:p><w:sectPr/>
+    </w:body></w:document>`,
+    );
+    const {rendered} = await renderWordDocument(await zip.generateAsync({type: 'blob'}));
+    const pages = rendered.querySelectorAll('article');
+    expect(pages).toHaveLength(2);
+    expect(pages[1].children).toHaveLength(1);
+    expect(pages[1].querySelector('p.docx_body.cjk-spacing')?.textContent).toBe('Second');
+  });
+
+  it('keeps late default style rules below explicit paragraph styles', () => {
+    const [css] = sanitizeDocxStyles([
+      'p.docx_title { margin-top: 12pt } .docx p, p.docx_normal { margin-top: 0 }',
+    ]);
+    expect(css).toContain(':where(.docx) p, p.docx_normal');
   });
 
   it('continues a tall answer cell between photos without adding an empty sheet', () => {
