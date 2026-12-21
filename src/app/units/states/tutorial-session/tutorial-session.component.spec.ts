@@ -22,6 +22,7 @@ describe('TutorialSessionComponent', () => {
     tutorial_id: 17,
     room_id: null,
     room_layout_id: null,
+    started_at: new Date(now).toISOString(),
     starts_at: new Date(now).toISOString(),
     ends_at: new Date(now + 3600_000).toISOString(),
     tutor_accessible: true,
@@ -244,6 +245,43 @@ describe('TutorialSessionComponent', () => {
     expect(page.textContent).not.toContain('Alex');
     vi.advanceTimersByTime(30_000);
     http.expectNone(path);
+  });
+
+  it('keeps queues closed past the scheduled start until another tutor starts the tutorial', () => {
+    render({
+      ...snapshot,
+      started_at: null,
+      starts_at: new Date(now + 2000).toISOString(),
+      queue_open: false,
+      participants: [me, colleague],
+    });
+    vi.advanceTimersByTime(3000);
+    fixture.detectChanges();
+    expect(page.textContent).toContain('Not started');
+    expect(page.textContent).toContain('Queues are closed');
+    expect(button('Start Tutorial')).toBeDefined();
+    vi.advanceTimersByTime(2000);
+    render({...snapshot, participants: [me, colleague]});
+    expect(page.textContent).toContain('In progress');
+    expect(button('Start Tutorial')).toBeUndefined();
+  });
+
+  it('starts once and refreshes the shared session', () => {
+    render({...snapshot, started_at: null, queue_open: false});
+    button('Start Tutorial').click();
+    fixture.detectChanges();
+    expect(button('Starting…').disabled).toBe(true);
+    http.expectOne({method: 'POST', url: `${path}/start`}).flush(snapshot);
+    vi.advanceTimersByTime(0);
+    render();
+    expect(button('Start Tutorial')).toBeUndefined();
+    expect(page.textContent).toContain('Shared queue only');
+  });
+
+  it('requires joining the room before offering to start', () => {
+    render({...snapshot, started_at: null, queue_open: false, participants: [colleague]});
+    expect(button('Start Tutorial')).toBeUndefined();
+    expect(button('Enter room')).toBeDefined();
   });
 
   it('opens on schedule and expires locally even when the last poll failed', () => {

@@ -21,7 +21,7 @@ export class StaffTutorialService {
   private readonly sessions = inject(TutorialSessionService);
   private readonly alerts = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly joined = new Subject<UnitTimetableTutorial>();
+  readonly joined: Subject<UnitTimetableTutorial> = new Subject();
   readonly joining = signal(false);
 
   enterRoom(tutorial: UnitTimetableTutorial, close?: () => void): void {

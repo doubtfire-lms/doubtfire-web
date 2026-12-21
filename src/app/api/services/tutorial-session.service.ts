@@ -43,6 +43,7 @@ export class TutorialSessionService extends EntityService<TutorialSession> {
       'roomLayoutId',
       'weekStartOn',
       {keys: 'openedAt', toEntityFn: MappingFunctions.mapDate},
+      {keys: 'startedAt', toEntityFn: (data, key) => (data[key] ? new Date(data[key]) : null)},
       {keys: 'startsAt', toEntityFn: (data, key) => (data[key] ? new Date(data[key]) : null)},
       {keys: 'endsAt', toEntityFn: (data, key) => (data[key] ? new Date(data[key]) : null)},
       'tutorAccessible',
@@ -86,6 +87,10 @@ export class TutorialSessionService extends EntityService<TutorialSession> {
       {tutorialId},
       {endpointFormat: `${this.currentEndpointFormat}/join`, body: {}},
     );
+  }
+
+  startTutorial(id: number): Observable<TutorialSession> {
+    return this.create({id}, {endpointFormat: `${this.endpointFormat}/start`, body: {}});
   }
 
   getSession(id: number): Observable<TutorialSession> {

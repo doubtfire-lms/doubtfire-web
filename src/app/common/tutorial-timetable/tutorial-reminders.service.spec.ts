@@ -9,7 +9,7 @@ import {TutorialRemindersService} from './tutorial-reminders.service';
 describe('TutorialRemindersService', () => {
   const role = {user: {id: 51}, role: 'Tutor', unit: {id: 2, active: true}};
   const roles = new BehaviorSubject([role]);
-  const joined = new Subject<unknown>();
+  const joined: Subject<unknown> = new Subject();
   const tutorial = {
     id: 1,
     unitId: 2,

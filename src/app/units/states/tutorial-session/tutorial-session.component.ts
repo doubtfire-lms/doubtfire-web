@@ -52,7 +52,7 @@ import {RoomMapComponent} from 'src/app/common/tutorial-room/room-map/room-map.c
 
 const POLL_INTERVAL_MS = 5_000;
 const RETRY_INTERVAL_MS = 30_000;
-type SessionAction = 'queue' | 'leave' | 'join';
+type SessionAction = 'queue' | 'leave' | 'join' | 'start';
 
 @Component({
   selector: 'f-tutorial-session',
@@ -197,6 +197,9 @@ export class TutorialSessionComponent {
         if (!session.tutorAccessible || !session.startsAt || !session.endsAt) {
           return {label: 'Session unavailable', accessible: false, queueOpen: false};
         }
+        if (!session.startedAt) {
+          return {label: 'Not started', accessible: true, queueOpen: false};
+        }
         const started = now >= session.startsAt.getTime();
         const target = started ? session.endsAt : session.startsAt;
         const minutes = Math.ceil((target.getTime() - now) / 60000);
@@ -270,6 +273,20 @@ export class TutorialSessionComponent {
       },
       (error) =>
         this.alerts.error(typeof error === 'string' ? error : 'Could not enter the tutorial room.'),
+    );
+  }
+
+  startTutorial(session: TutorialSession): void {
+    this.performAction(
+      'start',
+      session.id,
+      this.sessions.startTutorial(session.id),
+      (updated) => {
+        session.startedAt = updated.startedAt;
+        session.queueOpen = updated.queueOpen;
+      },
+      (error) =>
+        this.alerts.error(typeof error === 'string' ? error : 'Could not start the tutorial.'),
     );
   }
 

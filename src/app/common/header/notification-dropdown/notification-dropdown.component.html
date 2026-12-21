@@ -48,9 +48,9 @@
     @for (room of reminders.rooms(); track room.tutorial.id) {
       @let tutorial = room.tutorial;
       <button
+        class="h-auto! bg-indigo-50! py-3! whitespace-normal!"
         mat-menu-item
         type="button"
-        class="h-auto! bg-indigo-50! py-3! whitespace-normal!"
         [disabled]="reminders.staff.joining()"
         (click)="reminders.staff.enterRoom(tutorial)"
       >

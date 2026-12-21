@@ -25,6 +25,7 @@ describe('TutorialSessionService', () => {
     room_layout_id: null,
     week_start_on: '2026-12-07',
     opened_at: '2026-12-07T09:45:00+11:00',
+    started_at: null,
     starts_at: '2026-12-07T10:00:00+11:00',
     ends_at: '2026-12-07T12:00:00+11:00',
     tutor_accessible: true,
@@ -62,6 +63,7 @@ describe('TutorialSessionService', () => {
       roomLayoutId: null,
       weekStartOn: '2026-12-07',
       openedAt: new Date(session.opened_at),
+      startedAt: null,
       startsAt: new Date(session.starts_at),
       endsAt: new Date(session.ends_at),
       tutorAccessible: true,
@@ -70,6 +72,20 @@ describe('TutorialSessionService', () => {
     });
     expect(result.participants[0]).toBeInstanceOf(TutorialSessionParticipant);
     expect(result.participants[0]).toMatchObject({userId: 8, personalQueueOpen: false});
+  });
+
+  it('maps the shared tutorial start separately from room entry and scheduled time', async () => {
+    const start = firstValueFrom(service.startTutorial(42));
+    const startedAt = '2026-12-07T10:05:00+11:00';
+    http
+      .expectOne({method: 'POST', url: `${path}/start`})
+      .flush({...session, started_at: startedAt, queue_open: true});
+    expect(await start).toMatchObject({
+      openedAt: new Date(session.opened_at),
+      startsAt: new Date(session.starts_at),
+      startedAt: new Date(startedAt),
+      queueOpen: true,
+    });
   });
 
   it('maps session tables and replaces departed participants and removed tables on a fresh read', async () => {

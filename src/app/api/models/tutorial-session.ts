@@ -8,6 +8,7 @@ export class TutorialSession extends Entity {
   // The campus-local Monday is a calendar date, independent of the viewer's timezone.
   weekStartOn: string;
   openedAt: Date;
+  startedAt: Date | null;
   startsAt: Date | null;
   endsAt: Date | null;
   tutorAccessible: boolean;

@@ -11,15 +11,28 @@
       <div class="mt-6 mb-2 flex flex-wrap items-center justify-between gap-3">
         <h1 class="m-0">{{ page.unit.code }} · {{ page.tutorial.abbreviation }}</h1>
         @if (page.me && status?.accessible) {
-          <button
-            mat-stroked-button
-            type="button"
-            [disabled]="!!pending()"
-            (click)="leaveRoom(page.session.id)"
-          >
-            <mat-icon>logout</mat-icon>
-            {{ pending() === 'leave' ? 'Leaving…' : 'Leave room' }}
-          </button>
+          <div class="flex flex-wrap gap-3">
+            @if (!page.session.startedAt) {
+              <button
+                mat-flat-button
+                type="button"
+                [disabled]="!!pending()"
+                (click)="startTutorial(page.session)"
+              >
+                <mat-icon>play_arrow</mat-icon>
+                {{ pending() === 'start' ? 'Starting…' : 'Start Tutorial' }}
+              </button>
+            }
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="!!pending()"
+              (click)="leaveRoom(page.session.id)"
+            >
+              <mat-icon>logout</mat-icon>
+              {{ pending() === 'leave' ? 'Leaving…' : 'Leave room' }}
+            </button>
+          </div>
         }
       </div>
       @if (page.tutorial.displayLocation) {
@@ -81,6 +94,8 @@
                 <p class="mt-2 mb-0 text-sm text-slate-700" role="status">
                   @if (pending() === 'queue') {
                     Updating your queue…
+                  } @else if (!page.session.startedAt) {
+                    Queues are closed until a tutor starts the tutorial.
                   } @else if (status.queueOpen) {
                     {{
                       me.personalQueueOpen ? 'Shared and personal queues open' : 'Shared queue only'
