@@ -1322,12 +1322,7 @@ describe('DocxViewerComponent security', () => {
   it('removes active links and HTML while containing document CSS', async () => {
     await TestBed.configureTestingModule({
       declarations: [DocxViewerComponent],
-      imports: [
-        FormsModule,
-        MatButtonModule,
-        MatIconModule,
-        MatProgressSpinnerModule,
-      ],
+      imports: [FormsModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(DocxViewerComponent);
