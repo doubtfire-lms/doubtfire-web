@@ -82,7 +82,7 @@
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.3",
-    "@angular/language-service": "^22.3.3",
+    "@angular/language-service": "^22.3.4",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@trivago/prettier-plugin-sort-imports": "^7.0.0",
