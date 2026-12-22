@@ -59,7 +59,7 @@ export class ScormPlayerContext {
   constructor(user: User) {
     this.user = user;
     this.learnerId = user.id;
-    this.learnerName = user.firstName + ' ' + user.lastName;
+    this.learnerName = user.name;
     this.state = 'Uninitialized';
     this.errorCode = 0;
   }

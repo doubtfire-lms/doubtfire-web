@@ -43,8 +43,10 @@
     </ng-container>
 
     <ng-container matColumnDef="firstName">
-      <th *matHeaderCellDef mat-header-cell mat-sort-header="first_name">First Name</th>
-      <td *matCellDef="let user" mat-cell (click)="showUserModal(user)">{{ user.firstName }}</td>
+      <th *matHeaderCellDef mat-header-cell mat-sort-header="name">Name</th>
+      <td *matCellDef="let user" mat-cell (click)="showUserModal(user)">
+        {{ user.preferredName }}
+      </td>
     </ng-container>
 
     <ng-container matColumnDef="lastName">

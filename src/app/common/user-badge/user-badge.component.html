@@ -12,7 +12,7 @@
     <div id="placeholder2" [hidden]="!unselected"></div>
     <a style="display: flex" [routerLink]="studentDashboardRoute">
       <h4 class="mat-h4" style="margin-bottom: 1px">
-        {{ selectedTask?.project.student.firstName }} {{ selectedTask?.project.student.lastName }}
+        {{ selectedTask?.project.student.name }}
       </h4>
     </a>
     <a style="display: flex" [routerLink]="studentTaskRoute">

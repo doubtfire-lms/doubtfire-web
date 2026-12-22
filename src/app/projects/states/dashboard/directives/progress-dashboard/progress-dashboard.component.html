@@ -3,7 +3,21 @@
     <h4 class="py-3.5 font-semibold text-gray-800">
       Progress Dashboard
       @if (viewingOtherStudentProject) {
-        <span>for {{ project?.student?.name ?? 'N/A' }}</span>
+        <span>
+          for
+          @if (canEditStudentProfile) {
+            <button
+              class="cursor-pointer underline hover:text-blue-700"
+              matTooltip="Edit student profile"
+              type="button"
+              (click)="openStudentProfile()"
+            >
+              {{ project?.student?.name ?? 'N/A' }}
+            </button>
+          } @else {
+            {{ project?.student?.name ?? 'N/A' }}
+          }
+        </span>
       }
     </h4>
   </div>

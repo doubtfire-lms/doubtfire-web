@@ -46,7 +46,7 @@ export class ScormAdapterService {
     const user = this.userService.currentUser;
     this.context.user = user;
     this.context.learnerId = user.id;
-    this.context.learnerName = user.firstName + ' ' + user.lastName;
+    this.context.learnerName = user.name;
   }
 
   private hasSuccessfulResponse(): boolean {
