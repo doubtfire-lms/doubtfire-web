@@ -11,7 +11,12 @@
         <button mat-button type="button" (click)="refresh.next()">Try again</button>
       }
     } @else {
-      <h1 class="mt-6 mb-2">{{ page.unit.code }} · {{ page.tutorial.abbreviation }}</h1>
+      <div class="mt-6 mb-2 flex flex-wrap items-center gap-3">
+        <h1 class="m-0">{{ page.unit.code }} · {{ page.tutorial.abbreviation }}</h1>
+        @if (page.session.status === 'checked_in') {
+          <span class="rounded-full bg-green-50 px-3 py-1 text-sm text-green-800">In session</span>
+        }
+      </div>
       @if (page.tutorial.displayLocation) {
         <p>{{ page.tutorial.displayLocation }}</p>
       }
@@ -45,35 +50,6 @@
                     Enter the label displayed on the table where you're sitting.
                   }
                 </p>
-                <form class="mt-5 flex flex-col gap-3" (ngSubmit)="confirm.next(page.session)">
-                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                    <mat-label>Table number or label</mat-label>
-                    <input
-                      autocomplete="off"
-                      matInput
-                      name="tableLabel"
-                      placeholder="e.g. 4 or A1"
-                      required
-                      [disabled]="submitting()"
-                      [(ngModel)]="tableLabel"
-                    />
-                  </mat-form-field>
-                  @if (checkInError()) {
-                    <p class="m-0 text-sm text-red-700" role="alert">{{ checkInError() }}</p>
-                  }
-                  <button
-                    color="primary"
-                    mat-flat-button
-                    type="submit"
-                    [disabled]="submitting() || !tableLabel.trim()"
-                  >
-                    @if (submitting()) {
-                      Checking in…
-                    } @else {
-                      {{ page.session.allocated_table ? 'Confirm check-in' : 'Check in' }}
-                    }
-                  </button>
-                </form>
               } @else {
                 <p role="status">
                   {{ page.session.check_in_error || 'Check-in is currently unavailable.' }}
@@ -84,7 +60,37 @@
               <mat-icon>check_circle</mat-icon>
               <h2>You're checked in</h2>
               @if (page.session.current_table; as table) {
-                <p>Table {{ table.label }}</p>
+                <h3>Table {{ table.label }}</h3>
+              }
+              @if (page.session.checked_in_at) {
+                <p>Checked in at {{ page.session.checked_in_at | date: 'h:mm a' }} (local time)</p>
+              }
+              @if (changingTable()) {
+                @if (page.session.allocated_table; as assigned) {
+                  <p>Enter your allocated table label to move to Table {{ assigned.label }}.</p>
+                } @else {
+                  <p>Enter the label displayed on your new table.</p>
+                }
+              } @else {
+                <div class="my-4 flex flex-wrap justify-center gap-2">
+                  <button
+                    color="primary"
+                    mat-flat-button
+                    type="button"
+                    (click)="qr.showStudentQr(page.unit.id, page.student.username)"
+                  >
+                    <mat-icon>qr_code</mat-icon>
+                    Show QR code
+                  </button>
+                  @if (
+                    page.session.current_visit_id &&
+                    page.session.allocated_table?.id !== page.session.current_table?.id
+                  ) {
+                    <button mat-stroked-button type="button" (click)="setChangingTable(true)">
+                      Change table
+                    </button>
+                  }
+                </div>
               }
             }
             @case ('ended') {
@@ -92,6 +98,49 @@
             }
           }
         </div>
+        @if (checkInError() && page.session.status !== 'ended') {
+          <p class="mt-3 text-sm text-red-700" role="alert">{{ checkInError() }}</p>
+        }
+        @if (page.session.can_check_in || changingTable()) {
+          <form class="mt-5 flex flex-col gap-3" (ngSubmit)="confirm.next(page.session)">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Table number or label</mat-label>
+              <input
+                autocomplete="off"
+                matInput
+                name="tableLabel"
+                placeholder="e.g. 4 or A1"
+                required
+                [disabled]="submitting()"
+                [(ngModel)]="tableLabel"
+              />
+            </mat-form-field>
+            <button
+              color="primary"
+              mat-flat-button
+              type="submit"
+              [disabled]="submitting() || !tableLabel.trim()"
+            >
+              @if (submitting()) {
+                {{ changingTable() ? 'Changing table…' : 'Checking in…' }}
+              } @else if (changingTable()) {
+                Confirm table change
+              } @else {
+                {{ page.session.allocated_table ? 'Confirm check-in' : 'Check in' }}
+              }
+            </button>
+            @if (changingTable()) {
+              <button
+                mat-button
+                type="button"
+                [disabled]="submitting()"
+                (click)="setChangingTable(false)"
+              >
+                Cancel
+              </button>
+            }
+          </form>
+        }
         @if (page.session.status !== 'ended') {
           <button mat-button type="button" [disabled]="submitting()" (click)="refresh.next()">
             <mat-icon>refresh</mat-icon>

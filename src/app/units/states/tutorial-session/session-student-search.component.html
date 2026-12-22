@@ -1,0 +1,55 @@
+<mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+  <mat-label>Search by name or student ID</mat-label>
+  <mat-icon matPrefix>search</mat-icon>
+  <input #query matInput type="search" [value]="search()" (input)="search.set(query.value)" />
+</mat-form-field>
+@if (search().trim()) {
+  @if (students() === undefined) {
+    <p role="status">Loading students…</p>
+  } @else if (students() === null) {
+    <p role="alert">Could not load students. Retrying with the next room update.</p>
+  } @else {
+    @if (matches().length > visibleMatches().length) {
+      <p class="mt-2 mb-0 text-sm text-slate-700" role="status">
+        Showing {{ visibleMatches().length }} of {{ matches().length }} matches. Refine your search
+        to narrow the results.
+      </p>
+    }
+    <ul class="m-0 max-h-56 list-none overflow-y-auto p-0">
+      @for (student of visibleMatches(); track student.project_id) {
+        <li
+          class="flex items-center justify-between gap-2 border-0 border-b border-solid border-slate-200 py-2"
+        >
+          <div class="min-w-0 wrap-break-word">
+            {{ student.name }}
+            @if (tableId() && student.table_id) {
+              <div class="text-sm text-slate-700">Table {{ tableLabel(student.table_id) }}</div>
+            }
+          </div>
+          @if (tableId()) {
+            <button
+              color="primary"
+              mat-flat-button
+              type="button"
+              [disabled]="disabled()"
+              (click)="allocate.emit(student)"
+            >
+              {{ student.table_id ? 'Reassign' : 'Allocate' }}
+            </button>
+          } @else {
+            <div class="text-right text-sm text-slate-700">
+              @if (student.current_table_id) {
+                <div>Table {{ tableLabel(student.current_table_id) }}</div>
+              }
+              @if (student.table_id && student.table_id !== student.current_table_id) {
+                <div>Allocated Table {{ tableLabel(student.table_id) }}</div>
+              }
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="pt-3 text-sm text-slate-700">No matching students.</li>
+      }
+    </ul>
+  }
+}

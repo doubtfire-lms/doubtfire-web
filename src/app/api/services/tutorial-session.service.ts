@@ -19,6 +19,7 @@ export interface SessionStudent {
   student_id: string | null;
   table_id: number | null;
   current_table_id: number | null;
+  current_visit_id: number | null;
 }
 
 interface SessionLayout extends RoomPlanOrientation {
@@ -173,14 +174,27 @@ export class TutorialSessionService extends EntityService<TutorialSession> {
     return this.http.patch<void>(path, {access, previous_access: table.access});
   }
 
-  setAllocation(id: number, student: SessionStudent, tableId: number | null): Observable<void> {
+  removeFromTable(id: number, tableId: number, student: SessionStudent): Observable<void> {
+    const path = this.buildEndpoint(
+      `${this.endpointFormat}/tables/:tableId:/students/:projectId:`,
+      {
+        id,
+        tableId,
+        projectId: student.project_id,
+      },
+    );
+    const params: Record<string, boolean | number> = {allocated: student.table_id === tableId};
+    if (student.current_table_id === tableId) {
+      params.visit_id = student.current_visit_id;
+    }
+    return this.http.delete<void>(path, {params});
+  }
+
+  setAllocation(id: number, student: SessionStudent, tableId: number): Observable<void> {
     const path = this.buildEndpoint(`${this.endpointFormat}/allocations/:projectId:`, {
       id,
       projectId: student.project_id,
     });
-    if (tableId === null) {
-      return this.http.delete<void>(path, {params: {table_id: student.table_id}});
-    }
     return this.http.put<void>(path, {
       table_id: tableId,
       previous_table_id: student.table_id ?? undefined,

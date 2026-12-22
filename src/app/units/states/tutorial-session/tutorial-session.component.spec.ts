@@ -105,7 +105,7 @@ describe('TutorialSessionComponent', () => {
     });
     expect(page.textContent).toContain('Tutors in the room (2)');
     expect(page.textContent).toContain('Students in the room (1)');
-    expect(page.textContent).toContain('Kim');
+    expect(page.textContent).not.toContain('Kim');
     expect(page.textContent).toContain('Personal queue open');
     vi.advanceTimersByTime(5000);
     render();
@@ -333,6 +333,55 @@ describe('TutorialSessionComponent', () => {
     expect(canvas.viewTransform()).toBe(transform);
   });
 
+  it('finds current and allocated seats without displaying unseated students', () => {
+    const tables = [
+      {id: 4, label: 'A', x: 0.3, y: 0.6, access: 'assigned_only'},
+      {id: 5, label: 'B', x: 0.7, y: 0.6, access: 'open'},
+    ];
+    render({...snapshot, tables});
+    expect(page.textContent).toContain('Students in the room (0)');
+    http.expectNone(`${path}/allocations`);
+    const search = page.querySelector<HTMLInputElement>('input[type="search"]');
+    search.value = '12';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    http.expectOne(`${path}/allocations`).flush([
+      {project_id: 1, name: 'Kim', student_id: '123', table_id: 4, current_table_id: 5},
+      {project_id: 2, name: 'Jo', student_id: '124', table_id: 4, current_table_id: null},
+      {project_id: 3, name: 'Sam', student_id: '125', table_id: null, current_table_id: null},
+    ]);
+    fixture.detectChanges();
+    expect(page.textContent).toContain('Kim');
+    expect(page.textContent).toContain('Jo');
+    expect(page.textContent).not.toContain('Sam');
+    expect(page.textContent).toContain('Table B');
+    expect(page.textContent).toContain('Allocated Table A');
+    search.value = '';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(page.textContent).not.toContain('Kim');
+  });
+
+  it('shows each occupant once and removes a self-selected visit from the selected table', () => {
+    render({...snapshot, tables: [{id: 4, label: 'A', x: 0.3, y: 0.6, access: 'open'}]});
+    page.querySelector('[aria-label="Table A"]').dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+    http.expectOne(`${path}/allocations`).flush([
+      {project_id: 1, name: 'Kim', table_id: null, current_table_id: 4, current_visit_id: 9},
+      {project_id: 2, name: 'Jo', table_id: 4, current_table_id: 4},
+    ]);
+    fixture.detectChanges();
+    const panel = page.querySelector('f-table-management');
+    expect(panel.querySelectorAll('li')).toHaveLength(2);
+    expect(panel.textContent.match(/Checked in/g)).toHaveLength(2);
+    panel.querySelector<HTMLButtonElement>('[aria-label="Remove Kim from Table A"]').click();
+    const request = http.expectOne((req) => req.url === `${path}/tables/4/students/1`);
+    expect(request.request.method).toBe('DELETE');
+    expect(request.request.params.get('allocated')).toBe('false');
+    expect(request.request.params.get('visit_id')).toBe('9');
+    request.flush(null, {status: 204, statusText: 'No Content'});
+  });
+
   it('hides the roster until searching and limits the results to ten students', () => {
     render({...snapshot, tables: [{id: 4, label: 'A', x: 0.3, y: 0.6, access: 'open'}]});
     page.querySelector('[aria-label="Table A"]').dispatchEvent(new MouseEvent('click'));
@@ -405,9 +454,9 @@ describe('TutorialSessionComponent', () => {
     render(room);
     http.expectOne(`${path}/allocations`).flush([{...student, table_id: 4}]);
     fixture.detectChanges();
-    expect(page.textContent).toContain('Allocated (1)');
-    expect(page.textContent).toContain('Checked in (0)');
-    expect(page.textContent).toContain('Checked in at Table B');
+    expect(panel.textContent).not.toContain('Allocated (');
+    expect(panel.textContent).not.toContain('Checked in at Table');
+    expect(panel.textContent).toContain('Checked in');
   });
 
   it('cancels the previous session on navigation and rejects a tutorial outside the unit', () => {

@@ -8,7 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
+import {takeUntilDestroyed, toObservable, toSignal} from '@angular/core/rxjs-interop';
 import {MatButtonModule} from '@angular/material/button';
 import {MatIconModule} from '@angular/material/icon';
 import {MatProgressSpinnerModule} from '@angular/material/progress-spinner';
@@ -49,6 +49,7 @@ import {
 import {TutorialSessionService} from 'src/app/api/services/tutorial-session.service';
 import {AlertService} from 'src/app/common/services/alert.service';
 import {RoomMapComponent} from 'src/app/common/tutorial-room/room-map/room-map.component';
+import {SessionStudentSearchComponent} from './session-student-search.component';
 import {TableManagementComponent} from './table-management.component';
 
 const POLL_INTERVAL_MS = 5_000;
@@ -65,6 +66,7 @@ type SessionAction = 'queue' | 'leave' | 'join' | 'start' | 'table';
     MatProgressSpinnerModule,
     MatSlideToggleModule,
     RoomMapComponent,
+    SessionStudentSearchComponent,
     TableManagementComponent,
     RouterLink,
   ],
@@ -84,9 +86,10 @@ export class TutorialSessionComponent {
   readonly pending = toSignal(this.action, {requireSync: true});
   readonly failures = signal(0);
   readonly selectedTableId = signal<number | null>(null);
+  readonly studentSearch = signal('');
   readonly connectionInterrupted = computed(() => this.failures() >= 4);
 
-  readonly page$ = combineLatest([this.route.parent.data, this.route.paramMap]).pipe(
+  private readonly page$ = combineLatest([this.route.parent.data, this.route.paramMap]).pipe(
     switchMap(([{unit}, params]) => {
       const id = Number(params.get('sessionId'));
       if (!Number.isSafeInteger(id) || id <= 0) {
@@ -125,6 +128,30 @@ export class TutorialSessionComponent {
         startWith(null),
       );
     }),
+  );
+
+  readonly room = toSignal(this.page$);
+
+  // Share the room's refresh cycle between both searches and the selected table.
+  private readonly rosterSession = computed(() => {
+    const page = this.room();
+    if (!page || 'error' in page || !page.me || !page.session.tutorAccessible) {
+      return null;
+    }
+    return this.selectedTableId() || this.studentSearch().trim() ? page.session : null;
+  });
+  readonly roster = toSignal(
+    toObservable(this.rosterSession).pipe(
+      switchMap((session) =>
+        session
+          ? this.sessions.getAllocations(session.id).pipe(
+              takeUntil(this.action.pipe(filter((action) => !!action))),
+              timeout(15_000),
+              catchError(() => of(null)),
+            )
+          : of(undefined),
+      ),
+    ),
   );
 
   private watchSession(id: number): Observable<TutorialSession> {
