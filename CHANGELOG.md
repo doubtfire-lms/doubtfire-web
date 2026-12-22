@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [11.2.0-12](///compare/v11.2.0-11...v11.2.0-12) (2026-12-22)
+
+
+### Features
+
+* grey out tutorials during teaching period breaks 3c442ef
+
 ## [11.2.0-11](///compare/v11.2.0-10...v11.2.0-11) (2026-12-21)
 
 
