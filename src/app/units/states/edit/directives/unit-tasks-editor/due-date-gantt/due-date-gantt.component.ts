@@ -323,7 +323,7 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
 
   resizeBar({item}: GanttDragEvent, commit: boolean): void {
     const row = item as TaskRow;
-    if (!this.items.includes(row)) {
+    if (!this.items.includes(row) || !row.draggable) {
       return;
     }
     const range = this.dragRange(row, commit ? undefined : this.grip);
@@ -392,7 +392,11 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
   }
 
   canEdit(row: TaskRow, field: DateField): boolean {
-    return !this.saving.has(row.task.id) && (field !== 'deadline' || !row.overrideGrade);
+    return (
+      !row.task.inheritedFromProgram &&
+      !this.saving.has(row.task.id) &&
+      (field !== 'deadline' || !row.overrideGrade)
+    );
   }
 
   minimum(row: TaskRow, field: DateField): Date | null {
@@ -458,7 +462,7 @@ export class DueDateGanttComponent implements OnChanges, OnDestroy {
   }
 
   reset(row: TaskRow): void {
-    if (!row.hasOverride || this.saving.has(row.task.id)) {
+    if (!row.hasOverride || !this.canEdit(row, 'start')) {
       return;
     }
     this.dateChange.emit({task: row.task, grade: this.grade, field: 'reset', value: null});

@@ -1,10 +1,14 @@
-<f-inbox
-  class="flex h-[calc((var(--vh,1vh)*100)-85px)]"
-  [dashboardInboxPreset]="dashboardInboxPreset"
-  [filters]="filters"
-  [loading]="inboxLoading"
-  [taskData]="taskData"
-  [unit]="unit"
-  [unitRole]="unitRole"
-  [viewType]="viewType"
-></f-inbox>
+@if (unit?.programDefinitionId && viewType === 'inbox') {
+  <f-program-inbox [unit]="unit" />
+} @else {
+  <f-inbox
+    class="flex h-[calc((var(--vh,1vh)*100)-85px)]"
+    [dashboardInboxPreset]="dashboardInboxPreset"
+    [filters]="filters"
+    [loading]="inboxLoading"
+    [taskData]="taskData"
+    [unit]="unit"
+    [unitRole]="unitRole"
+    [viewType]="viewType"
+  ></f-inbox>
+}

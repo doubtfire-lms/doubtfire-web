@@ -12,7 +12,10 @@
 
           @if (showGroupSetSelector) {
             <mat-form-field appearance="outline" class="mt-[22px]">
-              <mat-select [(ngModel)]="selectedGroupSet" (ngModelChange)="selectGroupSet($event)">
+              <mat-select
+                [ngModel]="selectedGroupSet"
+                (ngModelChange)="selectedGroupSetChange.emit($event)"
+              >
                 @for (gs of unit.groupSets; track gs.id) {
                   <mat-option [value]="gs">{{ gs.name }}</mat-option>
                 }
@@ -30,7 +33,12 @@
                 (ngModelChange)="onGroupNameChange()"
               />
             </mat-form-field>
-            <button color="primary" mat-raised-button (click)="addGroup(newGroupName)">
+            <button
+              color="primary"
+              mat-raised-button
+              [disabled]="unit.inherits('GroupSet', selectedGroupSet?.id)"
+              (click)="addGroup(newGroupName)"
+            >
               Create
             </button>
           </div>
@@ -147,10 +155,11 @@
             </div>
           }
           @if (unitRole) {
+            @let readOnly = unit.inherits('Group', group.id);
             <div class="flex gap-1">
               @if (editing(group)) {
                 <div class="flex gap-1">
-                  <button mat-icon-button (click)="saveEdit($event)">
+                  <button mat-icon-button [disabled]="readOnly" (click)="saveEdit($event)">
                     <mat-icon>save</mat-icon>
                   </button>
                   <button mat-icon-button (click)="cancelEditGroup($event)">
@@ -158,12 +167,17 @@
                   </button>
                 </div>
               } @else {
-                <button mat-icon-button (click)="startEditGroup($event, group)">
+                <button
+                  mat-icon-button
+                  [disabled]="readOnly"
+                  (click)="startEditGroup($event, group)"
+                >
                   <mat-icon>edit</mat-icon>
                 </button>
                 <button
                   mat-icon-button
                   [color]="group.locked ? 'warn' : 'accent'"
+                  [disabled]="readOnly"
                   (click)="toggleLocked($event, group)"
                 >
                   @if (group.locked) {
@@ -172,7 +186,12 @@
                     <mat-icon>lock_open</mat-icon>
                   }
                 </button>
-                <button color="warn" mat-icon-button (click)="deleteGroup($event, group)">
+                <button
+                  color="warn"
+                  mat-icon-button
+                  [disabled]="readOnly"
+                  (click)="deleteGroup($event, group)"
+                >
                   <mat-icon>delete</mat-icon>
                 </button>
               }

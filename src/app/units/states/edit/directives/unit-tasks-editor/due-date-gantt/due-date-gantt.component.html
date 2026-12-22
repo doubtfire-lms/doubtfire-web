@@ -124,7 +124,7 @@
                     [attr.aria-label]="
                       'Use default dates for ' + row.task.abbreviation + ' at ' + grade.label
                     "
-                    [disabled]="saving.has(row.task.id)"
+                    [disabled]="!canEdit(row, 'start')"
                     [matTooltip]="'Remove ' + grade.label + ' override and use default dates'"
                     (click)="reset(row)"
                   >
@@ -208,9 +208,10 @@
       <ng-template #bar let-row="item">
         @if (row.task) {
           <span
-            class="size-full cursor-grab truncate px-1 text-center text-[13px] leading-(--gantt-bar-height) font-medium text-white select-none active:cursor-grabbing"
+            class="size-full truncate px-1 text-center text-[13px] leading-(--gantt-bar-height) font-medium text-white select-none"
             matTooltipPosition="above"
             matTooltipShowDelay="500"
+            [class]="row.draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'"
             [class.opacity-50]="saving.has(row.task.id)"
             [matTooltip]="row.title"
             >{{ row.title }}</span

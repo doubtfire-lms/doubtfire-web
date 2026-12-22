@@ -36,6 +36,10 @@ export interface TaskDefinitionGradeDueDate {
 export class TaskDefinition extends Entity {
   id: number;
   moduleTaskDefinitionId?: number;
+
+  public get inheritedFromProgram(): boolean {
+    return !!this.unit?.inherits?.('TaskDefinition', this.id);
+  }
   seq: number;
   abbreviation: string;
   name: string;
@@ -106,6 +110,9 @@ export class TaskDefinition extends Entity {
   }
 
   public toJson<T extends Entity>(mappingData: EntityMapping<T>, ignoreKeys?: string[]): object {
+    if (this.inheritedFromProgram) {
+      return {task_def: {tutorial_stream_abbr: this.tutorialStream?.abbreviation}};
+    }
     return {
       task_def: super.toJson(mappingData, ignoreKeys),
     };

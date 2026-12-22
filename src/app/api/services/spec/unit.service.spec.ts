@@ -32,6 +32,26 @@ describe('UnitService', () => {
     return {service, prerequisites};
   }
 
+  it('maps active Program roles by child staff id and clears them on unlink', () => {
+    const {service} = setup({} as HttpClient);
+    const unit = service.buildInstance({
+      id: 42,
+      program_id: 7,
+      inherited_records: {UnitRole: [10, 11]},
+      program_staff_roles: {10: 'Tutor'},
+    });
+    expect(unit.inherits('UnitRole', 11)).toBe(true);
+    expect(unit.programStaffRoles[10]).toBe('Tutor');
+    expect(unit.programStaffRoles[11]).toBeUndefined();
+
+    unit.updateFromJson(
+      {program_id: null, inherited_records: {}, program_staff_roles: {}},
+      service.mapping,
+    );
+    expect(unit.inherits('UnitRole', 11)).toBe(false);
+    expect(unit.programStaffRoles[10]).toBeUndefined();
+  });
+
   it('caches embedded prerequisites, including empty lists, for one hour per task', () => {
     vi.useFakeTimers();
     try {

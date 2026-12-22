@@ -102,6 +102,15 @@ export class Unit extends Entity {
 
   active: boolean;
   learningModule: boolean;
+  programDefinitionId?: number;
+  programId?: number;
+  inheritedRecords: Record<string, number[]> = {};
+  // Active Program roles keyed by the child UnitRole id, independent of local promotions.
+  programStaffRoles: Record<number, 'Tutor' | 'Convenor'> = {};
+
+  public inherits(type: string, id: number): boolean {
+    return this.inheritedRecords?.[type]?.includes(id) ?? false;
+  }
 
   myRole: string; //TODO: add more type details?
   unitRole: UnitRole; // mapped unit role during admin edits

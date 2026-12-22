@@ -56,6 +56,19 @@ describe('Task sheet and resource sources', () => {
     fixture.componentRef.setInput('taskDefinition', task);
   });
 
+  it('keeps downloads available while locking Program resource changes', () => {
+    task.unit.inheritedRecords = {TaskDefinition: [task.id]};
+    task.hasTaskSheet = true;
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement;
+    expect(root.querySelector('mat-select').getAttribute('aria-disabled')).toBe('true');
+    expect(root.querySelector('f-file-drop').disabled).toBe(true);
+    expect(root.querySelector('button[aria-label^="Delete"]').disabled).toBe(true);
+    expect(root.querySelector('button[aria-label^="Download"]').disabled).toBe(false);
+  });
+
   it('uses a saved route ahead of the PDF and only submits the changed source', () => {
     task.hasTaskSheet = true;
     task.contentLink = Object.assign(new UnitContentLink(task.unit), {

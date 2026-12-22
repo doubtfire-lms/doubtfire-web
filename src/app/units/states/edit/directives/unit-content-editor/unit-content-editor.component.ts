@@ -542,6 +542,15 @@ export class UnitContentEditorComponent implements OnInit {
     );
   }
 
+  public programRoute(row: ContentRouteRow): boolean {
+    return (
+      row.contextType.startsWith('task_definition') &&
+      this.unit.taskDefinitions.some(
+        (task) => task.inheritedFromProgram && this.taskKey(task) === row.contextKey,
+      )
+    );
+  }
+
   private routeId(contextType: UnitContentContextType, contextKey: string): string {
     return `${contextType}:${contextKey.toLowerCase()}`;
   }

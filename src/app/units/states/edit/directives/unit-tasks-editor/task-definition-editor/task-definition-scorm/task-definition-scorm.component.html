@@ -30,7 +30,7 @@
           class="mx-4 grow"
           color="accent"
           mat-flat-button
-          [disabled]="readOnly"
+          [disabled]="readOnly && !taskDefinition.inheritedFromProgram"
           (click)="downloadScormData()"
         >
           Download SCORM Zip
@@ -39,7 +39,7 @@
           class="me-4 grow"
           color="accent"
           mat-flat-button
-          [disabled]="readOnly"
+          [disabled]="readOnly && !taskDefinition.inheritedFromProgram"
           (click)="previewScormTest()"
         >
           Preview SCORM Test

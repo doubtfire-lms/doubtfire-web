@@ -30,6 +30,10 @@
             matTooltipPosition="above"
             matTooltipShowDelay="1000"
             value="Tutor"
+            [disabled]="
+              unitRole.id === unit.mainConvenor?.id ||
+              unit.programStaffRoles[unitRole.id] === 'Convenor'
+            "
             >Tutor</mat-button-toggle
           >
           <mat-button-toggle
@@ -49,7 +53,7 @@
           <button
             aria-label="Make staff member the Main Convenor"
             mat-icon-button
-            [disabled]="unitRole.id === unit?.mainConvenor?.id"
+            [disabled]="unitRole.observerOnly || unitRole.id === unit?.mainConvenor?.id"
             (click)="changeMainConvenor(unitRole)"
           >
             <mat-icon aria-hidden="true">
@@ -68,7 +72,9 @@
           matTooltipPosition="above"
           matTooltipShowDelay="1000"
           [checked]="unitRole.observerOnly"
-          [disabled]="unitRole.id === unit.mainConvenor.id"
+          [disabled]="
+            unitRole.id === unit.mainConvenor?.id || !!unit.programStaffRoles[unitRole.id]
+          "
           (change)="toggleObserverOnly(unitRole)"
         ></mat-slide-toggle>
       </td>
@@ -122,7 +128,14 @@
           >
             <mat-icon>local_library</mat-icon>
           </button>
-          <button color="warn" mat-icon-button (click)="removeStaff(unitRole)">
+          <button
+            color="warn"
+            mat-icon-button
+            [disabled]="
+              unitRole.id === unit.mainConvenor?.id || unit.inherits('UnitRole', unitRole.id)
+            "
+            (click)="removeStaff(unitRole)"
+          >
             <mat-icon>delete</mat-icon>
           </button>
         </div>

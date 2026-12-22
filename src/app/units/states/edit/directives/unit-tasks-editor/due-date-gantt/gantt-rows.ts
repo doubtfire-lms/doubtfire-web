@@ -31,7 +31,7 @@ export function createTaskRow(task: TaskDefinition, selectedGrade?: GradeDefinit
     id: String(task.id),
     title: `${task.abbreviation} ${task.name}`,
     type: GanttItemType.bar,
-    draggable: !!(dates.start && dates.target),
+    draggable: !task.inheritedFromProgram && !!(dates.start && dates.target),
     color: '#075985',
     // Worktile measures whole days. Inset the visible bar by half a day at
     // either end, keeping a grab area even when both dates coincide.

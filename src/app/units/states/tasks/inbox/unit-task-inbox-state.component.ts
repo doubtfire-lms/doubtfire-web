@@ -277,6 +277,10 @@ export class UnitTaskInboxStateComponent implements OnInit, OnDestroy {
       ...this.getFilterOverrides(unit),
     };
 
+    if (unit.programDefinitionId && this.viewType === 'inbox') {
+      return of([]);
+    }
+
     return this.projectService.loadStudents(unit).pipe(catchError(() => of([])));
   }
 

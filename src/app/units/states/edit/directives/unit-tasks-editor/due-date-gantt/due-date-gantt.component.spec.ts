@@ -36,6 +36,25 @@ describe('DueDateGanttComponent', () => {
     component.ngOnChanges();
   });
 
+  it('shows Program dates without allowing drag, edits or resets', () => {
+    component.unit.inheritedRecords = {TaskDefinition: [pass.id]};
+    pass.setGradeTargetDate(1, new Date(2027, 2, 10));
+    component.ngOnChanges();
+    component.selectGrade(component.grades[1]);
+    const [shared, local] = component.items as TaskRow[];
+    const emit = vi.spyOn(component.dateChange, 'emit');
+
+    expect(shared.draggable).toBe(false);
+    expect(component.canEdit(shared, 'start')).toBe(false);
+    expect(component.canEdit(shared, 'target')).toBe(false);
+    expect(shared.hasOverride).toBe(true);
+    component.resizeBar({item: shared}, true);
+    component.reset(shared);
+    expect(emit).not.toHaveBeenCalled();
+    expect(local.draggable).toBe(true);
+    expect(component.canEdit(local, 'start')).toBe(true);
+  });
+
   it('uses only shared dates and deadlines when flexible dates are disabled', () => {
     component.selectGrade(component.grades[1]);
     pass.setGradeTargetDate(1, new Date(2027, 6, 1));

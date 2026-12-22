@@ -168,6 +168,9 @@ export class UnitTaskEditorComponent implements OnInit, OnDestroy {
 
   saveDateChange(change: TaskDateChange): void {
     const {task} = change;
+    if (task.inheritedFromProgram) {
+      return;
+    }
     const previous = {
       startDate: task.startDate,
       targetDate: task.targetDate,

@@ -2,9 +2,11 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  EventEmitter,
   Input,
   OnChanges,
   OnInit,
+  Output,
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
@@ -36,6 +38,7 @@ export class GroupSelectorComponent
   @Input() project: Project;
   @Input() selectedGroup: Group;
   @Input() selectedGroupSet: GroupSet;
+  @Output() readonly selectedGroupSetChange: EventEmitter<GroupSet> = new EventEmitter();
   @Input() onSelect: (group: Group) => void;
 
   @ViewChild(MatPaginator) paginator!: MatPaginator;
@@ -67,23 +70,12 @@ export class GroupSelectorComponent
   }
 
   ngOnInit(): void {
-    if (this.unit.groupSets.length > 0) {
-      this.selectedGroupSet = this.unit.groupSets[0];
-    }
-  }
-
-  selectGroupSet(groupSet: GroupSet) {
-    this.selectedGroupSet = groupSet;
-    this.refreshGroups();
+    this.selectedGroupSet ??= this.unit.groupSets[0];
   }
 
   ngAfterViewInit() {
     this.dataSource = new MatTableDataSource();
     this.dataSource.paginator = this.paginator;
-
-    if (this.unit.groupSets.length > 0) {
-      this.selectedGroupSet = this.unit.groupSets[0];
-    }
 
     this.refreshGroups();
   }

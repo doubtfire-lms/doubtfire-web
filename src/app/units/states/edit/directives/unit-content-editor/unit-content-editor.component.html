@@ -136,6 +136,7 @@
               <div class="pr-5">
                 <mat-select
                   class="min-w-52"
+                  [disabled]="unit.inherits('UnitContentSite', site.id)"
                   [value]="site.rootDir"
                   (selectionChange)="updateSiteRootDir(site, $event.value)"
                 >
@@ -181,7 +182,7 @@
                   mat-icon-button
                   matTooltip="Replace ZIP"
                   type="button"
-                  [disabled]="replacingSite(site)"
+                  [disabled]="replacingSite(site) || unit.inherits('UnitContentSite', site.id)"
                   (click)="confirmReplaceSite(site, replaceSiteUpload)"
                 >
                   <mat-icon>upload_file</mat-icon>
@@ -201,7 +202,7 @@
                   mat-icon-button
                   matTooltip="More Actions"
                   type="button"
-                  [disabled]="replacingSite(site)"
+                  [disabled]="replacingSite(site) || unit.inherits('UnitContentSite', site.id)"
                   [matMenuTriggerFor]="siteActionsMenu"
                 >
                   <mat-icon>more_vert</mat-icon>
@@ -286,6 +287,7 @@
                 <mat-select
                   class="min-w-52"
                   placeholder="No site"
+                  [disabled]="programRoute(row)"
                   [ngModel]="row.unitContentSiteId"
                   (ngModelChange)="updateRowSite(row, $event)"
                 >
@@ -307,7 +309,11 @@
                       class="w-full py-2"
                       subscriptSizing="dynamic"
                     >
-                      <mat-select placeholder="Select a file" [(ngModel)]="row.route">
+                      <mat-select
+                        placeholder="Select a file"
+                        [disabled]="programRoute(row)"
+                        [(ngModel)]="row.route"
+                      >
                         @for (path of filePathsForRow(row); track path) {
                           <mat-option [value]="path">{{ path }}</mat-option>
                         }
@@ -324,7 +330,12 @@
                       class="w-full py-2"
                       subscriptSizing="dynamic"
                     >
-                      <input matInput [placeholder]="row.defaultRoute" [(ngModel)]="row.route" />
+                      <input
+                        matInput
+                        [disabled]="programRoute(row)"
+                        [placeholder]="row.defaultRoute"
+                        [(ngModel)]="row.route"
+                      />
                     </mat-form-field>
                   }
                 }

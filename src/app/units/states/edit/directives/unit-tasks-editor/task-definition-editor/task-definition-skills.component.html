@@ -41,7 +41,7 @@
     @if (skills.length) {
       <div class="mt-3">
         <f-skill-level-picker
-          [disabled]="saving"
+          [disabled]="saving || taskDefinition.inheritedFromProgram"
           [requiredSkillIds]="current.requiredSkillIds"
           [selection]="current.selectedLevels"
           [skills]="skills"
@@ -58,6 +58,7 @@
       class="mt-3"
       label="Allow students to add their own skills"
       [disabled]="
+        taskDefinition.inheritedFromProgram ||
         !!taskDefinition.groupSet ||
         taskDefinition.staffManagedTask ||
         !taskDefinition.uploadRequirements?.length

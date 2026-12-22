@@ -50,7 +50,7 @@ export class TaskDefinitionResourcesComponent implements OnChanges, OnDestroy {
 
   ngOnChanges(): void {
     this.siteRequest?.unsubscribe();
-    if (!this.readOnly) {
+    if (!this.readOnly || this.taskDefinition.inheritedFromProgram) {
       this.loadSites();
     }
   }

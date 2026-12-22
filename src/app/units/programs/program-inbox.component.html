@@ -1,0 +1,91 @@
+<main class="mx-auto max-w-7xl space-y-4 p-5">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      <h2 class="m-0 text-xl font-semibold">Program inbox</h2>
+      <p class="m-0 text-sm text-gray-600">
+        {{ unit.name }} · Select a task to give feedback in its Unit.
+      </p>
+    </div>
+    <button mat-stroked-button [disabled]="busy" (click)="refresh()">
+      <mat-icon>refresh</mat-icon>Refresh
+    </button>
+  </div>
+  <div class="flex flex-wrap items-center gap-3">
+    <mat-form-field appearance="outline" class="grow" subscriptSizing="dynamic">
+      <mat-label>Student or task</mat-label>
+      <input matInput type="search" [(ngModel)]="search" (ngModelChange)="filter()" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="w-40" subscriptSizing="dynamic">
+      <mat-label>Unit</mat-label>
+      <mat-select [(value)]="unitId" (selectionChange)="filter()">
+        <mat-option [value]="0">All Units</mat-option>
+        @for (entry of units; track entry[0]) {
+          <mat-option [value]="entry[0]">{{ entry[1] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Task</mat-label>
+      <mat-select [(value)]="task" (selectionChange)="filter()">
+        <mat-option value="">All tasks</mat-option>
+        @for (entry of definitions; track entry[0]) {
+          <mat-option [value]="entry[0]">{{ entry[1] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Company or group</mat-label>
+      <mat-select [(value)]="group" (selectionChange)="filter()">
+        <mat-option value="">All groups</mat-option>
+        @for (name of groups; track name) {
+          <mat-option [value]="name">{{ name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <button mat-button (click)="clear()">Clear filters</button>
+  </div>
+  <div class="flex items-center justify-between">
+    <mat-checkbox [(ngModel)]="mine" (change)="refresh()">My students only</mat-checkbox>
+    <span class="text-sm" role="status">{{ busy ? 'Loading…' : visible.length + ' tasks' }}</span>
+  </div>
+  @if (error) {
+    <p role="alert">The Program inbox could not be loaded. Refresh to try again.</p>
+  } @else if (!busy) {
+    <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 bg-white">
+      @for (item of visible; track item.id) {
+        <a
+          class="grid gap-2 px-4 py-3 text-gray-900 no-underline hover:bg-indigo-50 sm:grid-cols-[8rem_1fr_2fr_1fr]"
+          [queryParams]="{
+            studentId: item.studentId,
+            taskDefAbbr: item.abbreviation,
+            students: 'all',
+          }"
+          [routerLink]="['/units', item.unitId, 'tasks', 'inbox']"
+        >
+          <span class="font-medium" [title]="item.unitName">{{ item.unitCode }}</span>
+          <span>{{ item.studentName }}</span>
+          <span>
+            <strong>{{ item.abbreviation }}</strong> {{ item.taskName }}
+            @if (item.groups.length) {
+              <small class="block text-gray-500">{{ item.groups.join(' / ') }}</small>
+            }
+          </span>
+          <span class="text-sm">
+            @if (item.pinned) {
+              <mat-icon aria-label="Pinned" inline>push_pin</mat-icon>
+            }
+            {{ item.status.replaceAll('_', ' ') }}
+            @if (item.numNewComments) {
+              <strong> · {{ item.numNewComments }} unread</strong>
+            }
+            <small class="block text-gray-500">{{
+              item.waitingSince | date: 'd MMM, h:mm a'
+            }}</small>
+          </span>
+        </a>
+      } @empty {
+        <p class="p-6 text-center text-gray-600">No tasks match this view.</p>
+      }
+    </div>
+  }
+</main>

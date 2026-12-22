@@ -117,6 +117,10 @@ export class UnitService extends CachedEntityService<Unit> {
       },
       'active',
       'learningModule',
+      'programId',
+      'programDefinitionId',
+      'inheritedRecords',
+      'programStaffRoles',
       'myRole',
       {
         keys: 'unitRole',
@@ -431,7 +435,13 @@ export class UnitService extends CachedEntityService<Unit> {
     }
 
     const cachedUnit = this.cache.get(unitId);
-    if (!forceRefresh && cachedUnit && this.unitsWithDetails.has(cachedUnit)) {
+    // A Program edit may have changed configuration while the child was cached.
+    if (
+      !forceRefresh &&
+      cachedUnit &&
+      !cachedUnit.programId &&
+      this.unitsWithDetails.has(cachedUnit)
+    ) {
       return of(cachedUnit);
     }
 

@@ -1,4 +1,4 @@
-@if (readOnly) {
+@if (readOnly && !taskDefinition.inheritedFromProgram) {
   @for (item of sources; track item.context) {
     @let sheet = item.context === 'task_definition';
     @let link = sheet ? taskDefinition.contentLink : taskDefinition.taskResourceLink;
@@ -49,6 +49,7 @@
             <mat-label>{{ item.label }} source</mat-label>
             <mat-select
               [canSelectNullableOptions]="true"
+              [disabled]="readOnly"
               [value]="source?.unitContentSiteId ?? null"
               (selectionChange)="selectSite(item.context, $event.value)"
             >
@@ -80,6 +81,7 @@
                   <mat-label>Task sheet route</mat-label>
                   <input
                     matInput
+                    [disabled]="readOnly"
                     [ngModel]="source.route"
                     [placeholder]="defaultSheetRoute"
                     (ngModelChange)="updateSource(item.context, source.unitContentSiteId, $event)"
@@ -106,6 +108,7 @@
                   <mat-label>Resource file</mat-label>
                   <mat-select
                     required
+                    [disabled]="readOnly"
                     [value]="source.route"
                     (selectionChange)="
                       updateSource(item.context, source.unitContentSiteId, $event.value)
@@ -155,6 +158,7 @@
                 [desiredFileName]="
                   taskDefinition.abbreviation + ' ' + item.label + ' ' + item.format
                 "
+                [disabled]="readOnly"
                 (filesDropped)="sheet ? uploadTaskSheet($event) : uploadTaskResources($event)"
               />
               @if (uploaded && !saved) {
@@ -173,6 +177,7 @@
                   mat-icon-button
                   matTooltip="Delete {{ item.format }}"
                   type="button"
+                  [disabled]="readOnly"
                   (click)="sheet ? removeTaskSheet() : removeTaskResources()"
                 >
                   <mat-icon>delete</mat-icon>

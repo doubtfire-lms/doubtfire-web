@@ -7,6 +7,7 @@
     [selectedGroupSet]="selectedGroupSet"
     [unit]="unit"
     [unitRole]="unitRole"
+    (selectedGroupSetChange)="selectGroupSet($event)"
   >
   </f-group-selector>
 
@@ -15,10 +16,16 @@
       <mat-card-header class="flex items-center justify-between">
         <mat-card-title class="flex items-center"
           >Members of
-          @if (!editingGroupName) {
+          @let readOnly = unit.inherits('Group', selectedGroup.id);
+          @if (!editingGroupName || readOnly) {
             {{ selectedGroup?.name }}
             @if (unitRole || selectedGroup.groupSet?.allowStudentsToManageGroups) {
-              <button class="p-1" mat-icon-button (click)="startEditingGroupName()">
+              <button
+                class="p-1"
+                mat-icon-button
+                [disabled]="readOnly"
+                (click)="startEditingGroupName()"
+              >
                 <mat-icon>edit</mat-icon>
               </button>
             }

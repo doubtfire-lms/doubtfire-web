@@ -9,6 +9,7 @@ import {GlobalStateService, ViewType} from 'src/app/projects/states/index/global
 
 type UnitAdminTabKey =
   | 'details'
+  | 'program'
   | 'learning-outcomes'
   | 'staff'
   | 'tutorials'
@@ -38,6 +39,7 @@ export class UnitAdminStateComponent
 
   public readonly tabs: UnitAdminTab[] = [
     {label: 'Unit Details', routeSegment: 'details'},
+    {label: 'Program', routeSegment: 'program'},
     {label: 'Content', routeSegment: 'content'},
     {label: 'Learning Outcomes', routeSegment: 'learning-outcomes'},
     {label: 'Staff', routeSegment: 'staff'},
@@ -112,14 +114,22 @@ export class UnitAdminStateComponent
       );
     }
 
-    return this.tabs.filter((tab) => tab.routeSegment !== 'lms' || this.canViewLms);
+    return this.tabs.filter((tab) => {
+      if (tab.routeSegment === 'program') {
+        return this.canManageUnit;
+      }
+      return tab.routeSegment !== 'lms' || this.canViewLms;
+    });
   }
 
   public get canViewLms(): boolean {
-    if (!this.ltiEnabled || !this.unit) {
+    return this.ltiEnabled && this.canManageUnit;
+  }
+
+  private get canManageUnit(): boolean {
+    if (!this.unit) {
       return false;
     }
-
     const user = this.userService.currentUser;
     return (
       user.role === 'Admin' ||

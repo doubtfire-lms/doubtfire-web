@@ -58,7 +58,12 @@ export class Group extends Entity {
   }
 
   public get memberCount(): number {
-    if (this.projectsCache.size === 0) {
+    // The projects cache contains only the roster for this Unit.
+    if (
+      this.unit?.programDefinitionId ||
+      this.unit?.inherits?.('Group', this.id) ||
+      this.projectsCache.size === 0
+    ) {
       return this.studentCount || 0;
     } else {
       return this.projectsCache.size;

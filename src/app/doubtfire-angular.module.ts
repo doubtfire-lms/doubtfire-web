@@ -357,6 +357,8 @@ import {TaskCommentsViewerComponent} from './tasks/task-comments-viewer/task-com
 import {TaskPresenceBannerComponent} from './tasks/task-presence-banner/task-presence-banner.component';
 import {UnitStudentEnrolmentModalComponent} from './units/modals/unit-student-enrolment-modal/unit-student-enrolment-modal.component';
 import {UnitTutorialModalComponent} from './units/modals/unit-tutorial-modal/unit-tutorial-modal.component';
+import {ProgramInboxComponent} from './units/programs/program-inbox.component';
+import {ProgramSettingsComponent} from './units/programs/program-settings.component';
 import {AnalyticsTutorTimesComponent} from './units/states/analytics/directives/analytics-tutor-times/analytics-tutor-times.component';
 import {ChartDayMarkerDirective} from './units/states/analytics/directives/charts/chart-day-marker.directive';
 import {NormalisedTaskStatusChartComponent} from './units/states/analytics/directives/charts/normalised-task-status-chart/normalised-task-status-chart.component';
@@ -888,6 +890,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     },
   ],
   imports: [
+    ProgramSettingsComponent,
+    ProgramInboxComponent,
     FTaskBadgeComponent,
     SettingToggleComponent,
     SkillClaimReviewComponent,
