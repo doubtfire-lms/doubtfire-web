@@ -258,6 +258,18 @@ export class ProjectService extends CachedEntityService<Project> {
     return new Project(other);
   }
 
+  public override fetchAll(
+    pathIds?: object,
+    options?: RequestOptions<Project>,
+  ): Observable<Project[]> {
+    // Merge summaries into the same projects held by cached detail requests.
+    // Replacing them would drop portfolio files and other detail-only fields.
+    return super.fetchAll(pathIds, {
+      ...options,
+      sourceCache: options?.sourceCache ?? options?.cache ?? this.cache,
+    });
+  }
+
   public loadStudents(
     unit: Unit,
     withdrawnOnly: boolean = false,
