@@ -19,6 +19,10 @@ import {TaskService} from 'src/app/api/services/task.service';
 import {UserService} from 'src/app/api/services/user.service';
 import {FileDownloaderService} from 'src/app/common/file-downloader/file-downloader.service';
 import {TaskAssessmentModalService} from 'src/app/common/modals/task-assessment-modal/task-assessment-modal.service';
+import {
+  prefersSubmissionPdf,
+  saveSubmissionViewerPreference,
+} from 'src/app/common/task-file-viewer/submission-viewer-preference';
 import {SelectedTaskService} from '../../selected-task.service';
 import {DashboardViews} from '../../selected-task.service';
 
@@ -139,7 +143,7 @@ export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
           this.urls.taskSubmissionPdfUrl = task.submissionPreviewUrl();
         }
       });
-      this.showSubmissionPdf = true;
+      this.showSubmissionPdf = prefersSubmissionPdf();
       this.urls = {
         taskSheetPdfUrl: changes.task.currentValue.definition.getTaskPDFUrl(),
         taskSubmissionPdfUrl: changes.task.currentValue.submissionPreviewUrl(),
@@ -185,6 +189,7 @@ export class TaskDashboardComponent implements OnInit, OnChanges, OnDestroy {
 
   public toggleSubmissionView(): void {
     this.showSubmissionPdf = !this.submissionPdfVisible;
+    saveSubmissionViewerPreference(this.showSubmissionPdf);
     this.setSelectedDashboardView(DashboardViews.submission);
   }
 

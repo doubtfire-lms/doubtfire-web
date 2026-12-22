@@ -17,6 +17,7 @@ interface TimetableTutorial {
   unitCode: string;
   unitName: string;
   teachingPeriod: string;
+  breakLabel: string | null;
   abbreviation: string;
   meetingDay: string;
   meetingTime: string;
@@ -30,6 +31,10 @@ interface TimetableTutorial {
   endAt: string | null;
 }
 
+type AdminTimetableEvent = TutorialTimetableEvent & {
+  meta: {breakLabel: string | null};
+};
+
 interface FreeWindow {
   start: Date;
   end: Date;
@@ -40,6 +45,7 @@ interface FreeWindow {
 interface DaySummary {
   date: Date;
   isToday: boolean;
+  hasSlots: boolean;
   tutorialCount: number;
   windows: FreeWindow[];
 }
@@ -66,6 +72,7 @@ interface TimetableStatus {
 }
 
 const MIN_FREE_MINUTES = 30;
+const BREAK_PALETTE = {primary: '#4b5563', secondary: '#e5e7eb'};
 
 // Accent + tint pairs, assigned to units in code order
 const UNIT_PALETTE: {primary: string; secondary: string}[] = [
@@ -97,7 +104,7 @@ const NO_CAMPUS = 'No campus';
 })
 export class TimetableComponent implements OnInit, OnDestroy {
   public viewDate = new Date();
-  public events: TutorialTimetableEvent[] = [];
+  public events: AdminTimetableEvent[] = [];
   public days: DaySummary[] = [];
   public excludeDays: number[] = [0, 6];
   public legend: UnitLegend[] = [];
@@ -216,8 +223,11 @@ export class TimetableComponent implements OnInit, OnDestroy {
     this.events = groupTimetableTutorials(placed)
       .map((group) => {
         const first = group[0];
-        const palette = paletteFor(first.unitId);
         const unitLabel = labelFor(first);
+        const breakLabel = first.breakLabel ?? null;
+        const palette = breakLabel ? BREAK_PALETTE : paletteFor(first.unitId);
+        const tooltip = timetableSlotTooltip(unitLabel, first.campusName, group);
+
         return {
           start: new Date(first.startAt),
           end: new Date(first.endAt),
@@ -225,10 +235,11 @@ export class TimetableComponent implements OnInit, OnDestroy {
           color: {primary: palette.primary, secondary: palette.secondary},
           meta: {
             unitLabel,
+            breakLabel,
             campus: first.campus,
             campusBadge: badgeFor(first.campus),
             tutorialCount: group.length,
-            tooltip: timetableSlotTooltip(unitLabel, first.campusName, group),
+            tooltip: breakLabel ? `${breakLabel}\n${tooltip}` : tooltip,
           },
         };
       })
@@ -236,9 +247,9 @@ export class TimetableComponent implements OnInit, OnDestroy {
 
     this.updateVisibleHours();
     const allDays = this.summariseDays();
-    // Weekends only show when a tutorial falls on them
+    // Keep weekend columns visible when they contain a class or break slot.
     this.excludeDays = [0, 6].filter(
-      (weekday) => !allDays.some((day) => day.date.getDay() === weekday && day.tutorialCount > 0),
+      (weekday) => !allDays.some((day) => day.date.getDay() === weekday && day.hasSlots),
     );
     this.days = allDays.filter((day) => !this.excludeDays.includes(day.date.getDay()));
     this.status = isSameWeek(this.viewDate, new Date(), TUTORIAL_TIMETABLE_WEEK_OPTIONS)
@@ -260,6 +271,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
 
   private busyIntervals(from: Date, to: Date): {start: number; end: number}[] {
     const intervals = this.events
+      .filter((event) => !event.meta.breakLabel)
       .map((event) => ({
         start: Math.max(event.start.getTime(), from.getTime()),
         end: Math.min(event.end.getTime(), to.getTime()),
@@ -284,6 +296,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
     return Array.from({length: 7}, (_, index) => {
       const dayStart = addDays(this.weekStart, index);
       const dayEnd = addDays(dayStart, 1);
+      const slots = this.events.filter((event) => event.start >= dayStart && event.start < dayEnd);
       const windows: FreeWindow[] = [];
       let cursor = dayStart.getTime();
 
@@ -306,8 +319,9 @@ export class TimetableComponent implements OnInit, OnDestroy {
       return {
         date: dayStart,
         isToday: dayStart.getTime() === today.getTime(),
-        tutorialCount: this.events
-          .filter((event) => event.start >= dayStart && event.start < dayEnd)
+        hasSlots: slots.length > 0,
+        tutorialCount: slots
+          .filter((event) => !event.meta.breakLabel)
           .reduce((total, event) => total + event.meta.tutorialCount, 0),
         windows,
       };
@@ -317,7 +331,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
   private currentStatus(): TimetableStatus {
     const now = Date.now();
     const busy = this.busyIntervals(this.weekStart, addDays(this.weekStart, 7));
-    const running = busy.find((interval) => interval.start <= now && interval.end > now);
+    const running = busy.find((interval) => interval.start <= now && now < interval.end);
     if (running) {
       return {busy: true, until: new Date(running.end)};
     }
