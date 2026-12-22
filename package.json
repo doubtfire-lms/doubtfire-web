@@ -36,7 +36,7 @@
     "@angular/material": "^22.3.4",
     "@angular/material-date-fns-adapter": "^22.3.4",
     "@angular/platform-browser": "^22.3.3",
-    "@angular/router": "^22.3.3",
+    "@angular/router": "^22.3.4",
     "@angular/service-worker": "^22.3.3",
     "@ctrl/ngx-emoji-mart": "^9.3.0",
     "@eslint/js": "^10.0.1",
