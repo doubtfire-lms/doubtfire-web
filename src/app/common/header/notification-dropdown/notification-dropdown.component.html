@@ -9,8 +9,8 @@
   <mat-icon
     class="scale-150 text-black"
     matBadgeSize="small"
-    [matBadge]="unreadCount"
-    [matBadgeHidden]="unreadCount === 0"
+    [matBadge]="badgeCount"
+    [matBadgeHidden]="badgeCount === 0"
   >
     notifications
   </mat-icon>
@@ -28,7 +28,7 @@
         <button
           mat-button
           type="button"
-          [disabled]="unreadCount === 0 || markingAllRead"
+          [disabled]="badgeCount === 0 || markingAllRead"
           (click)="markAllRead()"
         >
           Mark all read
@@ -45,6 +45,25 @@
       </span>
     </div>
 
+    @for (room of reminders.rooms(); track room.key) {
+      <button
+        class="h-auto! bg-indigo-50! py-3! whitespace-normal!"
+        mat-menu-item
+        type="button"
+        [disabled]="reminders.isJoining(room)"
+        (click)="reminders.open(room)"
+      >
+        <span class="flex items-center gap-3">
+          <span class="flex size-10 shrink-0 items-center justify-center rounded-md bg-indigo-100">
+            <mat-icon class="m-0! text-formatif-blue!">meeting_room</mat-icon>
+          </span>
+          <span class="flex min-w-0 flex-col gap-1 text-slate-800">
+            <f-tutorial-reminder-details class="contents" [room]="room" [showUnit]="true" />
+            <span class="font-medium text-formatif-blue">Enter room →</span>
+          </span>
+        </span>
+      </button>
+    }
     @if (loading) {
       <div
         class="flex min-h-28 flex-col items-center justify-center gap-2.5 p-4 text-center text-slate-500"
@@ -59,7 +78,7 @@
         <span>Notifications could not be loaded.</span>
         <button mat-button type="button" (click)="load()">Try again</button>
       </div>
-    } @else if (groups.length === 0) {
+    } @else if (groups.length === 0 && !reminders.rooms().length) {
       <div
         class="flex min-h-28 flex-col items-center justify-center gap-2.5 p-4 text-center text-slate-500"
       >

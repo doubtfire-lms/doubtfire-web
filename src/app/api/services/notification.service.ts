@@ -24,6 +24,7 @@ import {
   NotificationKind,
   NotificationPage,
   NotificationQuery,
+  TutorialReminderResponse,
   WeeklySummary,
   WeeklySummaryTask,
   WeeklySummaryTutorialStream,
@@ -32,7 +33,7 @@ import {AuthenticationService} from './authentication.service';
 import {CableService} from './cable.service';
 import {PaginatedResourceService} from './paginated-resource.service';
 
-export type NotificationCableEvent = 'unread_count_changed';
+export type NotificationCableEvent = 'unread_count_changed' | 'tutorial_reminders_changed';
 
 interface NotificationCountResponse {
   count: number;
@@ -53,11 +54,13 @@ export class NotificationService implements OnDestroy {
   private countConsumers = 0;
   private waitingForAuthentication = false;
   private readonly refreshRequests: Subject<void> = new Subject();
+  private readonly reminderChanges: Subject<void> = new Subject();
   private readonly refreshSubscription: Subscription;
   private nextCountRequestId = 0;
   private lastAppliedCountRequestId = 0;
 
   public readonly unreadCount$ = this.unreadCountSubject.asObservable();
+  public readonly tutorialRemindersChanged$ = this.reminderChanges.asObservable();
   public readonly unreadCountsByUnit$ = this.unreadCountsByUnitSubject.asObservable();
 
   constructor(
@@ -106,16 +109,24 @@ export class NotificationService implements OnDestroy {
     this.startFallbackPolling();
     this.countSubscription = merge(
       this.fetchUnreadCount(),
-      this.unreadCountChanges().pipe(tap(() => this.refreshUnreadCount())),
+      this.notificationEvents().pipe(
+        tap((event) => {
+          if (event === 'tutorial_reminders_changed') {
+            this.reminderChanges.next();
+          } else {
+            this.refreshUnreadCount();
+          }
+        }),
+      ),
     ).subscribe();
   }
 
-  // Refetch on connection so events missed while disconnected cannot leave a stale count.
-  private unreadCountChanges(): Observable<NotificationCableEvent> {
+  // The connection callback refreshes counts. Replay a reminder refresh on reconnect.
+  private notificationEvents(): Observable<NotificationCableEvent> {
     return this.cable.channelEvents(
       {channel: 'NotificationChannel'},
       (data: {event: NotificationCableEvent}) => data.event,
-      undefined,
+      'tutorial_reminders_changed',
       (connected) => {
         if (connected) {
           this.stopFallbackPolling();
@@ -222,6 +233,17 @@ export class NotificationService implements OnDestroy {
         ),
       );
     });
+  }
+
+  public getTutorialReminders(
+    readKeys: string[],
+    projectId?: number,
+  ): Observable<TutorialReminderResponse> {
+    // Keep session-only read keys out of request URLs and the notification ledger.
+    return this.httpClient.post<TutorialReminderResponse>(
+      `${API_URL}/notifications/tutorial_reminders`,
+      {read_keys: readKeys, project_id: projectId},
+    );
   }
 
   public getStaffWeeklySummary(

@@ -23,6 +23,9 @@
         <mat-icon aria-label="Task list icon" fontIcon="list_alt"></mat-icon> Tasks
       </button>
       <mat-divider></mat-divider>
+      <button mat-menu-item [routerLink]="['/units', currentUnit.id, 'tutorials']">
+        <mat-icon fontIcon="meeting_room"></mat-icon> Tutorials
+      </button>
       <button mat-menu-item [routerLink]="['/units', currentUnit.id, 'students']">
         <mat-icon aria-label="Students list" fontIcon="group"></mat-icon> Students
       </button>
@@ -92,8 +95,7 @@
             <mat-icon aria-label="Groups list icon" fontIcon="groups"></mat-icon> Groups List
           </button>
           <button mat-menu-item [routerLink]="['/projects', currentProject.id, 'tutorials']">
-            <mat-icon aria-label="Tutorial List icon" fontIcon="meeting_room"></mat-icon> Tutorial
-            List
+            <mat-icon aria-label="Tutorial List icon" fontIcon="meeting_room"></mat-icon> Tutorials
           </button>
         }
       }
@@ -138,6 +140,9 @@
         }
         <mat-divider></mat-divider>
         <!-- <p class="task-dropdown-heading">Students</p> -->
+        <button mat-menu-item [routerLink]="['/units', unitRole.unit.id, 'tutorials']">
+          <mat-icon fontIcon="meeting_room"></mat-icon> Tutorials
+        </button>
         <button mat-menu-item [routerLink]="['/units', unitRole.unit.id, 'students']">
           <mat-icon aria-label="Students list" fontIcon="group"></mat-icon> Students
         </button>

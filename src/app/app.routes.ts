@@ -29,6 +29,7 @@ import {PortfolioStateComponent} from './projects/states/portfolio/portfolio-sta
 import {ProjectRootStateComponent} from './projects/states/project-root-state.component';
 import {ProjectSkillsComponent} from './projects/states/skills/project-skills.component';
 import {TutorDiscussionComponent} from './projects/states/tutor-discussion/tutor-discussion.component';
+import {TutorialRoomComponent} from './projects/states/tutorial-room/tutorial-room.component';
 import {TutorialsComponent} from './projects/states/tutorials/tutorials.component';
 import {SignInComponent} from './sessions/states/sign-in/sign-in.component';
 import {UnitAnalyticsComponent} from './units/states/analytics/unit-analytics-route.component';
@@ -39,7 +40,9 @@ import {RolloverComponent} from './units/states/rollover/rollover.component';
 import {StudentsListComponent} from './units/states/students-list/students-list.component';
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
 import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
+import {TutorialSessionComponent} from './units/states/tutorial-session/tutorial-session.component';
 import {UnitDashboardComponent} from './units/states/unit-dashboard/unit-dashboard.component';
+import {UnitTutorialTimetableComponent} from './units/states/unit-tutorial-timetable/unit-tutorial-timetable.component';
 import {TaskViewerStateComponent} from './units/task-viewer/task-viewer-state.component';
 import {resolveUnitCodeContent} from './units/unit-code-content.guard';
 import {UnitRootStateComponent} from './units/unit-root-state.component';
@@ -96,6 +99,7 @@ function unitCodeContentRouteMatcher(segments: UrlSegment[]): UrlMatchResult | n
 export const routes: Routes = [
   {path: '', pathMatch: 'full', redirectTo: 'home'},
   {path: 'home', component: HomeComponent},
+  {path: 'floor-plan', pathMatch: 'full', redirectTo: 'admin/institution-settings/campuses'},
   {
     path: 'modules/:moduleId',
     component: StudentModulesComponent,
@@ -191,6 +195,29 @@ export const routes: Routes = [
     component: InstitutionSettingsComponent,
     canActivate: [roleWhitelistGuard],
     data: {roleWhitelist: ['Admin', 'Auditor']},
+  },
+  {
+    path: 'admin/institution-settings/campuses/:campusId/locations/:buildingId',
+    loadComponent: () =>
+      import('./admin/institution-settings/rooms/building-locations.component').then(
+        (module) => module.BuildingLocationsComponent,
+      ),
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Admin']},
+  },
+  {
+    path: 'admin/institution-settings/campuses/:campusId/locations',
+    loadComponent: () =>
+      import('./admin/institution-settings/rooms/campus-locations.component').then(
+        (module) => module.CampusLocationsComponent,
+      ),
+    canActivate: [roleWhitelistGuard],
+    data: {roleWhitelist: ['Admin']},
+  },
+  {
+    path: 'admin/institution-settings/rooms',
+    pathMatch: 'full',
+    redirectTo: 'admin/institution-settings/campuses',
   },
   {
     path: 'admin/institution-settings/:tab',
@@ -302,6 +329,18 @@ export const routes: Routes = [
               task: 'Student Portfolios',
               roleWhitelist: ['Admin', 'Auditor', 'Tutor', 'Convenor'],
             },
+          },
+          {
+            path: 'tutorials',
+            component: UnitTutorialTimetableComponent,
+            canActivate: [roleWhitelistGuard],
+            data: {task: 'Tutorials', roleWhitelist: ['Admin', 'Tutor', 'Convenor']},
+          },
+          {
+            path: 'tutorial-sessions/:sessionId',
+            component: TutorialSessionComponent,
+            canActivate: [roleWhitelistGuard],
+            data: {task: 'Tutorial session', roleWhitelist: ['Admin', 'Tutor', 'Convenor']},
           },
           {
             path: 'students',
@@ -456,7 +495,12 @@ export const routes: Routes = [
             data: {task: 'Portfolio Creation'},
           },
           {path: 'groups', component: ProjectGroupsStateComponent, data: {task: 'Groups List'}},
-          {path: 'tutorials', component: TutorialsComponent, data: {task: 'Tutorial List'}},
+          {
+            path: 'tutorials/:tutorialId/room',
+            component: TutorialRoomComponent,
+            data: {task: 'Tutorial room'},
+          },
+          {path: 'tutorials', component: TutorialsComponent, data: {task: 'Tutorials'}},
         ],
       },
     ],

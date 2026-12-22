@@ -32,7 +32,6 @@ export class TaskDropdownComponent {
     'Task Overflow': 'Task Overflow',
     'Task Inbox': 'Inbox',
     'Task Lists': 'Tasks',
-    'Tutorial List': 'Tutorials',
     'Unit Content': 'Content',
     'Unit Administration': 'Admin',
     'Unit Analytics': 'Analytics',

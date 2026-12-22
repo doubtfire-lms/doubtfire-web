@@ -217,6 +217,34 @@ describe('NotificationService', () => {
     vi.useRealTimers();
   });
 
+  it('routes tutorial updates through the existing channel without refreshing stored counts', () => {
+    vi.useFakeTimers();
+    authenticated = true;
+    const refresh = vi.fn();
+    const subscription = service.tutorialRemindersChanged$.subscribe(refresh);
+    service.startCountUpdates();
+    httpMock
+      .expectOne((candidate) => candidate.url.endsWith('/notifications/unread_count'))
+      .flush({count: 1});
+    const channelEvents = TestBed.inject(CableService).channelEvents;
+    expect(channelEvents).toHaveBeenCalledOnce();
+    expect(channelEvents).toHaveBeenCalledWith(
+      {channel: 'NotificationChannel'},
+      expect.any(Function),
+      'tutorial_reminders_changed',
+      expect.any(Function),
+    );
+    notificationEvents.next('tutorial_reminders_changed');
+    expect(refresh).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1_000);
+    httpMock.expectNone((candidate) => candidate.url.endsWith('/notifications/unread_count'));
+    notificationEvents.next('unread_count_changed');
+    expect(refresh).toHaveBeenCalledOnce();
+    subscription.unsubscribe();
+    service.stopCountUpdates();
+    vi.useRealTimers();
+  });
+
   it('keeps the newer count when the initial request finishes after a socket refresh', () => {
     vi.useFakeTimers();
     authenticated = true;

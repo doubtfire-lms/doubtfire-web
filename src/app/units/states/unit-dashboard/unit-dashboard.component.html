@@ -51,6 +51,10 @@
       </div>
     }
 
+    @if (!selectedStaff) {
+      <f-tutorial-banner [unitId]="dashboard.unit.id" />
+    }
+
     @if (hasOverview(view)) {
       <f-convenor
         id="convenor-dashboard"

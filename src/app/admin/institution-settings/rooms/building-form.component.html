@@ -1,0 +1,63 @@
+<mat-card>
+  <mat-card-content>
+    <form #buildingForm="ngForm" (ngSubmit)="saved.emit(details())">
+      <h3>{{ title() }}</h3>
+      <div class="grid gap-x-3 sm:grid-cols-2">
+        <mat-form-field appearance="outline">
+          <mat-label>Building code</mat-label>
+          <input
+            autocomplete="off"
+            data-1p-ignore
+            matInput
+            maxlength="100"
+            name="buildingCode"
+            required
+            [(ngModel)]="details().code"
+          />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Building name</mat-label>
+          <input
+            autocomplete="off"
+            data-1p-ignore
+            matInput
+            maxlength="255"
+            name="buildingName"
+            required
+            [(ngModel)]="details().full_name"
+          />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Address line 1</mat-label>
+          <input
+            autocomplete="off"
+            data-1p-ignore
+            matInput
+            maxlength="255"
+            name="buildingAddress1"
+            [(ngModel)]="details().address_line1"
+          />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Address line 2</mat-label>
+          <input
+            autocomplete="off"
+            data-1p-ignore
+            matInput
+            maxlength="255"
+            name="buildingAddress2"
+            [(ngModel)]="details().address_line2"
+          />
+        </mat-form-field>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button mat-button type="button" [disabled]="busy()" (click)="cancelled.emit()">
+          Cancel
+        </button>
+        <button color="primary" mat-raised-button [disabled]="buildingForm.invalid || busy()">
+          Save building
+        </button>
+      </div>
+    </form>
+  </mat-card-content>
+</mat-card>

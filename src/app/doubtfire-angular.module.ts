@@ -255,6 +255,9 @@ import {SubmissionFileUploadComponent} from './common/submission-file-upload/sub
 import {SubmissionFilesDownloadComponent} from './common/submission-files-download/submission-files-download.component';
 import {SuccessCloseComponent} from './common/success-close/success-close.component';
 import {TaskFileViewerComponent} from './common/task-file-viewer/task-file-viewer.component';
+import {TutorialBannerComponent} from './common/tutorial-timetable/tutorial-banner.component';
+import {TutorialReminderDetailsComponent} from './common/tutorial-timetable/tutorial-reminder-details.component';
+import {TutorialTimetableComponent} from './common/tutorial-timetable/tutorial-timetable.component';
 import {UnitCodeComponent} from './common/unit-code/unit-code.component';
 import {UserBadgeComponent} from './common/user-badge/user-badge.component';
 import {UserIconComponent} from './common/user-icon/user-icon.component';
@@ -432,6 +435,7 @@ import {InboxComponent} from './units/states/tasks/inbox/inbox.component';
 import {UnitTaskInboxStateComponent} from './units/states/tasks/inbox/unit-task-inbox-state.component';
 import {StaffGrantExtensionFormComponent} from './units/states/tasks/staff-grant-extension/grant-extension-form/grant-extension-form.component';
 import {StaffGrantExtensionComponent} from './units/states/tasks/staff-grant-extension/staff-grant-extension.component';
+import {UnitTutorialTimetableComponent} from './units/states/unit-tutorial-timetable/unit-tutorial-timetable.component';
 import {FTaskDetailsViewComponent} from './units/task-viewer/directives/task-details-view/task-details-view.component';
 import {FTaskSheetViewComponent} from './units/task-viewer/directives/task-sheet-view/task-sheet-view.component';
 import {FUnitTaskListComponent} from './units/task-viewer/directives/unit-task-list/unit-task-list.component';
@@ -557,6 +561,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     InstitutionSettingsComponent,
     StatisticsComponent,
     TimetableComponent,
+    TutorialTimetableComponent,
+    UnitTutorialTimetableComponent,
     ProjectPlanComponent,
     SuccessCloseComponent,
     HomeComponent,
@@ -888,6 +894,8 @@ const DEFAULT_TOOLTIP_OPTIONS: MatTooltipDefaultOptions = {
     },
   ],
   imports: [
+    TutorialBannerComponent,
+    TutorialReminderDetailsComponent,
     FTaskBadgeComponent,
     SettingToggleComponent,
     SkillClaimReviewComponent,

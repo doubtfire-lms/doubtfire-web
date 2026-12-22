@@ -12,6 +12,7 @@ import {Injectable} from '@angular/core';
 import {BehaviorSubject, Observable, throwError} from 'rxjs';
 import {catchError, filter, finalize, map, switchMap, take} from 'rxjs/operators';
 import {AuthenticationService, UserService} from 'src/app/api/models/doubtfire-model';
+import {PRESERVE_HTTP_ERROR} from './http-error-context';
 import {extractWafSupportId} from './waf-response';
 
 @Injectable()
@@ -75,7 +76,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
           return this.refreshAccessTokenAndRetry(request, next);
         }
 
-        return throwError(() => this.extractErrorMessage(error, request));
+        return this.requestError(error, request);
       }),
     );
   }
@@ -102,7 +103,7 @@ export class HttpErrorInterceptor implements HttpInterceptor {
           if (!(err instanceof HttpErrorResponse)) {
             return throwError(() => err);
           }
-          return throwError(() => this.extractErrorMessage(err, request));
+          return this.requestError(err, request);
         }),
         finalize(() => (this.refreshTokenInProgress = false)),
       );
@@ -122,9 +123,14 @@ export class HttpErrorInterceptor implements HttpInterceptor {
         if (!(err instanceof HttpErrorResponse)) {
           return throwError(() => err);
         }
-        return throwError(() => this.extractErrorMessage(err, request));
+        return this.requestError(err, request);
       }),
     );
+  }
+
+  private requestError(error: HttpErrorResponse, request: HttpRequest<any>): Observable<never> {
+    const message = this.extractErrorMessage(error, request);
+    return throwError(() => (request.context.get(PRESERVE_HTTP_ERROR) ? error : message));
   }
 
   private isAuthError(error: HttpErrorResponse) {

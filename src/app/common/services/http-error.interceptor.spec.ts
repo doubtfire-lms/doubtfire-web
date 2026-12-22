@@ -2,6 +2,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {HttpErrorResponse, HttpHandler, HttpRequest, HttpResponse} from '@angular/common/http';
 import {of, throwError} from 'rxjs';
 import {AuthenticationService, UserService} from 'src/app/api/models/doubtfire-model';
+import {PRESERVE_HTTP_ERROR} from './http-error-context';
 import {HttpErrorInterceptor} from './http-error.interceptor';
 
 describe('HttpErrorInterceptor', () => {
@@ -75,6 +76,26 @@ describe('HttpErrorInterceptor', () => {
 
     expect(authenticationService.attemptLoginUsingRefreshToken).not.toHaveBeenCalled();
     expect(next.handle).toHaveBeenCalledWith(request);
+  });
+
+  it.each([false, true])('preserves opted-in session errors with token refresh = %s', (expired) => {
+    if (expired) {
+      userService.currentUser.authenticationTokenExpiry = new Date(Date.now() - 1000).toISOString();
+    }
+    const request = new HttpRequest('GET', '/api/tutorial_sessions/42');
+    request.context.set(PRESERVE_HTTP_ERROR, true);
+    const response = new HttpErrorResponse({status: 404, error: {error: 'Session unavailable'}});
+    const next = {handle: () => throwError(() => response)};
+    const report = vi.spyOn(interceptor, 'reportError').mockImplementation(() => {});
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const received = vi.fn();
+    try {
+      interceptor.intercept(request, next).subscribe({error: received});
+      expect(received).toHaveBeenCalledWith(response);
+      expect(report).toHaveBeenCalledWith(expect.any(String), 404, request);
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it('uses a fixed message for a 500 response with no body', () => {

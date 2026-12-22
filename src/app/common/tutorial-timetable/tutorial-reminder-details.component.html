@@ -1,0 +1,24 @@
+@let tutorial = room().tutorial;
+@if (showUnit()) {
+  <span class="text-xs text-slate-600">{{ tutorial.unitCode }} · {{ tutorial.abbreviation }}</span>
+}
+@if (showUnit() && room().allocationChange; as change) {
+  @if (change.tableLabel) {
+    <strong>Your table allocation has changed</strong>
+    <span class="block text-sm">You've been allocated Table {{ change.tableLabel }}.</span>
+  } @else {
+    <strong>Your table allocation has been removed</strong>
+    <span class="block text-sm">Please confirm your current table.</span>
+  }
+} @else {
+  <strong>{{ room().message }}</strong>
+  <span class="block text-sm" [class.text-slate-700]="!showUnit()">
+    @if (!showUnit()) {
+      {{ tutorial.abbreviation }} ·
+    }
+    {{ tutorial.startAt | date: 'h:mm a' }} – {{ tutorial.endAt | date: 'h:mm a' }}
+    @if (tutorial.location) {
+      · {{ tutorial.location }}
+    }
+  </span>
+}

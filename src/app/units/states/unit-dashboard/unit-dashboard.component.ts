@@ -5,13 +5,21 @@ import {MatSelectModule} from '@angular/material/select';
 import {ActivatedRoute} from '@angular/router';
 import {map} from 'rxjs';
 import {Unit, UnitRole, UserService} from 'src/app/api/models/doubtfire-model';
+import {TutorialBannerComponent} from 'src/app/common/tutorial-timetable/tutorial-banner.component';
 import {GlobalStateService} from 'src/app/projects/states/index/global-state.service';
 import {ConvenorComponent} from './convenor/convenor.component';
 import {DashboardQueue} from './dashboard-queue';
 import {TutorComponent} from './tutor/tutor.component';
 
 @Component({
-  imports: [AsyncPipe, MatFormFieldModule, MatSelectModule, ConvenorComponent, TutorComponent],
+  imports: [
+    AsyncPipe,
+    MatFormFieldModule,
+    MatSelectModule,
+    TutorialBannerComponent,
+    ConvenorComponent,
+    TutorComponent,
+  ],
   selector: 'f-unit-dashboard',
   host: {
     class:

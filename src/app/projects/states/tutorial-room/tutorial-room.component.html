@@ -1,0 +1,143 @@
+<main class="mx-auto max-w-5xl px-4 py-6 md:px-8">
+  <a mat-button routerLink="../../../dashboard">
+    <mat-icon>arrow_back</mat-icon>
+    Back to dashboard
+  </a>
+
+  @if (page$ | async; as page) {
+    @if ('error' in page) {
+      <p class="mt-6" role="alert">{{ page.error }}</p>
+      @if (page.retry) {
+        <button mat-button type="button" (click)="refresh.next()">Try again</button>
+      }
+    } @else {
+      <div class="mt-6 mb-2 flex flex-wrap items-center gap-3">
+        <h1 class="m-0">{{ page.unit.code }} · {{ page.tutorial.abbreviation }}</h1>
+        @if (page.session.status === 'checked_in') {
+          <span class="rounded-full bg-green-50 px-3 py-1 text-sm text-green-800">In session</span>
+        }
+      </div>
+      @if (page.tutorial.displayLocation) {
+        <p>{{ page.tutorial.displayLocation }}</p>
+      }
+      @if (page.session.starts_at && page.session.ends_at) {
+        <p>
+          {{ page.session.starts_at | date: 'EEEE d MMM, h:mm a' }} –
+          {{ page.session.ends_at | date: 'h:mm a' }} (local time)
+        </p>
+      }
+      <section class="mx-auto mt-8 max-w-120 rounded-xl border border-slate-200 p-6 text-center">
+        <div [attr.role]="page.session.status === 'ready' ? null : 'status'">
+          @switch (page.session.status) {
+            @case ('waiting') {
+              <mat-icon class="text-formatif-blue">schedule</mat-icon>
+              <h2>Waiting for your tutor</h2>
+              <p>Once your tutor starts the tutorial, refresh the status to continue.</p>
+            }
+            @case ('ready') {
+              <mat-icon>meeting_room</mat-icon>
+              @if (page.session.allocated_table; as table) {
+                <p>You've been allocated</p>
+                <h2>Table {{ table.label }}</h2>
+              } @else {
+                <h2>Check into your table</h2>
+              }
+              @if (page.session.can_check_in) {
+                <p>
+                  @if (page.session.allocated_table) {
+                    Sit at your allocated table and enter its label to confirm your seat.
+                  } @else {
+                    Enter the label displayed on the table where you're sitting.
+                  }
+                </p>
+              } @else {
+                <p role="status">
+                  {{ page.session.check_in_error || 'Check-in is currently unavailable.' }}
+                </p>
+              }
+            }
+            @case ('checked_in') {
+              <mat-icon>check_circle</mat-icon>
+              <h2>You're checked in</h2>
+              @if (page.session.current_table; as table) {
+                <h3>Table {{ table.label }}</h3>
+              }
+              @if (page.session.checked_in_at) {
+                <p>Checked in at {{ page.session.checked_in_at | date: 'h:mm a' }} (local time)</p>
+              }
+              @if (page.session.can_change_table && page.session.allocated_table) {
+                <p>
+                  Your tutor has allocated you to Table {{ page.session.allocated_table.label }}.
+                </p>
+              }
+              @if (changingTable()) {
+                <p>Enter the label displayed on your new table.</p>
+              } @else if (page.session.can_change_table) {
+                <button mat-stroked-button type="button" (click)="setChangingTable(true)">
+                  Change table
+                </button>
+              }
+            }
+            @case ('ended') {
+              <h2>This tutorial has ended</h2>
+            }
+          }
+        </div>
+        @if (checkInError() && page.session.status !== 'ended') {
+          <p class="mt-3 text-sm text-red-700" role="alert">{{ checkInError() }}</p>
+        }
+        @if ((page.session.status === 'ready' && page.session.can_check_in) || changingTable()) {
+          <form class="mt-5 flex flex-col gap-3" (ngSubmit)="confirm.next(page.session)">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Table number or label</mat-label>
+              <input
+                autocomplete="off"
+                matInput
+                name="tableLabel"
+                placeholder="e.g. 4 or A1"
+                required
+                [disabled]="submitting()"
+                [(ngModel)]="tableLabel"
+              />
+            </mat-form-field>
+            <button
+              color="primary"
+              mat-flat-button
+              type="submit"
+              [disabled]="submitting() || !tableLabel.trim()"
+            >
+              @if (submitting()) {
+                {{ changingTable() ? 'Changing table…' : 'Checking in…' }}
+              } @else if (changingTable()) {
+                Confirm table change
+              } @else {
+                {{ page.session.allocated_table ? 'Confirm check-in' : 'Check in' }}
+              }
+            </button>
+            @if (changingTable()) {
+              <button
+                mat-button
+                type="button"
+                [disabled]="submitting()"
+                (click)="setChangingTable(false)"
+              >
+                Cancel
+              </button>
+            }
+          </form>
+        }
+        @if (page.session.status !== 'ended') {
+          <button mat-button type="button" [disabled]="submitting()" (click)="refresh.next()">
+            <mat-icon>refresh</mat-icon>
+            Refresh status
+          </button>
+        }
+      </section>
+    }
+  } @else {
+    <div class="mt-6 flex items-center gap-3" role="status">
+      <mat-spinner aria-hidden="true" diameter="24"></mat-spinner>
+      Loading tutorial room…
+    </div>
+  }
+</main>

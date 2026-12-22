@@ -1,4 +1,4 @@
-// Restyles angular-calendar's week view for this tab only; tutor times keeps the defaults
+// Scope angular-calendar overrides to tutorial timetables.
 .timetable-calendar {
   --timetable-line: rgb(15 23 42 / 7%);
   --timetable-line-faint: rgb(15 23 42 / 4%);
@@ -145,6 +145,19 @@
 
     &:hover {
       box-shadow: 0 2px 8px rgb(15 23 42 / 12%);
+    }
+  }
+
+  button.timetable-slot {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--mat-sys-primary, #2563eb);
+      outline-offset: -2px;
     }
   }
 }

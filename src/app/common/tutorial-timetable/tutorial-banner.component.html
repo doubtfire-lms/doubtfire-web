@@ -1,0 +1,17 @@
+@for (room of rooms(); track room.key) {
+  <section
+    class="mx-auto mt-6 flex max-w-145 flex-wrap items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-left"
+    role="status"
+  >
+    <mat-icon class="shrink-0 text-formatif-blue">meeting_room</mat-icon>
+    <f-tutorial-reminder-details class="min-w-48 flex-1" [room]="room" />
+    <button
+      mat-flat-button
+      type="button"
+      [disabled]="reminders.isJoining(room)"
+      (click)="reminders.open(room)"
+    >
+      {{ room.checkedIn ? 'Return to room' : 'Enter room' }}
+    </button>
+  </section>
+}

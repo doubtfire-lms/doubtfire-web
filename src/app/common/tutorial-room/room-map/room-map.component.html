@@ -1,0 +1,66 @@
+@if (plan(); as layout) {
+  @if (!images().length) {
+    <p class="mb-2 text-sm text-slate-700" role="status">The plan image is unavailable.</p>
+  } @else if (images().length < layout.images.length) {
+    <p class="mb-2 text-sm text-slate-700" role="status">Some floor layers are unavailable.</p>
+  }
+}
+@if (images().length || tables().length) {
+  <div class="overflow-hidden rounded-lg border border-solid border-slate-200 bg-white">
+    <f-plan-canvas
+      #canvas
+      class="block"
+      [activeTable]="selectedId()"
+      [images]="images()"
+      [markerColours]="markerColours()"
+      [mask]="mask()"
+      [orientation]="orientation()"
+      [tables]="tables()"
+      (imageFailed)="removeFailedImage($event)"
+      (selectTable)="selectedId.set($event)"
+    />
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 border-0 border-t border-solid border-slate-200 px-3 py-1"
+    >
+      <span class="text-sm" role="status">
+        @if (selected(); as table) {
+          Table {{ table.label }} · Check-in access ·
+          {{
+            table.access === 'assigned_only'
+              ? 'Assigned only'
+              : table.access === 'closed'
+                ? 'Closed'
+                : 'Open'
+          }}
+        } @else {
+          {{ tables().length }} {{ tables().length === 1 ? 'table' : 'tables' }}
+        }
+      </span>
+      <div aria-label="Map zoom" class="flex items-center" role="group">
+        @let table = selected();
+        @let zoomOut = table ? 'Zoom out around table ' + table.label : 'Zoom out';
+        @let zoomIn = table ? 'Zoom in on table ' + table.label : 'Zoom in';
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="zoomOut"
+          [disabled]="canvas.zoom() <= 0.25"
+          [title]="zoomOut"
+          (click)="canvas.zoomCentre(1 / 1.2, table)"
+        >
+          <mat-icon>remove</mat-icon>
+        </button>
+        <button
+          mat-icon-button
+          type="button"
+          [attr.aria-label]="zoomIn"
+          [disabled]="canvas.zoom() >= 64"
+          [title]="zoomIn"
+          (click)="canvas.zoomCentre(1.2, table)"
+        >
+          <mat-icon>add</mat-icon>
+        </button>
+      </div>
+    </div>
+  </div>
+}

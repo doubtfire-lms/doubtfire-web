@@ -1,5 +1,6 @@
 import {Entity, EntityMapping} from 'ngx-entity-service';
 import {Campus, TutorialStream, User} from 'src/app/api/models/doubtfire-model';
+import type {LocationRoom} from '../locations/location-room';
 import {Unit} from '../unit';
 
 export class Tutorial extends Entity {
@@ -8,6 +9,8 @@ export class Tutorial extends Entity {
   meetingDay: string;
   meetingTime: string;
   meetingLocation: string;
+  roomId: number | null = null;
+  room: LocationRoom | null = null;
   abbreviation: string;
   campus: Campus;
   capacity: number;
@@ -51,6 +54,14 @@ export class Tutorial extends Entity {
     };
   }
 
+  public get displayLocation(): string {
+    return this.room?.locationLabel ?? this.meetingLocation;
+  }
+
+  public get shortLocation(): string {
+    return this.room?.shortLocationLabel ?? this.meetingLocation;
+  }
+
   public get description(): string {
     let campusPart: string;
     if (this.campus) {
@@ -60,7 +71,7 @@ export class Tutorial extends Entity {
     }
 
     return `${this.meetingDay.slice(0, 3)} at ${this.meetingTime} by ${this.tutorName} in ${
-      this.meetingLocation
+      this.displayLocation
     }${campusPart}`;
   }
 

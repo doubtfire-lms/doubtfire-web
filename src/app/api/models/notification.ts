@@ -21,6 +21,30 @@ export type NotificationSeverity = 'critical' | 'warning' | 'normal';
 export type NotificationState = 'all' | 'unread' | 'read';
 export type NotificationFrequency = 'off' | 'hourly' | 'daily' | 'weekly';
 
+export interface TutorialReminder {
+  key: string;
+  message: string;
+  allocationChange?: {id: string; tableLabel: string | null};
+  checkedIn?: boolean;
+  destination: {type: 'tutorial_session'} | {type: 'project_tutorials'; path: string};
+  tutorial: {
+    id: number;
+    unitId: number;
+    unitCode: string;
+    projectId?: number;
+    abbreviation: string;
+    location: string | null;
+    startAt: string;
+    endAt: string;
+  };
+}
+
+export interface TutorialReminderResponse {
+  reminders: TutorialReminder[];
+  unreadCount: number;
+  refreshAfterMs: number;
+}
+
 export interface NotificationUnit {
   id: number;
   code: string;

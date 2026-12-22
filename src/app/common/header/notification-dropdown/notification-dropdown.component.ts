@@ -1,8 +1,9 @@
-import {ChangeDetectionStrategy, Component, OnDestroy, OnInit} from '@angular/core';
+import {ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject} from '@angular/core';
 import {Router} from '@angular/router';
 import {Subscription} from 'rxjs';
 import {NotificationGroup} from 'src/app/api/models/notification';
 import {NotificationService} from 'src/app/api/services/notification.service';
+import {TutorialRemindersService} from 'src/app/common/tutorial-timetable/tutorial-reminders.service';
 import {NotificationActionsService} from 'src/app/notifications/notification-actions.service';
 
 @Component({
@@ -13,6 +14,12 @@ import {NotificationActionsService} from 'src/app/notifications/notification-act
   standalone: false,
 })
 export class NotificationDropdownComponent implements OnInit, OnDestroy {
+  protected readonly reminders = inject(TutorialRemindersService);
+
+  get badgeCount(): number {
+    return this.unreadCount + this.reminders.unread();
+  }
+
   public unreadCount = 0;
   public groups: NotificationGroup[] = [];
   public loading = false;
@@ -63,7 +70,12 @@ export class NotificationDropdownComponent implements OnInit, OnDestroy {
   }
 
   public markAllRead(): void {
-    if (this.unreadCount === 0 || this.markingAllRead) {
+    if (this.badgeCount === 0 || this.markingAllRead) {
+      return;
+    }
+
+    this.reminders.markRead();
+    if (!this.unreadCount) {
       return;
     }
 

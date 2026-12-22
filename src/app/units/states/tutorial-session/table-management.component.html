@@ -1,0 +1,83 @@
+@if (table(); as selected) {
+  <section aria-labelledby="table-heading" class="mb-6 rounded-lg bg-slate-50 p-4">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <h2 class="m-0 break-all" id="table-heading">Table {{ selected.label }}</h2>
+      <button
+        aria-label="Close table management"
+        mat-icon-button
+        type="button"
+        (click)="closePanel.emit()"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+      <mat-label>Table access</mat-label>
+      <mat-select
+        [disabled]="disabled()"
+        [value]="selected.access"
+        (selectionChange)="changeAccess($event)"
+      >
+        <mat-option value="open">Open</mat-option>
+        <mat-option value="assigned_only">Assigned only</mat-option>
+        <mat-option value="closed">Closed</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <p class="mt-2 text-sm text-slate-700">
+      @switch (selected.access) {
+        @case ('closed') {
+          No new allocations or check-ins.
+        }
+        @case ('assigned_only') {
+          Only students allocated here can check in.
+        }
+        @default {
+          Students without an allocation can also check in here.
+        }
+      }
+    </p>
+    @if (students() === undefined) {
+      <p role="status">Loading students…</p>
+    } @else if (students() === null) {
+      <p role="alert">Could not load allocations. Retrying with the next room update.</p>
+    } @else {
+      <ul class="m-0 max-h-64 list-none overflow-y-auto p-0">
+        @for (student of seated(); track student.project_id) {
+          <li
+            class="flex items-center justify-between gap-2 border-0 border-b border-solid border-slate-200 py-2"
+          >
+            <div class="min-w-0 wrap-break-word">
+              {{ student.name }}
+              <div class="text-sm text-slate-700">
+                {{ student.current_table_id ? 'Checked in' : 'Allocated' }}
+              </div>
+            </div>
+            <button
+              color="warn"
+              mat-icon-button
+              title="Remove from this table"
+              type="button"
+              [attr.aria-label]="'Remove ' + student.name + ' from Table ' + selected.label"
+              [disabled]="disabled()"
+              (click)="remove(student)"
+            >
+              <mat-icon>person_remove</mat-icon>
+            </button>
+          </li>
+        } @empty {
+          <li class="py-3 text-sm text-slate-700">No students at this table.</li>
+        }
+      </ul>
+      @if (selected.access !== 'closed') {
+        <f-session-student-search
+          class="mt-4 block"
+          [disabled]="disabled()"
+          [session]="session()"
+          [students]="students()"
+          [tableId]="selected.id"
+          (allocate)="allocate($event)"
+        />
+      }
+    }
+  </section>
+}

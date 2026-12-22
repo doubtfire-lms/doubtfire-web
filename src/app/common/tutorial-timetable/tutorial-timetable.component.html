@@ -1,0 +1,244 @@
+@if (calendar(); as timetableWeek) {
+  <div class="timetable px-4 pb-6">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <ng-content select="[timetableHeading]" />
+
+      <div class="flex items-center gap-1">
+        <button aria-label="Previous week" mat-icon-button type="button" (click)="changeWeek(-1)">
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+        <span class="min-w-44 text-center text-sm font-medium text-gray-700">
+          {{ weekStart() | date: 'd MMM' }} – {{ weekEnd() | date: 'd MMM yyyy' }}
+        </span>
+        <button aria-label="Next week" mat-icon-button type="button" (click)="changeWeek(1)">
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+        <button mat-stroked-button type="button" [disabled]="isCurrentWeek" (click)="changeWeek(0)">
+          This week
+        </button>
+      </div>
+    </div>
+
+    <ng-content />
+
+    @if (unitWeek(); as timetable) {
+      @if (timetable.error) {
+        <p class="mt-3 text-sm text-red-700" role="alert">{{ timetable.error }}</p>
+      } @else if (!timetable.loading && !timetable.events.length && !timetable.unplaced.length) {
+        <p class="mt-4 text-sm text-gray-500">No tutorials to show for this unit.</p>
+      }
+
+      @if (timetable.unplaced.length) {
+        <p class="mt-3 text-sm text-amber-800">
+          No calendar time for
+          @for (tutorial of timetable.unplaced; track tutorial.id; let last = $last) {
+            @if (studentActions()) {
+              <button mat-button type="button" (click)="openSlot([tutorial])">
+                {{ tutorial.abbreviation }}{{ tutorial.highlighted ? ' · Enrolled' : '' }}
+              </button>
+            } @else {
+              <span [class.font-semibold]="tutorial.highlighted">
+                {{ tutorial.abbreviation }}{{ last ? '' : ',' }}
+              </span>
+            }
+          }
+        </p>
+      }
+    }
+
+    @if (studentActions()) {
+      <div aria-label="Tutorial slots" class="mt-4 grid gap-2 md:hidden">
+        @for (event of timetableWeek.events; track event) {
+          <button
+            mat-stroked-button
+            type="button"
+            [style.background-color]="event.color.secondary"
+            (click)="event.meta.onSelect()"
+          >
+            {{ event.start | date: 'EEE h:mm a' }}–{{ event.end | date: 'h:mm a' }} ·
+            {{ event.meta.tutorialCount }}
+            {{ event.meta.tutorialCount === 1 ? 'class' : 'classes' }}
+            @if (event.meta.campus) {
+              · {{ event.meta.campus }}
+            }
+            @if (event.meta.highlighted) {
+              · Enrolled
+            }
+          </button>
+        }
+      </div>
+    }
+
+    <mat-card
+      appearance="outlined"
+      class="timetable-calendar relative mt-4 overflow-hidden"
+      [class]="studentActions() ? 'max-md:hidden!' : ''"
+    >
+      @if (timetableWeek.loading) {
+        <mat-progress-bar class="absolute! inset-x-0 top-0 z-10" mode="indeterminate" />
+      }
+
+      <ng-template #slotTemplate let-weekEvent="weekEvent">
+        @let event = weekEvent.event;
+        @if (event.meta.onSelect) {
+          <button
+            class="timetable-slot"
+            matTooltipClass="timetable-tooltip"
+            matTooltipPosition="right"
+            type="button"
+            [matTooltip]="event.meta.tooltip"
+            [style.background-color]="event.color.secondary"
+            [style.border-left-color]="event.color.primary"
+            (click)="event.meta.onSelect()"
+          >
+            <ng-container *ngTemplateOutlet="slotContent; context: {$implicit: event}" />
+          </button>
+        } @else {
+          <div
+            class="timetable-slot"
+            matTooltipClass="timetable-tooltip"
+            matTooltipPosition="right"
+            [matTooltip]="event.meta.tooltip"
+            [style.background-color]="event.color.secondary"
+            [style.border-left-color]="event.color.primary"
+          >
+            <ng-container *ngTemplateOutlet="slotContent; context: {$implicit: event}" />
+          </div>
+        }
+      </ng-template>
+
+      <ng-template #slotContent let-event>
+        <span class="flex items-start justify-between gap-1">
+          <span class="truncate font-medium" [style.color]="event.color.primary">
+            {{ event.meta.unitLabel }}
+          </span>
+          @if (event.meta.campus) {
+            <span
+              class="shrink-0 rounded px-1.5 text-[10px] leading-4 font-medium"
+              [style.background-color]="event.meta.campusBadge.background"
+              [style.color]="event.meta.campusBadge.color"
+              >{{ event.meta.campus }}</span
+            >
+          }
+        </span>
+        <span class="block truncate text-gray-700">
+          {{ event.start | date: 'h:mm' }}–{{ event.end | date: 'h:mm a' }}
+        </span>
+        <span class="block truncate text-gray-500">
+          {{ event.meta.tutorialCount }}
+          {{ event.meta.tutorialCount === 1 ? 'class' : 'classes' }}
+        </span>
+      </ng-template>
+
+      <mwl-calendar-week-view
+        [dayEndHour]="timetableWeek.dayEndHour"
+        [dayEndMinute]="59"
+        [dayStartHour]="timetableWeek.dayStartHour"
+        [eventTemplate]="slotTemplate"
+        [events]="timetableWeek.events"
+        [excludeDays]="timetableWeek.excludeDays"
+        [hourSegmentHeight]="24"
+        [hourSegments]="2"
+        [viewDate]="timetableWeek.viewDate"
+        [weekStartsOn]="1"
+      />
+    </mat-card>
+  </div>
+}
+
+<ng-template #tutorialDetails let-details>
+  @let tutorial = details.selected();
+  <h2 mat-dialog-title>
+    {{ details.tutorials.length === 1 ? tutorial.abbreviation : 'Tutorials in this slot' }}
+  </h2>
+  <mat-dialog-content>
+    @if (details.start) {
+      <p class="mb-3">
+        {{ details.start | date: 'EEEE d MMM, h:mm a' }} –
+        {{ details.end | date: details.endFormat }}
+      </p>
+    }
+
+    @if (details.tutorials.length > 1) {
+      <div aria-label="Tutorials in this slot" class="mb-4 grid gap-2" role="group">
+        @for (option of details.tutorials; track option.id) {
+          <button
+            class="rounded-md border border-solid border-gray-300 px-3 py-2 text-left hover:border-blue-500"
+            type="button"
+            [attr.aria-pressed]="option === tutorial"
+            [class.bg-blue-50]="option.highlighted"
+            [class.ring-2]="option === tutorial"
+            [class.ring-blue-600]="option === tutorial"
+            (click)="details.selected.set(option)"
+          >
+            <span class="block font-medium">{{ option.abbreviation }}</span>
+            @if (studentActions() && option.highlighted) {
+              <span class="block text-sm">Enrolled</span>
+            }
+            @if (option.tutorName) {
+              <span class="block text-sm">{{ option.tutorName }}</span>
+            }
+            @if (option.location) {
+              <span class="block text-sm">{{ option.location }}</span>
+            }
+          </button>
+        }
+      </div>
+    }
+
+    @if (tutorial) {
+      @if (details.tutorials.length > 1) {
+        <h3 class="mb-2">{{ tutorial.abbreviation }}</h3>
+      }
+      @if (studentActions() && tutorial.highlighted) {
+        <p class="mb-2 font-medium text-blue-700">Enrolled</p>
+      }
+      <dl class="m-0 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2">
+        @if (!details.start && (tutorial.meetingDay || tutorial.meetingTime)) {
+          <dt class="font-medium">Schedule</dt>
+          <dd class="m-0">{{ tutorial.meetingDay }} {{ tutorial.meetingTime }}</dd>
+        }
+        @if (tutorial.campusName || tutorial.campus) {
+          <dt class="font-medium">Campus</dt>
+          <dd class="m-0">{{ tutorial.campusName || tutorial.campus }}</dd>
+        }
+        @if (tutorial.location) {
+          <dt class="font-medium">Location</dt>
+          <dd class="m-0">{{ tutorial.location }}</dd>
+        }
+        @if (tutorial.tutorName) {
+          <dt class="font-medium">Tutor</dt>
+          <dd class="m-0">{{ tutorial.tutorName }}</dd>
+        }
+        @if (tutorial.tutorialStream) {
+          <dt class="font-medium">Stream</dt>
+          <dd class="m-0">{{ tutorial.tutorialStream }}</dd>
+        }
+        @if (tutorial.numStudents !== null) {
+          <dt class="font-medium">Enrolled</dt>
+          <dd class="m-0">
+            {{ tutorial.numStudents }}{{ tutorial.capacity >= 0 ? ' / ' + tutorial.capacity : '' }}
+          </dd>
+        }
+      </dl>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button mat-dialog-close type="button">Close</button>
+    @if (tutorial) {
+      @if (studentActions(); as actions) {
+        @let inSession = details.inSession$ | async;
+        <ng-container
+          *ngTemplateOutlet="
+            actions;
+            context: {$implicit: tutorial, inSession, close: details.close}
+          "
+        />
+      } @else if (staffActions() && (details.canEnterRoom$ | async)) {
+        <ng-container
+          *ngTemplateOutlet="staffActions(); context: {$implicit: tutorial, close: details.close}"
+        />
+      }
+    }
+  </mat-dialog-actions>
+</ng-template>
