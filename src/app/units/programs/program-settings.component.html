@@ -1,0 +1,147 @@
+<div class="mx-auto max-w-4xl space-y-6 px-4 pb-12" [attr.aria-busy]="busy">
+  @if (error) {
+    <div class="rounded-lg bg-red-50 p-4 text-red-900" role="alert">
+      {{ error }}
+      @if (!program) {
+        <button mat-button (click)="load()">Retry</button>
+      }
+    </div>
+  }
+  @if (program; as settings) {
+    @if (settings.parent; as parent) {
+      <h3>Linked to {{ parent.code }} · {{ parent.name }}</h3>
+      <p>
+        Shared tasks, staff, tutorials and groups are managed in the Program. You can choose the
+        feedback stream and prerequisites for inherited tasks here.
+      </p>
+      <a mat-stroked-button [routerLink]="['/units', parent.id, 'admin', 'program']"
+        >Open Program settings</a
+      >
+    } @else if (settings.definition; as definition) {
+      <section class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3>{{ definition.name }}</h3>
+          <p>
+            Program for the semester starting {{ unit.startDate | date: 'd MMM y' }}. Roll this Unit
+            over first next semester, then roll over the children to the same teaching period or
+            start date. Keep shared task abbreviations unchanged until rollover is complete.
+          </p>
+        </div>
+        <a mat-stroked-button [routerLink]="['/units', unit.id, 'tasks', 'inbox']">Program inbox</a>
+      </section>
+      <section>
+        <h4>Linked Units</h4>
+        <p>
+          Changes to shared tasks, staff, tutorials and groups apply to every linked Unit. Students
+          submit work in their own Unit.
+        </p>
+        @for (child of settings.children; track child.id) {
+          <div class="flex flex-wrap items-center gap-2 border-b border-gray-200 py-3">
+            <a class="grow font-medium" [routerLink]="['/units', child.id, 'admin', 'details']"
+              >{{ child.code }} · {{ child.name }}</a
+            >
+            @if (confirmUnlink === child.id) {
+              <p class="basis-full">
+                Unlinking stops updates and removes this Unit from the Program inbox. Staff keep
+                access, and all materials, assignments and submissions stay in the Unit.
+              </p>
+              <button mat-button [disabled]="busy" (click)="confirmUnlink = undefined">
+                Cancel
+              </button>
+              <button color="warn" mat-flat-button [disabled]="busy" (click)="unlink(child.id)">
+                Confirm unlink
+              </button>
+            } @else {
+              <button mat-button [disabled]="busy" (click)="confirmUnlink = child.id">
+                Unlink
+              </button>
+            }
+          </div>
+        } @empty {
+          <p class="text-gray-500">No linked Units yet.</p>
+        }
+        <div class="mt-4 flex flex-wrap items-center gap-3">
+          <mat-form-field appearance="outline" class="min-w-64 grow" subscriptSizing="dynamic">
+            <mat-label>Choose a Unit you convene</mat-label>
+            <mat-select [disabled]="busy" [(ngModel)]="childId">
+              @for (candidate of settings.available; track candidate.id) {
+                <mat-option [value]="candidate.id"
+                  >{{ candidate.code }} · {{ candidate.name }} ({{
+                    candidate.start_date | date: 'MMM y'
+                  }})</mat-option
+                >
+              }
+            </mat-select>
+          </mat-form-field>
+          <button mat-flat-button [disabled]="!childId || busy" (click)="link()">Link Unit</button>
+        </div>
+      </section>
+      <section>
+        <h4>Group enrolment rules</h4>
+        <p>
+          Save a rule to restore the most recent group when a student returns, even after a break.
+          For a stage change, choose a starting group and a progression. You can correct placements
+          in the child Unit.
+        </p>
+        @for (rule of settings.rules; track rule.id) {
+          <div class="mb-4 rounded-xl border border-gray-200 p-4">
+            <h5>{{ rule.name }} · {{ rule.enabled ? 'Restore on enrolment' : 'No rule yet' }}</h5>
+            @if (rule.unassigned?.length) {
+              <p class="mb-3 text-sm">
+                Students without a group
+                @for (child of rule.unassigned; track child.id) {
+                  <a class="ml-3" [routerLink]="['/units', child.id, 'admin', 'groups']">
+                    {{ child.code }} ({{ child.count }})
+                  </a>
+                }
+              </p>
+            }
+            <div class="flex flex-wrap items-center gap-3">
+              @for (
+                field of ['initial_group_id', 'advance_from_id', 'advance_to_id'];
+                track field
+              ) {
+                <mat-form-field
+                  appearance="outline"
+                  class="min-w-40 flex-1"
+                  subscriptSizing="dynamic"
+                >
+                  <mat-label>{{
+                    $index === 0 ? 'New students' : $index === 1 ? 'Progress from' : 'Progress to'
+                  }}</mat-label>
+                  <mat-select [disabled]="busy" [(ngModel)]="rule[field]">
+                    <mat-option [value]="null">None</mat-option>
+                    @for (group of rule.groups; track group.id) {
+                      <mat-option [value]="group.id">{{ group.name }}</mat-option>
+                    }
+                  </mat-select>
+                </mat-form-field>
+              }
+              <button
+                mat-stroked-button
+                [disabled]="
+                  busy || !rule.groups.length || !!rule.advance_from_id !== !!rule.advance_to_id
+                "
+                (click)="saveRule(rule)"
+              >
+                Save rule
+              </button>
+            </div>
+          </div>
+        } @empty {
+          <p>Create group sets and groups in the Groups tab to configure enrolment.</p>
+        }
+      </section>
+    } @else {
+      <h3>Set up a Program</h3>
+      <p>
+        Use {{ unit.code }} as the parent Unit for this semester. Define common tasks, groups,
+        tutorials and staff here, then link the Units where students enrol. To make this Unit a
+        child instead, link it from the parent’s Program tab.
+      </p>
+      <button mat-flat-button [disabled]="busy" (click)="start()">Make this Unit a Program</button>
+    }
+  } @else if (busy) {
+    <p role="status">Loading Program settings…</p>
+  }
+</div>

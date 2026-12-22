@@ -129,8 +129,14 @@
               <th *matHeaderCellDef mat-header-cell>Actions</th>
               <td *matCellDef="let groupSet" mat-cell>
                 <div class="flex gap-1">
+                  @let readOnly = unit.inherits('GroupSet', groupSet.id);
                   @if (editingGroupSetId === groupSet.id) {
-                    <button color="primary" mat-button (click)="saveGroupSet(groupSet)">
+                    <button
+                      color="primary"
+                      mat-button
+                      [disabled]="readOnly"
+                      (click)="saveGroupSet(groupSet)"
+                    >
                       <mat-icon>save</mat-icon>
                       Save
                     </button>
@@ -139,19 +145,25 @@
                       Cancel
                     </button>
                   } @else {
-                    <button mat-button (click)="startEditGroupSet(groupSet)">
+                    <button mat-button [disabled]="readOnly" (click)="startEditGroupSet(groupSet)">
                       <mat-icon>edit</mat-icon>
                       Edit
                     </button>
                     <button
                       mat-button
                       [color]="groupSet.locked ? 'accent' : 'primary'"
+                      [disabled]="readOnly"
                       (click)="toggleLocked(groupSet)"
                     >
                       <mat-icon>{{ groupSet.locked ? 'lock' : 'lock_open' }}</mat-icon>
                       {{ groupSet.locked ? 'Unlock' : 'Lock' }}
                     </button>
-                    <button color="warn" mat-button (click)="removeGroupSet(groupSet)">
+                    <button
+                      color="warn"
+                      mat-button
+                      [disabled]="readOnly"
+                      (click)="removeGroupSet(groupSet)"
+                    >
                       <mat-icon>delete</mat-icon>
                       Delete
                     </button>
@@ -204,6 +216,7 @@
           [showGroupSetSelector]="false"
           [unit]="unit"
           [unitRole]="unitRole"
+          (selectedGroupSetChange)="selectGroupSet($event)"
         >
         </f-group-set-manager>
       </div>
@@ -235,6 +248,7 @@
           <mat-card-footer class="px-2.5 pb-2.5">
             <f-file-uploader
               [asButton]="true"
+              [disabled]="unit.inherits('GroupSet', selectedGroupSet.id)"
               [files]="groupCSV"
               [isUploading]="isGroupCSVUploading"
               [onComplete]="onGroupCSVComplete.bind(this)"

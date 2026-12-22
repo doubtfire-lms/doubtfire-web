@@ -88,6 +88,13 @@ describe('FileUploaderComponent', () => {
     vi.useRealTimers();
   });
 
+  it('blocks queued uploads while disabled', () => {
+    component.disabled = true;
+    component.initiateUploadInternal();
+    httpMock.expectNone(component.url);
+    expect(component.isUploading).toBe(false);
+  });
+
   it('refreshes and retries an upload rejected with 419', () => {
     const onSuccess = vi.fn();
     component.onSuccess = onSuccess;

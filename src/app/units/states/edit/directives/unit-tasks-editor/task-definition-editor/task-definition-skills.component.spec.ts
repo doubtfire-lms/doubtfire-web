@@ -49,6 +49,23 @@ describe('TaskDefinitionSkillsComponent', () => {
     fixture.detectChanges();
   }
 
+  it('keeps the skill picker visible and disabled on Program tasks', async () => {
+    fixture.componentRef.setInput('taskDefinition', {
+      id: 1,
+      unit: {id: 42},
+      inheritedFromProgram: true,
+      uploadRequirements: [{key: 'file0', name: 'Report', type: 'document'}],
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement;
+    expect(root.querySelector('f-skill-level-picker input').disabled).toBe(true);
+    expect(root.querySelector('f-setting-toggle [role="switch"]').disabled).toBe(true);
+    component.saveMappings();
+    expect(saveTaskMappings).not.toHaveBeenCalled();
+  });
+
   it('saves mappings on the learning module and leaves student claims to teaching units', () => {
     fixture.componentRef.setInput('taskDefinition', {id: 1, unit: {id: 7, learningModule: true}});
     fixture.detectChanges();

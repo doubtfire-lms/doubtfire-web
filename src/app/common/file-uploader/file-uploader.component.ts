@@ -117,6 +117,7 @@ export class FileUploaderComponent implements OnInit, OnChanges {
   @Input() isReady: boolean;
   @Input() showName: boolean = true;
   @Input() asButton: boolean = false;
+  @Input() disabled = false;
   @Input() singleDropZone: boolean = false;
   @Input() showUploadButton: boolean = true;
   @Input() resetAfterUpload: boolean = true;
@@ -166,6 +167,14 @@ export class FileUploaderComponent implements OnInit, OnChanges {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (
+      changes['disabled'] &&
+      this.disabled &&
+      !this.isUploading &&
+      !changes['disabled'].firstChange
+    ) {
+      this.resetUploader();
+    }
     if (changes['files']) {
       this.createUploadZones(changes.files.currentValue);
       this.updateReadyState(this.readyToUpload());
@@ -207,6 +216,9 @@ export class FileUploaderComponent implements OnInit, OnChanges {
   }
 
   private setUploadFile(upload: UploadZone, file: File) {
+    if (this.disabled) {
+      return;
+    }
     if (this.maxFileSize && file.size > this.maxFileSize) {
       upload.model = null;
       upload.display.tooLarge = true;
@@ -271,7 +283,7 @@ export class FileUploaderComponent implements OnInit, OnChanges {
   }
 
   initiateUploadInternal() {
-    if (!this.readyToUpload()) {
+    if (this.disabled || !this.readyToUpload()) {
       return;
     }
     if (this.onBeforeUpload) {

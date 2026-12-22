@@ -1,9 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  EventEmitter,
   Input,
   OnChanges,
   OnInit,
+  Output,
   SimpleChanges,
 } from '@angular/core';
 import {FormControl} from '@angular/forms';
@@ -23,6 +25,7 @@ export class GroupSetManagerComponent implements OnInit, OnChanges {
   @Input() project: Project;
   @Input() unit: Unit;
   @Input() selectedGroupSet: GroupSet;
+  @Output() readonly selectedGroupSetChange: EventEmitter<GroupSet> = new EventEmitter();
   @Input() showGroupSetSelector: boolean;
   @Input() unitRole: UnitRole;
 
@@ -50,17 +53,23 @@ export class GroupSetManagerComponent implements OnInit, OnChanges {
     // Groups belong to a group set within a unit, so a selected group cannot outlive
     // a change to either of them.
     if (changes['unit'] || changes['selectedGroupSet']) {
-      // A rename in progress has already been applied to the cached group, so put it back
-      // before letting go of it.
-      if (this.editingGroupName && this.selectedGroup) {
-        this.selectedGroup.name = this.originalGroupName;
-      }
-
-      this.selectedGroup = null;
-      this.projects = [];
-      this.editingGroupName = false;
-      this.control.setValue('');
+      this.clearSelectedGroup();
     }
+  }
+
+  selectGroupSet(groupSet: GroupSet): void {
+    this.clearSelectedGroup();
+    this.selectedGroupSet = groupSet;
+    this.selectedGroupSetChange.emit(groupSet);
+  }
+
+  private clearSelectedGroup(): void {
+    if (this.editingGroupName && this.selectedGroup) {
+      this.stopEditinGroupName();
+    }
+    this.selectedGroup = null;
+    this.projects = [];
+    this.control.setValue('');
   }
 
   get groupSelectHandler() {

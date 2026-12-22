@@ -44,7 +44,9 @@
   <div class="my-2 flex w-full flex-wrap items-center justify-end gap-2">
     @if (!unit.learningModule) {
       <button mat-raised-button (click)="manageDueDates = !manageDueDates">Manage Due Dates</button>
-      <button mat-stroked-button (click)="openModuleTaskPicker()">Add Module Task</button>
+      @if (!unit.programDefinitionId) {
+        <button mat-stroked-button (click)="openModuleTaskPicker()">Add Module Task</button>
+      }
     }
     <button color="primary" mat-raised-button (click)="createTaskDefinition()">Add Task</button>
   </div>
@@ -144,6 +146,7 @@
                           <button
                             color="primary"
                             mat-button
+                            [disabled]="td.inheritedFromProgram"
                             (click)="clearMinimumGradeDateOverride(td)"
                           >
                             Use default dates
@@ -164,6 +167,7 @@
                         <input
                           matInput
                           placeholder="Select date"
+                          [disabled]="td.inheritedFromProgram"
                           [matDatepicker]="dpStart"
                           [ngClass]="{
                             'fallback-date': isFallbackStartDate(td, grade),
@@ -189,6 +193,7 @@
                         <input
                           matInput
                           placeholder="Select date"
+                          [disabled]="td.inheritedFromProgram"
                           [matDatepicker]="dpTarget"
                           [ngClass]="{
                             'fallback-date': isFallbackTargetDate(td, grade),
@@ -217,6 +222,7 @@
                           <input
                             matInput
                             placeholder="Select date"
+                            [disabled]="td.inheritedFromProgram"
                             [matDatepicker]="dpDeadline"
                             [ngModel]="td.dueDate"
                             (ngModelChange)="setFeedbackDeadline(td, $event)"
@@ -243,6 +249,7 @@
                         <mat-form-field appearance="outline" class="w-[150px] shrink-0">
                           <mat-label> Start Week </mat-label>
                           <mat-select
+                            [disabled]="td.inheritedFromProgram"
                             [ngModel]="weekOf(getGradeStartDate(td, grade))"
                             (ngModelChange)="
                               setGradeStartWeekDay(
@@ -261,6 +268,7 @@
                         <mat-form-field appearance="outline" class="min-w-0 flex-1">
                           <mat-label> Day </mat-label>
                           <mat-select
+                            [disabled]="td.inheritedFromProgram"
                             [ngModel]="dayOf(getGradeStartDate(td, grade))"
                             (ngModelChange)="
                               setGradeStartWeekDay(
@@ -290,6 +298,7 @@
                         <mat-form-field appearance="outline" class="w-[150px] shrink-0">
                           <mat-label> Target Week </mat-label>
                           <mat-select
+                            [disabled]="td.inheritedFromProgram"
                             [ngModel]="weekOf(getGradeDueDate(td, grade))"
                             (ngModelChange)="
                               setGradeDueWeekDay(
@@ -311,6 +320,7 @@
                         <mat-form-field appearance="outline" class="min-w-0 flex-1">
                           <mat-label> Day </mat-label>
                           <mat-select
+                            [disabled]="td.inheritedFromProgram"
                             [ngModel]="dayOf(getGradeDueDate(td, grade))"
                             (ngModelChange)="
                               setGradeDueWeekDay(
@@ -335,6 +345,7 @@
                           <mat-form-field appearance="outline" class="w-[150px] shrink-0">
                             <mat-label> Deadline Week </mat-label>
                             <mat-select
+                              [disabled]="td.inheritedFromProgram"
                               [ngModel]="weekOf(td.dueDate)"
                               (ngModelChange)="
                                 setFeedbackDeadlineWeekDay(td, $event, dayOf(td.dueDate))
@@ -348,6 +359,7 @@
                           <mat-form-field appearance="outline" class="min-w-0 flex-1">
                             <mat-label> Day </mat-label>
                             <mat-select
+                              [disabled]="td.inheritedFromProgram"
                               [ngModel]="dayOf(td.dueDate)"
                               (ngModelChange)="
                                 setFeedbackDeadlineWeekDay(td, weekOf(td.dueDate), $event)
@@ -468,6 +480,9 @@
                           @if (!unit.learningModule) {
                             <div class="mb-0 text-[12px]">
                               {{ gradeNames[taskDefinition.targetGrade] }} Task
+                              @if (taskDefinition.inheritedFromProgram) {
+                                · Program
+                              }
                             </div>
                           }
                         </div>
@@ -491,6 +506,7 @@
                             aria-label="Delete task definition"
                             color="warn"
                             mat-icon-button
+                            [disabled]="taskDefinition.inheritedFromProgram"
                             (click)="deleteTaskDefinition(taskDefinition)"
                           >
                             <mat-icon>delete</mat-icon>

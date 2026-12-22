@@ -108,7 +108,13 @@ export class TaskDefinitionSkillsComponent implements OnChanges, OnDestroy {
 
   saveMappings(): void {
     const editor = this.editor;
-    if (!editor || this.inherited || this.saving || editor.taskId !== this.taskDefinition?.id) {
+    if (
+      !editor ||
+      this.inherited ||
+      this.taskDefinition?.inheritedFromProgram ||
+      this.saving ||
+      editor.taskId !== this.taskDefinition?.id
+    ) {
       return;
     }
     editor.error = '';

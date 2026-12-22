@@ -41,6 +41,11 @@
       </div>
     } @else {
       @switch (currentTab.routeSegment) {
+        @case ('program') {
+          @if (unit) {
+            <f-program-settings [unit]="unit" />
+          }
+        }
         @case ('details') {
           @if (unit) {
             <div class="mx-auto max-w-[90vw]">

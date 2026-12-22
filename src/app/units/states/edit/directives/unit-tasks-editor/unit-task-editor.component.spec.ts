@@ -38,6 +38,7 @@ describe('Manage Due Dates', () => {
       {} as never,
       {} as never,
     );
+    unit.inheritedRecords = {};
     unit.allowFlexibleDates = true;
     editor.unit = unit;
     task = new TaskDefinition(unit);
@@ -54,6 +55,14 @@ describe('Manage Due Dates', () => {
       service.mapping,
     );
     task.setOriginalSaveData(service.mapping);
+  });
+
+  it('leaves inherited dates untouched when a bulk edit is attempted', () => {
+    unit.inheritedRecords = {TaskDefinition: [task.id]};
+    const deadline = task.dueDate;
+    editor.setFeedbackDeadline(task, new Date(2027, 2, 28));
+    expect(task.dueDate).toEqual(deadline);
+    expect(put).not.toHaveBeenCalled();
   });
 
   it('saves a deadline despite an incomplete resource draft and preserves unrelated edits', () => {

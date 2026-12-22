@@ -1,7 +1,13 @@
 <mat-card>
   <mat-card-content>
     @if (!showUploader) {
-      <button class="w-full" color="primary" mat-raised-button (click)="showUploader = true">
+      <button
+        class="w-full"
+        color="primary"
+        mat-raised-button
+        [disabled]="disabled"
+        (click)="showUploader = true"
+      >
         <mat-icon>upload</mat-icon>
         Begin Upload
       </button>
@@ -26,6 +32,7 @@
               <button
                 class="file-drop-zone min-h-[250px] w-full"
                 type="button"
+                [disabled]="disabled"
                 (click)="fileInput.click()"
                 (dragleave)="onDragLeave($event)"
                 (dragover)="onDragOver($event)"
@@ -74,6 +81,7 @@
                 class="file-input"
                 type="file"
                 [accept]="upload.accept"
+                [disabled]="disabled"
                 (change)="onFileSelected($event, upload)"
               />
             </div>
@@ -119,7 +127,12 @@
     @if (showUploader && !isUploading) {
       <div>
         @if (showUploadButton && readyToUpload() && uploadingInfo === null) {
-          <button color="primary" mat-raised-button (click)="initiateUploadInternal()">
+          <button
+            color="primary"
+            mat-raised-button
+            [disabled]="disabled"
+            (click)="initiateUploadInternal()"
+          >
             <mat-icon>upload</mat-icon>
             Start Upload
           </button>
@@ -168,7 +181,12 @@
               <p><strong>Error Message:</strong> {{ uploadingInfo.error }}</p>
 
               <div class="flex gap-3">
-                <button color="primary" mat-button (click)="initiateUploadInternal()">
+                <button
+                  color="primary"
+                  mat-button
+                  [disabled]="disabled"
+                  (click)="initiateUploadInternal()"
+                >
                   Retry Upload
                 </button>
                 <button mat-button (click)="onClickFailureCancel()">Cancel</button>

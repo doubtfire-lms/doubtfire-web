@@ -36,6 +36,7 @@ import {CsvUploadModalService} from '../modals/csv-upload-modal/csv-upload-modal
 })
 export class FeedbackTemplateEditorComponent implements OnChanges, AfterViewInit {
   @Input() context?: TaskDefinition | Unit;
+  @Input() readOnly = false;
   @Input() selectedOutcome: LearningOutcome;
 
   @ViewChild('templateTable', {static: false}) templateTable: MatTable<FeedbackTemplate>;

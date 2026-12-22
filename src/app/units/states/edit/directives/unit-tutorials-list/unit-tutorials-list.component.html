@@ -2,7 +2,8 @@
   <div class="header">
     @if (stream) {
       <div>
-        @if (!streamDraft) {
+        @let readOnly = unit.inherits('TutorialStream', stream.id);
+        @if (!streamDraft || readOnly) {
           <div>
             <h4>{{ stream.name }} - {{ stream.abbreviation }}</h4>
             @if (stream.category === 'timetable' || stream.category === 'feedback') {
@@ -17,7 +18,7 @@
                 {{ stream.category | titlecase }}
               </span>
             }
-            <button mat-icon-button (click)="editStream()">
+            <button mat-icon-button [disabled]="readOnly" (click)="editStream()">
               <mat-icon>edit</mat-icon>
             </button>
           </div>
@@ -146,7 +147,11 @@
       <th *matHeaderCellDef mat-header-cell></th>
       <td *matCellDef="let tutorial" mat-cell>
         <div class="right mr-3">
-          <button mat-icon-button (click)="editTutorial(tutorial)">
+          <button
+            mat-icon-button
+            [disabled]="unit.inherits('Tutorial', tutorial.id)"
+            (click)="editTutorial(tutorial)"
+          >
             <mat-icon>edit</mat-icon>
           </button>
         </div>

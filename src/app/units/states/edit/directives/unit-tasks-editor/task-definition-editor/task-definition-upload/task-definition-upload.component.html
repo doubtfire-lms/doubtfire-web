@@ -37,7 +37,7 @@
   <ng-container matColumnDef="tii-check" sticky>
     <th *matHeaderCellDef mat-header-cell style="width: 20%">Check Similarity</th>
     <td *matCellDef="let upreq" mat-cell style="width: 20%">
-      @if (upreq.type === 'document' && (tiiEnabled() || readOnly)) {
+      @if (upreq.type === 'document' && (tiiEnabled() || taskDefinition.moduleTaskDefinitionId)) {
         <mat-slide-toggle [disabled]="readOnly" [(ngModel)]="upreq.tiiCheck"
           >TurnItIn</mat-slide-toggle
         >
@@ -54,7 +54,11 @@
   <ng-container matColumnDef="flag-pct" sticky>
     <th *matHeaderCellDef mat-header-cell style="width: 20%">Flag At</th>
     <td *matCellDef="let upreq" mat-cell style="width: 20%">
-      @if (upreq.type === 'document' && upreq.tiiCheck && (tiiEnabled() || readOnly)) {
+      @if (
+        upreq.type === 'document' &&
+        upreq.tiiCheck &&
+        (tiiEnabled() || taskDefinition.moduleTaskDefinitionId)
+      ) {
         <mat-form-field appearance="outline" style="width: 7em">
           <input matInput type="number" [disabled]="readOnly" [(ngModel)]="upreq.tiiPct" />
           <span matTextSuffix>&nbsp;%</span>

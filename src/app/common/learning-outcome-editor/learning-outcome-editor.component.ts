@@ -48,6 +48,7 @@ import {NestedCsvDownloadModalService} from './nested-csv-download-modal/nested-
 })
 export class LearningOutcomeEditorComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input() context?: TaskDefinition | Unit;
+  @Input() readOnly = false;
 
   @ViewChild('outcomeTable', {static: false}) outcomeTable: MatTable<LearningOutcome>;
   @ViewChild(MatSort, {static: false}) outcomeSort: MatSort;
@@ -92,6 +93,7 @@ export class LearningOutcomeEditorComponent implements OnChanges, AfterViewInit,
     effect(() => {
       const linkedOutcomes = this.selectedConnectedOutcomes().map((outcome) => outcome.id);
       if (
+        !this.readOnly &&
         this.selectedOutcome &&
         !this.sameIds(linkedOutcomes, this.selectedOutcome.linkedOutcomeIds)
       ) {
