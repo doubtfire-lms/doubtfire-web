@@ -11,7 +11,7 @@
       [disabled]="reminders.isJoining(room)"
       (click)="reminders.open(room)"
     >
-      Enter room
+      {{ room.checkedIn ? 'Return to room' : 'Enter room' }}
     </button>
   </section>
 }

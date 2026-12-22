@@ -4,6 +4,7 @@ import {HttpTestingController, provideHttpClientTesting} from '@angular/common/h
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {ActivatedRoute, convertToParamMap, provideRouter} from '@angular/router';
 import {of} from 'rxjs';
+import {TutorialRemindersService} from 'src/app/common/tutorial-timetable/tutorial-reminders.service';
 import API_URL from 'src/app/config/constants/apiUrl';
 import {TutorialRoomComponent} from './tutorial-room.component';
 
@@ -11,6 +12,7 @@ describe('TutorialRoomComponent', () => {
   const path = `${API_URL}/projects/9/tutorials/17/session`;
   const tutorial = {id: 17, abbreviation: 'LAB01', displayLocation: 'G01'};
   const project = {id: 9, unit: {code: 'FIT1000', tutorialFromId: () => tutorial}};
+  const refresh = vi.fn();
   const waiting = {
     status: 'waiting',
     starts_at: '2026-12-07T10:00:00Z',
@@ -21,17 +23,30 @@ describe('TutorialRoomComponent', () => {
   };
   const ready = {...waiting, status: 'ready', can_check_in: true};
   const table = {id: 3, label: 'A1'};
+  const checkedIn = {
+    ...waiting,
+    status: 'checked_in',
+    current_table: table,
+    current_visit_id: 8,
+    checked_in_at: '2026-12-07T10:04:00Z',
+    can_change_table: true,
+  };
   let fixture: ComponentFixture<TutorialRoomComponent>;
   let http: HttpTestingController;
   let page: HTMLElement;
 
   beforeEach(async () => {
+    vi.clearAllMocks();
     await TestBed.configureTestingModule({
       imports: [TutorialRoomComponent],
       providers: [
         provideRouter([]),
         provideHttpClient(withXhr()),
         provideHttpClientTesting(),
+        {
+          provide: TutorialRemindersService,
+          useValue: {rooms: () => [{tutorial: {id: 17, projectId: 9}}], refresh},
+        },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -61,7 +76,9 @@ describe('TutorialRoomComponent', () => {
   }
 
   function clickButton(label: string): void {
-    const button = page.querySelector('button');
+    const button = Array.from(page.querySelectorAll('button')).find((item) =>
+      item.textContent.includes(label),
+    );
     expect(button?.textContent).toContain(label);
     button?.click();
     fixture.detectChanges();
@@ -102,6 +119,32 @@ describe('TutorialRoomComponent', () => {
     fixture.detectChanges();
     expect(page.textContent).toContain("You're checked in");
     expect(page.textContent).toContain('Table A1');
+    expect(page.querySelector('input')).toBeNull();
+  });
+
+  it('restores the checked-in room at the allocated table', () => {
+    render({...checkedIn, allocated_table: table, can_change_table: false});
+    expect(page.textContent).toContain('In session');
+    expect(page.textContent).toContain('Checked in at');
+    expect(page.textContent).not.toContain('Change table');
+    expect(page.textContent).toContain('Table A1');
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('uses the current visit to change tables and shows the new table', async () => {
+    render(checkedIn);
+    clickButton('Change table');
+    await enterLabel('B2');
+    clickButton('Confirm table change');
+    const request = http.expectOne(`${path}/check_in`);
+    expect(request.request.body).toEqual({
+      table_label: 'B2',
+      expected_table_id: null,
+      expected_visit_id: 8,
+    });
+    request.flush({...checkedIn, current_table: {id: 4, label: 'B2'}, current_visit_id: 9});
+    fixture.detectChanges();
+    expect(page.textContent).toContain('Table B2');
     expect(page.querySelector('input')).toBeNull();
   });
 

@@ -36,7 +36,7 @@ export class TutorialRemindersService {
   private readonly users = inject(UserService);
   private readonly state = inject(GlobalStateService);
   private readonly router = inject(Router);
-  private readonly readChanged: Subject<void> = new Subject();
+  private readonly refreshRequested: Subject<void> = new Subject();
   private readKeys: string[] = [];
 
   private readonly feed = toSignal(
@@ -106,7 +106,7 @@ export class TutorialRemindersService {
     const visibility = fromEvent(document, 'visibilitychange');
     const changes = projectId
       ? visibility
-      : merge(visibility, this.readChanged, this.notifications.tutorialRemindersChanged$);
+      : merge(visibility, this.refreshRequested, this.notifications.tutorialRemindersChanged$);
     const request = defer(() =>
       this.notifications.getTutorialReminders(projectId ? [] : this.readKeys, projectId),
     ).pipe(catchError(() => of(EMPTY_REMINDERS)));
@@ -169,6 +169,10 @@ export class TutorialRemindersService {
     } catch {
       // Keep the in-memory read state if browser storage is unavailable.
     }
-    this.readChanged.next();
+    this.refresh();
+  }
+
+  refresh(): void {
+    this.refreshRequested.next();
   }
 }

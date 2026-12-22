@@ -65,32 +65,17 @@
               @if (page.session.checked_in_at) {
                 <p>Checked in at {{ page.session.checked_in_at | date: 'h:mm a' }} (local time)</p>
               }
+              @if (page.session.can_change_table && page.session.allocated_table) {
+                <p>
+                  Your tutor has allocated you to Table {{ page.session.allocated_table.label }}.
+                </p>
+              }
               @if (changingTable()) {
-                @if (page.session.allocated_table; as assigned) {
-                  <p>Enter your allocated table label to move to Table {{ assigned.label }}.</p>
-                } @else {
-                  <p>Enter the label displayed on your new table.</p>
-                }
-              } @else {
-                <div class="my-4 flex flex-wrap justify-center gap-2">
-                  <button
-                    color="primary"
-                    mat-flat-button
-                    type="button"
-                    (click)="qr.showStudentQr(page.unit.id, page.student.username)"
-                  >
-                    <mat-icon>qr_code</mat-icon>
-                    Show QR code
-                  </button>
-                  @if (
-                    page.session.current_visit_id &&
-                    page.session.allocated_table?.id !== page.session.current_table?.id
-                  ) {
-                    <button mat-stroked-button type="button" (click)="setChangingTable(true)">
-                      Change table
-                    </button>
-                  }
-                </div>
+                <p>Enter the label displayed on your new table.</p>
+              } @else if (page.session.can_change_table) {
+                <button mat-stroked-button type="button" (click)="setChangingTable(true)">
+                  Change table
+                </button>
               }
             }
             @case ('ended') {
@@ -101,7 +86,7 @@
         @if (checkInError() && page.session.status !== 'ended') {
           <p class="mt-3 text-sm text-red-700" role="alert">{{ checkInError() }}</p>
         }
-        @if (page.session.can_check_in || changingTable()) {
+        @if ((page.session.status === 'ready' && page.session.can_check_in) || changingTable()) {
           <form class="mt-5 flex flex-col gap-3" (ngSubmit)="confirm.next(page.session)">
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>Table number or label</mat-label>

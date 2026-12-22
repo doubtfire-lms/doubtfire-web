@@ -176,6 +176,17 @@ describe('TutorialRemindersService', () => {
     expect(fixture.nativeElement.textContent).not.toContain(staffRoom.message);
   });
 
+  it('offers a return to the room for a checked-in student', () => {
+    getTutorialReminders.mockReturnValueOnce(
+      of({...response, reminders: [{...studentRoom, checkedIn: true}]}),
+    );
+    const fixture = TestBed.createComponent(TutorialBannerComponent);
+    fixture.componentRef.setInput('projectId', 9);
+    fixture.componentRef.setInput('studentId', user.id);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Return to room');
+  });
+
   it('keeps student previews separate from the signed-in user’s badge', () => {
     const fixture = TestBed.createComponent(TutorialBannerComponent);
     fixture.componentRef.setInput('projectId', 9);

@@ -25,6 +25,7 @@ export interface TutorialReminder {
   key: string;
   message: string;
   allocationChange?: {id: string; tableLabel: string | null};
+  checkedIn?: boolean;
   destination: {type: 'tutorial_session'} | {type: 'project_tutorials'; path: string};
   tutorial: {
     id: number;

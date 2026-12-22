@@ -19,6 +19,7 @@ import {
   of,
   startWith,
   switchMap,
+  tap,
   throwError,
   timeout,
 } from 'rxjs';
@@ -27,6 +28,7 @@ import {
   StudentTutorialSession,
   StudentTutorialSessionService,
 } from 'src/app/api/services/student-tutorial-session.service';
+import {TutorialRemindersService} from 'src/app/common/tutorial-timetable/tutorial-reminders.service';
 
 @Component({
   selector: 'f-tutorial-room',
@@ -47,6 +49,8 @@ import {
 export class TutorialRoomComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly sessions = inject(StudentTutorialSessionService);
+  private readonly reminders = inject(TutorialRemindersService);
+  readonly changingTable = signal(false);
   readonly refresh: Subject<void> = new Subject();
   readonly confirm: Subject<StudentTutorialSession> = new Subject();
   readonly submitting = signal(false);
@@ -61,8 +65,7 @@ export class TutorialRoomComponent {
     this.refresh.pipe(startWith(undefined)),
   ]).pipe(
     switchMap(([data, params]) => {
-      this.tableLabel = '';
-      this.checkInError.set('');
+      this.setChangingTable(false);
       const project = data.project as Project;
       const tutorial = project.unit.tutorialFromId(Number(params.get('tutorialId')));
       if (!tutorial) {
@@ -77,6 +80,14 @@ export class TutorialRoomComponent {
             startWith(session),
           ),
         ),
+        tap((session) => {
+          const room = this.reminders
+            .rooms()
+            .find(({tutorial: item}) => item.projectId === project.id && item.id === tutorial.id);
+          if (room && !!room.checkedIn !== (session.status === 'checked_in')) {
+            this.reminders.refresh();
+          }
+        }),
         map((session) => ({unit: project.unit, tutorial, session})),
         catchError((error: HttpErrorResponse) => {
           if ([401, 403, 419].includes(error.status)) {
@@ -89,22 +100,37 @@ export class TutorialRoomComponent {
     }),
   );
 
+  setChangingTable(changing: boolean): void {
+    this.changingTable.set(changing);
+    this.tableLabel = '';
+    this.checkInError.set('');
+  }
+
   private checkIn(projectId: number, tutorialId: number, session: StudentTutorialSession) {
     const label = this.tableLabel.trim();
-    if (!label || !session.can_check_in) {
+    const visitId = this.changingTable() ? session.current_visit_id : undefined;
+    if (!label || (!session.can_check_in && !visitId)) {
       return EMPTY;
     }
 
     const expectedTableId = session.allocated_table?.id ?? null;
     this.submitting.set(true);
     this.checkInError.set('');
-    return this.sessions.checkIn(projectId, tutorialId, label, expectedTableId).pipe(
+    return this.sessions.checkIn(projectId, tutorialId, label, expectedTableId, visitId).pipe(
       timeout(15_000),
+      tap(() => this.setChangingTable(false)),
       catchError((error: HttpErrorResponse) => {
         if ([401, 403, 419].includes(error.status)) {
           return throwError(() => error);
         }
         const updated = error.error?.session as StudentTutorialSession | undefined;
+        if (
+          visitId &&
+          updated &&
+          (!updated.can_change_table || updated.current_visit_id !== visitId)
+        ) {
+          this.setChangingTable(false);
+        }
         if (updated && (updated.allocated_table?.id ?? null) !== expectedTableId) {
           this.tableLabel = '';
         }

@@ -14,9 +14,12 @@ export interface StudentTutorialSession {
   starts_at: string | null;
   ends_at: string | null;
   can_check_in: boolean;
+  can_change_table: boolean;
   check_in_error?: string;
   allocated_table: StudentTable | null;
   current_table: StudentTable | null;
+  current_visit_id: number | null;
+  checked_in_at: string | null;
 }
 
 @Injectable({providedIn: 'root'})
@@ -37,11 +40,16 @@ export class StudentTutorialSessionService {
     tutorialId: number,
     label: string,
     expectedTableId: number | null,
+    expectedVisitId?: number,
   ): Observable<StudentTutorialSession> {
     const context = new HttpContext().set(PRESERVE_HTTP_ERROR, true);
     return this.http.post<StudentTutorialSession>(
       `${this.sessionUrl(projectId, tutorialId)}/check_in`,
-      {table_label: label, expected_table_id: expectedTableId},
+      {
+        table_label: label,
+        expected_table_id: expectedTableId,
+        ...(expectedVisitId != null && {expected_visit_id: expectedVisitId}),
+      },
       {context},
     );
   }
