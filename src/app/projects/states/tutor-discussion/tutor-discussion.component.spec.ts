@@ -183,15 +183,20 @@ describe('TutorDiscussionComponent', () => {
     expect(fetchComments).toHaveBeenCalledWith(task, false);
   });
 
-  it('requests attendance recording after a QR scan', () => {
+  it('requests attendance once when the scanner reads the same student QR twice while loading', () => {
     vi.useFakeTimers();
     const getStudentTasks = vi
       .spyOn(component, 'getStudentTasks')
       .mockImplementation(() => undefined);
 
-    (component as unknown as {changeProject: () => void}).changeProject();
+    const scanner = component as unknown as {decodeQrCode: (data: string) => void};
+    const qr = 'https://example.test/tutor-discussion?unitId=2&username=student&time=1784541600';
+    component.scanningQr = true;
+    scanner.decodeQrCode(qr);
+    scanner.decodeQrCode(qr);
     vi.runAllTimers();
 
+    expect(getStudentTasks).toHaveBeenCalledTimes(1);
     expect(getStudentTasks).toHaveBeenCalledWith(true);
   });
 
