@@ -45,7 +45,7 @@ export class UnitStudentsEditorComponent implements OnInit, AfterViewInit, OnDes
 
   columns: string[] = [
     'username',
-    'firstName',
+    'preferredName',
     'lastName',
     'email',
     'campus',
@@ -144,8 +144,8 @@ export class UnitStudentsEditorComponent implements OnInit, AfterViewInit, OnDes
       switch (sort.active) {
         case 'username':
           return this.sortCompare(a.student.username, b.student.username, isAsc);
-        case 'firstName':
-          return this.sortCompare(a.student.firstName, b.student.firstName, isAsc);
+        case 'preferredName':
+          return this.sortCompare(a.student.preferredName, b.student.preferredName, isAsc);
         case 'lastName':
           return this.sortCompare(a.student.lastName, b.student.lastName, isAsc);
         case 'email':
