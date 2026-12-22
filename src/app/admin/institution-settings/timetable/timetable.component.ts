@@ -17,6 +17,7 @@ interface TimetableTutorial {
   unitCode: string;
   unitName: string;
   teachingPeriod: string;
+  breakLabel: string | null;
   abbreviation: string;
   meetingDay: string;
   meetingTime: string;
@@ -37,6 +38,7 @@ interface CampusBadge {
 
 interface TimetableSlotMeta {
   unitLabel: string;
+  breakLabel: string | null;
   campus: string | null;
   campusBadge: CampusBadge;
   tutorials: TimetableTutorial[];
@@ -54,6 +56,7 @@ interface FreeWindow {
 interface DaySummary {
   date: Date;
   isToday: boolean;
+  hasSlots: boolean;
   tutorialCount: number;
   windows: FreeWindow[];
 }
@@ -81,6 +84,7 @@ interface TimetableStatus {
 
 const WEEK_OPTIONS = {weekStartsOn: 1} as const;
 const MIN_FREE_MINUTES = 30;
+const BREAK_PALETTE = {primary: '#4b5563', secondary: '#e5e7eb'};
 
 // Accent + tint pairs, assigned to units in code order
 const UNIT_PALETTE: {primary: string; secondary: string}[] = [
@@ -191,7 +195,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
       const tutor = tutorial.tutorName ? ` · ${tutorial.tutorName}` : '';
       return `${tutorial.abbreviation}${tutor}`;
     });
-    return [heading, ...classes].join('\n');
+    return [heading, slot.meta.breakLabel, ...classes].filter(Boolean).join('\n');
   }
 
   public unplacedTooltip(tutorial: TimetableTutorial): string {
@@ -255,7 +259,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
     this.events = [...groups.values()]
       .map((group) => {
         const first = group[0];
-        const palette = paletteFor(first.unitId);
+        const palette = first.breakLabel ? BREAK_PALETTE : paletteFor(first.unitId);
         return {
           start: new Date(first.startAt),
           end: new Date(first.endAt),
@@ -263,6 +267,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
           color: {primary: palette.primary, secondary: palette.secondary},
           meta: {
             unitLabel: labelFor(first),
+            breakLabel: first.breakLabel,
             campus: first.campus,
             campusBadge: badgeFor(first.campus),
             tutorials: [...group].sort((a, b) => a.abbreviation.localeCompare(b.abbreviation)),
@@ -275,7 +280,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
     const allDays = this.summariseDays();
     // Weekends only show when a tutorial falls on them
     this.excludeDays = [0, 6].filter(
-      (weekday) => !allDays.some((day) => day.date.getDay() === weekday && day.tutorialCount > 0),
+      (weekday) => !allDays.some((day) => day.date.getDay() === weekday && day.hasSlots),
     );
     this.days = allDays.filter((day) => !this.excludeDays.includes(day.date.getDay()));
     this.status = this.isCurrentWeek ? this.currentStatus() : null;
@@ -295,6 +300,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
 
   private busyIntervals(from: Date, to: Date): {start: number; end: number}[] {
     const intervals = this.events
+      .filter((event) => !event.meta.breakLabel)
       .map((event) => ({
         start: Math.max(event.start.getTime(), from.getTime()),
         end: Math.min(event.end.getTime(), to.getTime()),
@@ -319,6 +325,7 @@ export class TimetableComponent implements OnInit, OnDestroy {
     return Array.from({length: 7}, (_, index) => {
       const dayStart = addDays(this.weekStart, index);
       const dayEnd = addDays(dayStart, 1);
+      const slots = this.events.filter((event) => event.start >= dayStart && event.start < dayEnd);
       const windows: FreeWindow[] = [];
       let cursor = dayStart.getTime();
 
@@ -341,8 +348,9 @@ export class TimetableComponent implements OnInit, OnDestroy {
       return {
         date: dayStart,
         isToday: dayStart.getTime() === today.getTime(),
-        tutorialCount: this.events
-          .filter((event) => event.start >= dayStart && event.start < dayEnd)
+        hasSlots: slots.length > 0,
+        tutorialCount: slots
+          .filter((event) => !event.meta.breakLabel)
           .reduce((total, event) => total + event.meta.tutorials.length, 0),
         windows,
       };
