@@ -177,19 +177,24 @@
           @if (weekEvent.event.meta.campus) {
             <span
               class="shrink-0 rounded px-1.5 text-[10px] leading-4 font-medium"
+              [class.grayscale]="weekEvent.event.meta.breakLabel"
               [style.background-color]="weekEvent.event.meta.campusBadge.background"
               [style.color]="weekEvent.event.meta.campusBadge.color"
               >{{ weekEvent.event.meta.campus }}</span
             >
           }
         </div>
-        <div class="truncate text-gray-700">
+        <div class="truncate text-gray-700" [class.line-through]="weekEvent.event.meta.breakLabel">
           {{ weekEvent.event.start | date: 'h:mm' }}–{{ weekEvent.event.end | date: 'h:mm a' }}
         </div>
-        <div class="truncate text-gray-500">
-          {{ weekEvent.event.meta.tutorials.length }}
-          {{ weekEvent.event.meta.tutorials.length === 1 ? 'class' : 'classes' }}
-        </div>
+        @if (weekEvent.event.meta.breakLabel; as label) {
+          <div class="truncate text-gray-600">{{ label }}</div>
+        } @else {
+          <div class="truncate text-gray-500">
+            {{ weekEvent.event.meta.tutorials.length }}
+            {{ weekEvent.event.meta.tutorials.length === 1 ? 'class' : 'classes' }}
+          </div>
+        }
       </div>
     </ng-template>
 
