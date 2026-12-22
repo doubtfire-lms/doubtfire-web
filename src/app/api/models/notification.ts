@@ -24,6 +24,7 @@ export type NotificationFrequency = 'off' | 'hourly' | 'daily' | 'weekly';
 export interface TutorialReminder {
   key: string;
   message: string;
+  allocationChange?: {id: string; tableLabel: string | null};
   destination: {type: 'tutorial_session'} | {type: 'project_tutorials'; path: string};
   tutorial: {
     id: number;

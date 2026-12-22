@@ -104,7 +104,9 @@ export class TutorialRemindersService {
 
   private watch(projectId?: number): Observable<TutorialReminderResponse> {
     const visibility = fromEvent(document, 'visibilitychange');
-    const changes = projectId ? visibility : merge(visibility, this.readChanged);
+    const changes = projectId
+      ? visibility
+      : merge(visibility, this.readChanged, this.notifications.tutorialRemindersChanged$);
     const request = defer(() =>
       this.notifications.getTutorialReminders(projectId ? [] : this.readKeys, projectId),
     ).pipe(catchError(() => of(EMPTY_REMINDERS)));
@@ -132,7 +134,14 @@ export class TutorialRemindersService {
   open(room: TutorialReminder): void {
     if (room.destination.type === 'project_tutorials') {
       this.markRead([room]);
-      this.router.navigateByUrl(`${room.destination.path}/${room.tutorial.id}/room`);
+      const path = `${room.destination.path}/${room.tutorial.id}/room`;
+      if (room.allocationChange && this.router.url.split(/[?#]/)[0] === path) {
+        this.router.navigateByUrl(`${path}?allocationChange=${room.allocationChange.id}`, {
+          replaceUrl: true,
+        });
+      } else {
+        this.router.navigateByUrl(path);
+      }
     } else {
       this.roomEntry.enterRoom(room.tutorial);
     }

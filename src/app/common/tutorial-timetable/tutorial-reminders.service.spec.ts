@@ -15,6 +15,7 @@ describe('TutorialRemindersService', () => {
   const user = {id: 51};
   const roles = new BehaviorSubject([]);
   const joined: Subject<unknown> = new Subject();
+  const tutorialRemindersChanged$: Subject<void> = new Subject();
   const tutorial = {
     id: 1,
     unitId: 2,
@@ -35,6 +36,11 @@ describe('TutorialRemindersService', () => {
     tutorial: {...tutorial, projectId: 9},
     message: 'Your tutorial is in progress',
     destination: {type: 'project_tutorials', path: '/projects/9/tutorials'},
+  };
+  const reassigned: TutorialReminder = {
+    ...studentRoom,
+    key: 'student-key:allocation:change-1',
+    allocationChange: {id: 'change-1', tableLabel: 'B2'},
   };
   const response: TutorialReminderResponse = {
     reminders: [staffRoom],
@@ -60,8 +66,8 @@ describe('TutorialRemindersService', () => {
           provide: GlobalStateService,
           useValue: {unitRolesSubject: roles, projectsSubject: of([])},
         },
-        {provide: Router, useValue: {navigateByUrl}},
-        {provide: NotificationService, useValue: {getTutorialReminders}},
+        {provide: Router, useValue: {navigateByUrl, url: '/projects/9/tutorials/1/room'}},
+        {provide: NotificationService, useValue: {getTutorialReminders, tutorialRemindersChanged$}},
         {provide: UserService, useValue: {currentUser: user}},
         {provide: TutorialRoomEntryService, useValue: {joined, joining, enterRoom}},
       ],
@@ -100,6 +106,42 @@ describe('TutorialRemindersService', () => {
     expect(getTutorialReminders).toHaveBeenLastCalledWith(['student-key'], undefined);
     expect(reminders.unread()).toBe(0);
     expect(reminders.rooms()).toEqual([studentRoom]);
+  });
+
+  it('refreshes reminders on a change and reloads an already open room when clicked', () => {
+    getTutorialReminders.mockReturnValueOnce(of({...response, reminders: [studentRoom]}));
+    const reminders = TestBed.inject(TutorialRemindersService);
+    getTutorialReminders.mockReturnValueOnce(of({...response, reminders: [reassigned]}));
+    tutorialRemindersChanged$.next();
+    expect(reminders.rooms()).toEqual([reassigned]);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    reminders.open(reassigned);
+    expect(getTutorialReminders).toHaveBeenLastCalledWith([reassigned.key], undefined);
+    expect(navigateByUrl).toHaveBeenCalledWith(
+      '/projects/9/tutorials/1/room?allocationChange=change-1',
+      {
+        replaceUrl: true,
+      },
+    );
+  });
+
+  it('shows allocation changes only in the dropdown and keeps the banner unchanged', () => {
+    const fixture = TestBed.createComponent(TutorialReminderDetailsComponent);
+    fixture.componentRef.setInput('room', reassigned);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain(studentRoom.message);
+    expect(fixture.nativeElement.textContent).not.toContain('Table B2');
+    fixture.componentRef.setInput('showUnit', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Table B2');
+    fixture.componentRef.setInput('room', {
+      ...studentRoom,
+      allocationChange: {id: 'change-2', tableLabel: null},
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Your table allocation has been removed');
+    expect(fixture.nativeElement.textContent).not.toContain('Table B2');
   });
 
   it('marks a staff reminder read only after a successful join and clears it on logout', () => {

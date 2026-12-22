@@ -22,7 +22,7 @@
         </p>
       }
       <section class="mx-auto mt-8 max-w-120 rounded-xl border border-slate-200 p-6 text-center">
-        <div role="status">
+        <div [attr.role]="page.session.status === 'ready' ? null : 'status'">
           @switch (page.session.status) {
             @case ('waiting') {
               <mat-icon class="text-formatif-blue">schedule</mat-icon>
@@ -31,11 +31,53 @@
             }
             @case ('ready') {
               <mat-icon>meeting_room</mat-icon>
-              <h2>Tutorial in progress</h2>
-              @if (page.session.can_check_in) {
-                <p>You haven't checked in yet.</p>
+              @if (page.session.allocated_table; as table) {
+                <p>You've been allocated</p>
+                <h2>Table {{ table.label }}</h2>
               } @else {
-                <p>Check-in is currently unavailable. Please speak to your tutor.</p>
+                <h2>Check into your table</h2>
+              }
+              @if (page.session.can_check_in) {
+                <p>
+                  @if (page.session.allocated_table) {
+                    Sit at your allocated table and enter its label to confirm your seat.
+                  } @else {
+                    Enter the label displayed on the table where you're sitting.
+                  }
+                </p>
+                <form class="mt-5 flex flex-col gap-3" (ngSubmit)="confirm.next(page.session)">
+                  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>Table number or label</mat-label>
+                    <input
+                      autocomplete="off"
+                      matInput
+                      name="tableLabel"
+                      placeholder="e.g. 4 or A1"
+                      required
+                      [disabled]="submitting()"
+                      [(ngModel)]="tableLabel"
+                    />
+                  </mat-form-field>
+                  @if (checkInError()) {
+                    <p class="m-0 text-sm text-red-700" role="alert">{{ checkInError() }}</p>
+                  }
+                  <button
+                    color="primary"
+                    mat-flat-button
+                    type="submit"
+                    [disabled]="submitting() || !tableLabel.trim()"
+                  >
+                    @if (submitting()) {
+                      Checking in…
+                    } @else {
+                      {{ page.session.allocated_table ? 'Confirm check-in' : 'Check in' }}
+                    }
+                  </button>
+                </form>
+              } @else {
+                <p role="status">
+                  {{ page.session.check_in_error || 'Check-in is currently unavailable.' }}
+                </p>
               }
             }
             @case ('checked_in') {
@@ -51,7 +93,7 @@
           }
         </div>
         @if (page.session.status !== 'ended') {
-          <button mat-button type="button" (click)="refresh.next()">
+          <button mat-button type="button" [disabled]="submitting()" (click)="refresh.next()">
             <mat-icon>refresh</mat-icon>
             Refresh status
           </button>

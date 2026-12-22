@@ -16,8 +16,11 @@ describe('TutorialRoomComponent', () => {
     starts_at: '2026-12-07T10:00:00Z',
     ends_at: '2026-12-07T11:00:00Z',
     can_check_in: false,
+    allocated_table: null,
     current_table: null,
   };
+  const ready = {...waiting, status: 'ready', can_check_in: true};
+  const table = {id: 3, label: 'A1'};
   let fixture: ComponentFixture<TutorialRoomComponent>;
   let http: HttpTestingController;
   let page: HTMLElement;
@@ -34,6 +37,7 @@ describe('TutorialRoomComponent', () => {
           useValue: {
             parent: {data: of({project})},
             paramMap: of(convertToParamMap({tutorialId: '17'})),
+            queryParamMap: of(convertToParamMap({})),
           },
         },
       ],
@@ -63,6 +67,14 @@ describe('TutorialRoomComponent', () => {
     fixture.detectChanges();
   }
 
+  async function enterLabel(label: string): Promise<void> {
+    await Promise.resolve();
+    const input = page.querySelector('input')!;
+    input.value = label;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
   it('only requests updated session details when the student refreshes', () => {
     render();
     expect(page.textContent).toContain('FIT1000 · LAB01');
@@ -72,8 +84,67 @@ describe('TutorialRoomComponent', () => {
     http.expectNone(path);
 
     clickButton('Refresh status');
-    render({...waiting, status: 'ready', can_check_in: true});
-    expect(page.textContent).toContain('Tutorial in progress');
+    render(ready);
+    expect(page.textContent).toContain('Check into your table');
+  });
+
+  it('requires manual confirmation and uses the returned table without an extra lookup', async () => {
+    render({...ready, allocated_table: table});
+    expect(page.textContent).toContain('Table A1');
+    expect(page.querySelector('input')?.value).toBe('');
+    expect(page.querySelector('button')?.disabled).toBe(true);
+    await enterLabel(' a1 ');
+    clickButton('Confirm check-in');
+    expect(page.querySelector('button')?.disabled).toBe(true);
+    const request = http.expectOne({method: 'POST', url: `${path}/check_in`});
+    expect(request.request.body).toEqual({table_label: 'a1', expected_table_id: 3});
+    request.flush({...ready, status: 'checked_in', current_table: table, can_check_in: false});
+    fixture.detectChanges();
+    expect(page.textContent).toContain("You're checked in");
+    expect(page.textContent).toContain('Table A1');
+    expect(page.querySelector('input')).toBeNull();
+  });
+
+  it('lets an unallocated student correct a rejected label', async () => {
+    render(ready);
+    await enterLabel('4');
+    clickButton('Check in');
+    const request = http.expectOne(`${path}/check_in`);
+    expect(request.request.body).toEqual({table_label: '4', expected_table_id: null});
+    request.flush(
+      {error: 'This table is currently closed.', session: ready},
+      {status: 400, statusText: 'Bad Request'},
+    );
+    fixture.detectChanges();
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(
+      'This table is currently closed.',
+    );
+    await enterLabel('A1');
+    clickButton('Check in');
+    http
+      .expectOne(`${path}/check_in`)
+      .flush({...ready, status: 'checked_in', current_table: table});
+    fixture.detectChanges();
+    expect(page.textContent).toContain('Table A1');
+  });
+
+  it('clears the old label and shows a changed allocation for confirmation', async () => {
+    render(ready);
+    await enterLabel('4');
+    clickButton('Check in');
+    http
+      .expectOne(`${path}/check_in`)
+      .flush(
+        {error: 'Your table allocation has changed.', session: {...ready, allocated_table: table}},
+        {status: 409, statusText: 'Conflict'},
+      );
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(page.textContent).toContain('Your table allocation has changed.');
+    expect(page.textContent).toContain('Table A1');
+    expect(page.querySelector('input')?.value).toBe('');
+    expect(page.querySelector('button')?.disabled).toBe(true);
   });
 
   it('allows a manual retry and hides refresh once the tutorial has ended', () => {
