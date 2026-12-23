@@ -81,7 +81,7 @@
     "@angular-eslint/schematics": "^22.6.0",
     "@angular/build": "^22.3.2",
     "@angular/cli": "^22.3.2",
-    "@angular/compiler-cli": "^22.3.3",
+    "@angular/compiler-cli": "^22.3.4",
     "@angular/language-service": "^22.3.3",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
