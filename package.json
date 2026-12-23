@@ -31,7 +31,7 @@
     "@angular/cdk": "^22.3.4",
     "@angular/common": "^22.3.3",
     "@angular/compiler": "^22.3.3",
-    "@angular/core": "^22.3.3",
+    "@angular/core": "^22.3.4",
     "@angular/forms": "^22.3.3",
     "@angular/material": "^22.3.4",
     "@angular/material-date-fns-adapter": "^22.3.4",
